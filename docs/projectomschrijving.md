@@ -1,0 +1,194 @@
+# Projectomschrijving – Robot Roguelite (werktitel)
+
+> Bron van waarheid voor wat de game is en hoe ze gebouwd wordt. Opgesteld door Jonas op 14 dec 2026.
+> Wijzigt het concept, pas dan eerst dit document aan.
+
+Architectuurschets van de geplande systemen: [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
+
+## Concept
+
+Een third-person roguelite actiegame in Unreal Engine 5 waarin de speler golven vijanden verslaat met freeflow combat in de stijl van de Batman Arkham-games en de oude Assassin's Creed-games (1, 2, 3 en Black Flag). Elke gewonnen arena opent een portaal naar het volgende level; sterven hoort bij het spel.
+
+Het hart van de game is het hoofdpersonage: een half kapotte mens die met elke upgrade meer robot wordt. Op level 1 is hij traag en gebroken, op level 10 is hij praktisch een volledige cyborg. De progressie is dus niet alleen zichtbaar in cijfers, maar ook in het uiterlijk en de manier van bewegen van het personage.
+
+## Kernpijlers
+
+- **Freeflow combat**: vloeiend, ritmisch gevecht tegen groepen vijanden, met aanvallen, counters, ontwijken en takedowns zoals in Batman Arkham en Assassin's Creed.
+- **Zichtbare progressie**: het robotpersonage verandert per level in uiterlijk, animaties en kracht.
+- **Roguelite-loop**: korte runs met waves, upgrades tijdens de run, sterven en opnieuw beginnen.
+- **Speelbare variatie**: meerdere klassen met elk een eigen moveset, plus speciale abilities.
+- **Performance eerst**: compacte arena's met baked lighting, zodat de game vlot draait met veel vijanden tegelijk.
+
+## Hoofdpersonage: de robotmens
+
+Het belangrijkste personage-idee van de game. De speler start als een bijna volledig mens met een traag, gebroken robotlichaam en verdient met level-upgrades nieuwe robotonderdelen. Op level 10 is hij praktisch een volledige cyborg.
+
+### Hoe de progressie zichtbaar wordt
+
+- **Uiterlijk**: het personage bestaat uit modulaire onderdelen (armen, benen, torso, hoofd). Elke upgrade (weapon) vervangt een menselijk of kapot onderdeel door een robotonderdeel. Upgrades kunnen ook verbeteringen zijn aan een robotonderdeel.
+- **Beweging**: op lage levels mank, haperend en traag; op hoge levels strak, snel en mechanisch. Dit gebeurt door per niveau een andere animatieset te laden.
+- **Kracht**: nieuwe onderdelen geven nieuwe aanvallen, snellere combo's of sterkere takedowns.
+
+### Voorstel voor de opbouw per level
+
+Alleen level 1 en 10 liggen vast.
+
+| Level | Toestand | Beweging | Voorbeeld van upgrade |
+|---|---|---|---|
+| 1 | Bijna volledig mens, gebroken robotdelen | Traag, mank, haperend | Geen |
+| 2–3 | Eerste werkende robotarm of -been | Iets vlotter, nog stroef | Sterkere slag of snellere dodge |
+| 4–6 | Helft robot | Normale snelheid, mechanische accenten | Nieuwe combo-finishers, langere warp-afstand |
+| 7–9 | Grotendeels robot | Snel en vloeiend | Krachtige takedowns, speciale aanvallen |
+| 10 | Praktisch volledige cyborg | Strak, snel en precies | Volledige moveset en sterkste abilities |
+
+## Klassen
+
+Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop hetzelfde freeflow-combatsysteem. De lijst ligt nog niet vast.
+
+| Klasse | Speelstijl | Kenmerken |
+|---|---|---|
+| Robotmens | Melee, progressie via robotonderdelen | Hoofdpersonage; wordt per level meer cyborg |
+| Ninja | Snel en wendbaar | Snelle combo's, lange warps tussen vijanden |
+| Ridder | Zwaar en krachtig | Tragere maar harde slagen, wapen en schild |
+| Magiër / oude koning | Magie | Oude koning met magie, in de geest van oude Viserys uit House of the Dragon |
+| Gunslinger | Enkel vuurwapens | X = lichte aanval, Y = zware aanval (headshot); upgrade: herlaad 1 kogel bij een dodge |
+
+De gunslinger wijkt het meest af: hij is nog steeds "melee", maar zijn aanvallen zijn grotendeels met pistolen. Er komt dus geen mikken aan te pas: hij richt zijn wapens automatisch met de aanvalsknoppen. Zijn zwakte is melee van dichtbij.
+
+## Combatsysteem: freeflow
+
+De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassin's Creed-games: de speler vecht tegen een groep vijanden tegelijk en springt vloeiend van doelwit naar doelwit, met knoppen voor aanvallen en één voor counters. Het ritme en de timing zijn belangrijker dan ingewikkelde combo-inputs.
+
+### Kernmechanieken
+
+- **Aanvallen met doelselectie**: bij elke aanval bepaalt de richting van de stick (ten opzichte van de camera) welk doelwit gekozen wordt. Elke vijand in de buurt krijgt een score op basis van hoek en afstand; de beste wordt aangevallen.
+- **Warpen naar het doelwit**: het personage overbrugt de afstand naar het gekozen doelwit met de aanvalsanimatie zelf (Motion Warping), zodat elke slag raak voelt, ook als de vijand een paar meter verder staat.
+- **Counters**: een vijand die gaat aanvallen, toont een waarschuwingsindicator boven zijn hoofd. Drukt de speler binnen het venster op counter, dan volgt een counteranimatie. Bij meerdere aanvallers tegelijk volgt een multi-counter.
+- **Ontwijken**: een snelle dodge of salto over een vijand heen, om uit een omsingeling te komen of onblokkeerbare aanvallen te vermijden.
+- **Stun**: een snelle actie die een vijand kort uitschakelt, nodig voor vijanden met schild of vijanden die je niet frontaal kan raken.
+- **Combo-teller**: elke opeenvolgende treffer verhoogt de teller. Een geraakte slag of een miss reset hem.
+- **Speciale moves**: bij een bepaalde combo-waarde komen speciale takedowns vrij die een vijand meteen uitschakelen.
+- **Grondtakedowns**: een neergeslagen vijand kan definitief uitgeschakeld worden voor hij weer rechtstaat.
+- **Hit-impact**: korte hitstop, knockback, camera-shake en geluid maken elke treffer voelbaar.
+
+### Vijandgedrag dat het systeem leesbaar houdt
+
+- **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt.
+- **Vijandtypes die je aanpak veranderen**: bijvoorbeeld met schild (eerst stunnen), met mes (niet te counteren, wel te ontwijken), groot en zwaar (eerst verzwakken) of op afstand met een vuurwapen.
+- **Duidelijke signalen**: elke aanval van een vijand is vooraf te zien, zodat de speler altijd kan reageren.
+
+## Besturing
+
+Voorstel voor een controller-indeling in Xbox-benaming, gebaseerd op de Batman Arkham-indeling. De freeflow-melee gebruikt weinig knoppen; de linkerstick bepaalt altijd het doelwit.
+
+| Knop | Melee-klassen | Gunslinger |
+|---|---|---|
+| Linkerstick | Bewegen en doelwit kiezen | Bewegen en doelwit kiezen |
+| X | Aanvallen | Lichte aanval |
+| Y | Counter | Zware aanval (headshot) |
+| B | Stun | Stun |
+| A (2x tikken) | Ontwijken / over vijand springen | Ontwijken (met upgrade: herlaad 1 kogel) |
+| Schouderknoppen | Abilities, zoals klonen | Abilities, zoals klonen |
+| Y+B bij volle combo-teller | Speciale takedown | Speciale schot-takedown |
+
+De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Hoe hij aanvallen afweert, ligt nog open.
+
+## Speciale ability: klonen
+
+De speler kan klonen van zichzelf maken, geïnspireerd op Dupli-Kate uit Invincible. Klonen vechten mee in de freeflow-combat en trekken de aandacht van vijanden.
+
+- **Technisch**: een kloon is een kopie van het spelerspersonage, aangestuurd door AI in plaats van door de speler. Omdat de combatlogica in een herbruikbaar onderdeel zit (zie [Technische aanpak](#technische-aanpak-in-unreal-engine)), kan een kloon meteen aanvallen, counteren en ontwijken.
+- **Balans**: een beperkt aantal klonen tegelijk, een cooldown en een beperkte levensduur of levenspunten per kloon.
+- **Upgrades**: meer klonen, sterkere klonen of klonen die exploderen wanneer ze verdwijnen.
+- **Aanvalsmanager**: vijanden verdelen hun aanvallen over speler en klonen, zodat klonen de druk echt verlagen.
+
+## Gameloop: roguelite, waves en portalen
+
+Een run bestaat uit opeenvolgende levels. In elk level verslaat de speler golven vijanden; is de laatste golf verslagen, dan verschijnt een portaal naar het volgende level.
+
+1. De speler start een run zonder upgrades, tegen makkelijke vijanden.
+2. Een level bestaat uit meerdere golven vijanden in een afgesloten arena.
+3. Na de laatste golf verschijnt een portaal naar het volgende level.
+4. Tussen levels kiest de speler upgrades (voor de robotmens zijn dat nieuwe robotonderdelen).
+5. Vijanden worden per level talrijker en moeilijker.
+6. Sterft de speler, dan eindigt de run en begint hij opnieuw. Sterven hoort bij het spel.
+7. Wie de eindbaas verslaat, mag één sterke upgrade houden voor volgende runs.
+
+## Vijanden en moeilijkheidsopbouw
+
+De moeilijkheid groeit samen met de speler: hoe meer upgrades, hoe meer en sterkere vijanden.
+
+- **Begin van een run**: weinig vijanden, enkel basistypes die gewoon te slaan en te counteren zijn.
+- **Midden van een run**: grotere golven en nieuwe types die een andere aanpak vragen (schild, mes, zwaar, afstand).
+- **Einde van een run**: gemengde golven waarin de speler alle mechanieken moet combineren.
+- **Knoppen om aan te draaien**: aantal vijanden per golf, aantal golven per level, mix van vijandtypes, levenspunten en schade, en hoeveel vijanden tegelijk mogen aanvallen.
+
+## Eindbaas
+
+De eindbaas krijgt een unieke map en eigen animaties en is het hoogtepunt van een run.
+
+- **Transformatie**: tijdens het gevecht gaat de baas (of de speler) in een krachtigere vorm, in de stijl van een Super Saiyan-transformatie uit Dragon Ball.
+- **Unieke arena**: een aparte map die alleen voor dit gevecht gebruikt wordt.
+- **Beloning**: wie wint, mag één sterke upgrade houden voor volgende runs.
+
+## Technische aanpak in Unreal Engine
+
+De game wordt gebouwd in Unreal Engine 5, eerst in Blueprints en later met C++ waar de logica complexer of zwaarder wordt.
+
+### Animatie
+
+- **In-place locomotion** voor gewone beweging buiten combat (lopen, rennen, draaien), via een Animation Blueprint met State Machines en Blend Spaces.
+- **Root motion** voor aanvallen, counters, takedowns en grotere dodges, afgespeeld als Animation Montages.
+- **Motion Warping** zorgt dat root-motion-aanvallen precies bij het gekozen doelwit uitkomen. Dit is de belangrijkste tool voor freeflow.
+- **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
+- **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
+- **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
+
+### Combatlogica
+
+- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component.
+- **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
+- **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt.
+- **Hitdetectie**: tijdens het raakvenster een sphere trace tussen sockets op het wapen of de vuist, met een lijst van al geraakte vijanden om dubbele schade te vermijden.
+- **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code.
+- **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
+- **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
+
+### Game- en levelstructuur
+
+- **Wave-manager / GameMode** spawnt de golven en het portaal.
+- **Upgrades als data**, met een willekeurige keuze na elk level.
+- **SaveGame** bewaart de upgrade die de speler na een gewonnen run mag houden.
+- **Modulaire meshes** voor de robotonderdelen van het hoofdpersonage.
+
+### Belichting en performance
+
+- **Baked lighting** voor de arena's: Lumen uit, statische belichting aan in de projectinstellingen. Meshes hebben lightmap-UV's nodig.
+- **Dynamische lichten** alleen spaarzaam, voor portalen, magie en effecten.
+
+## Scope en roadmap
+
+De volledige visie is groot, dus de bouw start met één personage (de robotmens) en de freeflow-kern. Elke fase moet speelbaar zijn voor de volgende begint.
+
+| Fase | Naam | Inhoud |
+|---|---|---|
+| 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt |
+| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie |
+| 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen |
+| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters |
+| 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns |
+| 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen |
+| 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels |
+| 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes |
+| 9 | Gunslinger | Apart systeem voor vuurwapens en herladen |
+| 10 | Eindbaas | Unieke map, transformatie en de blijvende upgrade als beloning |
+
+## Open vragen
+
+- [ ] Welke definitieve titel krijgt de game?
+- [ ] Is de robotmens een aparte klasse, of krijgt elke klasse een robotprogressie?
+- [ ] Transformeert bij de eindbaas de baas zelf, de speler, of allebei?
+- [ ] Hoe weert de gunslinger aanvallen af zonder counterknop?
+- [ ] Welke upgrades komen er buiten de robotonderdelen?
+- [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)?
+- [ ] Welk platform eerst: pc of console?

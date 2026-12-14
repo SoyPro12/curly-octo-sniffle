@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Robot Roguelite: geplande systemen",
+    "output": "docs/diagrammen/architectuur.html",
+    "quality_profile": "showcase",
+    "locale": "nl",
+    "legend": {
+      "entries": {
+        "external": { "label": "Speler" },
+        "frontend": { "label": "Presentatie (animatie, uiterlijk)" },
+        "backend": { "label": "Gameplaylogica" },
+        "database": { "label": "Data (Data Assets, SaveGame)" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "speler", "type": "external", "label": "Speler", "sublabel": "controller" },
+    { "id": "input", "type": "frontend", "label": "Spelerinput", "sublabel": "PlayerController + input buffer" },
+    { "id": "combat", "type": "backend", "label": "Combat Component", "sublabel": "toestanden, schade, hitdetectie", "tag": "speler, vijand en kloon" },
+    { "id": "doelselectie", "type": "backend", "label": "Doelselectie", "sublabel": "score op hoek en afstand" },
+    { "id": "animatie", "type": "frontend", "label": "Animatie", "sublabel": "Montages + Motion Warping" },
+    { "id": "movesets", "type": "database", "label": "Movesets", "sublabel": "Data Asset per klasse" },
+    { "id": "vijandai", "type": "backend", "label": "Vijand-AI", "sublabel": "cirkelen, aanvallen" },
+    { "id": "kloonai", "type": "backend", "label": "Kloon-AI", "sublabel": "kopie van de speler" },
+    { "id": "aanvalsmanager", "type": "backend", "label": "Aanvalsmanager", "sublabel": "deelt attack tokens uit" },
+    { "id": "wavemanager", "type": "backend", "label": "Wave-manager", "sublabel": "GameMode: golven + portaal" },
+    { "id": "upgrades", "type": "database", "label": "Upgrades", "sublabel": "data, willekeurige keuze" },
+    { "id": "robotdelen", "type": "frontend", "label": "Robotonderdelen", "sublabel": "modulaire meshes, anim layers" },
+    { "id": "savegame", "type": "database", "label": "SaveGame", "sublabel": "blijvende upgrade" }
+  ],
+  "connections": [
+    { "id": "c-speler-input", "from": "speler", "to": "input", "label": "stick + knoppen", "variant": "emphasis" },
+    { "id": "c-input-combat", "from": "input", "to": "combat", "label": "aanval, counter, dodge", "variant": "emphasis" },
+    { "id": "c-combat-doel", "from": "combat", "to": "doelselectie", "label": "kies doelwit" },
+    { "id": "c-combat-anim", "from": "combat", "to": "animatie", "label": "speel montage", "variant": "emphasis" },
+    { "id": "c-moveset-combat", "from": "movesets", "to": "combat", "label": "timings, schade" },
+    { "id": "c-vijand-combat", "from": "vijandai", "to": "combat", "label": "AI-acties" },
+    { "id": "c-kloon-combat", "from": "kloonai", "to": "combat", "label": "AI-acties" },
+    { "id": "c-vijand-tokens", "from": "vijandai", "to": "aanvalsmanager", "label": "vraag token" },
+    { "id": "c-wave-vijand", "from": "wavemanager", "to": "vijandai", "label": "spawnt golven" },
+    { "id": "c-wave-upgrades", "from": "wavemanager", "to": "upgrades", "label": "keuze na level" },
+    { "id": "c-upgrades-robot", "from": "upgrades", "to": "robotdelen", "label": "nieuw onderdeel" },
+    { "id": "c-robot-anim", "from": "robotdelen", "to": "animatie", "label": "animatieset per niveau" },
+    { "id": "c-wave-save", "from": "wavemanager", "to": "savegame", "label": "na eindbaas", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Freeflow-kern (fase 1 tot 5)", "items": ["Spelerinput, Combat Component, doelselectie en animatie", "Vijand-AI met aanvalsmanager en tokens"] },
+    { "dot": "emerald", "title": "Roguelite en progressie (fase 6 en 7)", "items": ["Wave-manager spawnt golven en het portaal", "Upgrades vervangen onderdelen en wisselen de animatieset"] },
+    { "dot": "amber", "title": "Later (fase 8 tot 10)", "items": ["Kloon-AI hergebruikt de Combat Component", "SaveGame bewaart de upgrade na de eindbaas"] }
+  ]
+}
