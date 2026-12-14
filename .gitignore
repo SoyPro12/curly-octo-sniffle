@@ -1,0 +1,40 @@
+# Unreal Engine: gegenereerde mappen
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/*/
+!Build/*/**/*.ico
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# IDE- en projectbestanden die Unreal genereert
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcworkspace
+*.xcodeproj
+compile_commands.json
+
+# Build-output
+*.pdb
+*.exe
+*.dll
+*.lib
+*.exp
+*.ilk
+*.pch
+*.dylib
+*.so
+
+# Claude: lokale instellingen
+.claude/settings.local.json
+
+# Diversen
+.DS_Store
+Thumbs.db

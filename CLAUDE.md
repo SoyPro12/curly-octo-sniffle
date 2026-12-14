@@ -21,3 +21,11 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 - **find-skills**: als een taak om een vaardigheid vraagt die het project nog niet heeft (bijvoorbeeld iets specifieks voor Unreal, Blueprints of animatie), zoek dan eerst met find-skills (skills.sh en `npx skills find`) naar een bestaande skill. Toon Jonas de beste opties met aantal installaties en GitHub-sterren, en installeer niets zonder zijn ja.
 - **skill-creator**: als een werkwijze in dit project voor de tweede keer terugkomt (bijvoorbeeld een nieuw vijandtype of een nieuwe upgrade toevoegen), stel dan voor er een skill van te maken.
 - **claude-code-setup**: de automation-recommender is één keer gedraaid bij de opzet. Draai hem opnieuw als het project sterk verandert, bijvoorbeeld zodra de UE5-projectbestanden en C++-code in de repo staan.
+
+## Unreal-tooling
+
+- **unreal-mcp** (`.mcp.json`): de officiële Unreal MCP-server in de editor (UE 5.8 en nieuwer) op `http://127.0.0.1:8000/mcp`. Werkt alleen lokaal met de editor open. Gebruik hem om actors, Blueprints, levels en assets te bekijken en te wijzigen in plaats van te gokken. Voor de game is dit wat Playwright voor web is: bekijk het resultaat voor je zegt dat het werkt.
+- **Hooks** (`.claude/settings.json`): bewerkingen aan `.uasset`, `.umap` en de mappen `Binaries/`, `Intermediate/`, `Saved/` en `DerivedDataCache/` worden geblokkeerd. C++-bestanden worden na elke wijziging met clang-format en `.clang-format` geformatteerd.
+- **/ue-build-test**: bouwt het project en draait de Automation Tests. Gebruik het voor je een C++- of gameplaywijziging als klaar meldt.
+- **ue-cpp-reviewer** (subagent): laat hem elke C++-wijziging reviewen, naast de code review uit agent-skills.
+- **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.
