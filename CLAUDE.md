@@ -4,6 +4,8 @@ Third-person roguelite actiegame in Unreal Engine 5. De speler verslaat golven v
 
 Het hoofdpersonage is een half kapotte mens die met elke upgrade meer robot wordt: traag en gebroken op level 1, bijna volledig cyborg op level 10. Progressie is zichtbaar in uiterlijk en beweging, niet alleen in cijfers.
 
+De volledige projectomschrijving staat in [`docs/projectomschrijving.md`](docs/projectomschrijving.md): concept, robotprogressie, klassen, freeflow combat, besturing, gameloop, technische aanpak, roadmap en open vragen. Lees ze bij de start van elke taak; ze is de bron van waarheid. Een schets van de geplande systemen staat in `docs/diagrammen/architectuur.html` (bron: `architectuur.json`, opnieuw te bouwen met archify).
+
 Antwoord in het Nederlands.
 
 ## Basis-skills
