@@ -8,6 +8,12 @@ De volledige projectomschrijving staat in [`docs/projectomschrijving.md`](docs/p
 
 Antwoord in het Nederlands.
 
+## Projectstructuur
+
+- `RobotRoguelite.uproject` (UE 5.8), C++-module in `Source/RobotRoguelite/` met `Public/` en `Private/` per domein (`Combat/`, `Characters/`, `Game/`), tests in `Private/Tests/` onder het prefix `RobotRoguelite.`.
+- Eigen assets horen onder `Content/RobotRoguelite/`. Content uit feature packs (Third Person) blijft in zijn eigen mappen.
+- Per roadmapfase staat de uitwerking en de editorstappen in `docs/fase-<n>.md`.
+
 ## Basis-skills
 
 Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.claude/skills/`. Gebruik ze zo:
