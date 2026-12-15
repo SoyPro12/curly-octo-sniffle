@@ -11,7 +11,9 @@ public class RobotRogueliteTests : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"MotionWarping",
-			"RobotRoguelite"
+			"RobotRoguelite",
+			"RobotRogueliteUAFProef",
+			"UAF"
 		});
 	}
 }
