@@ -84,3 +84,12 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - `.uasset` is `lockable` in `.gitattributes`: na een commit zet Git LFS de bestanden op alleen-lezen. Een script dat ze wil bewaren, faalt dan. Maak ze schrijfbaar (`chmod u+w`) of neem een LFS-lock.
 - Een Animation Blueprint is niet vanuit Python op te bouwen, wel met de toolset `AnimBlueprintToolset.AnimBlueprintDslToolset` van Unreal MCP (`Read`, `Schema`, `Write`). Het AnimGraph van `ABP_Unarmed` is: state machine, `Slot`, `ControlRig` (voet-IK), `Root`.
 - De ouderklasse van een Blueprint lees je in Python uit de asset registry: `find_asset_data(path).get_tag_value("ParentClass")`.
+
+## Guided Animation (GaiA) en Kimodo in UE 5.9 (15 dec 2026, gelezen in de engine, niet gedraaid)
+
+- De plugins staan in `Engine/Plugins/Experimental/Animation`: `AnimGenOffline` (Sequencer-kant, 407 MB) en `Kimodo` (de generator, 10 MB zonder gewichten). `AnimGen` is iets anders (een getraind model voor runtime).
+- Kimodo haalt bij de eerste generatie zijn gewichten van Hugging Face: het bewegingsmodel (`nvidia/Kimodo-SOMA-RP-v1.1`, 283 miljoen parameters) en de tekstencoder LLM2Vec op `meta-llama/Meta-Llama-3-8B-Instruct`. Dat laatste model is afgeschermd: het vraagt een account dat de licentie aanvaard heeft en een leestoken (Editor Preferences > Plugins > Kimodo, of `HF_TOKEN`).
+- Instellingen (`KimodoSettings.h`): het model op GPU of CPU; de tekstencoder in VRAM, in het werkgeheugen met encoderen op de GPU, of helemaal op de CPU (standaard); precisie 4 bit NF4 (standaard, ongeveer 6 GB) of vol (ongeveer 16 GB). De eerste keer laadt hij de volle gewichten in het werkgeheugen om ze om te zetten (piek rond 14 GB) en bewaart daarna een cache van 4,35 GB onder `Intermediate/`.
+- De laptop heeft 16 GB werkgeheugen en 4 GB VRAM, en 131 GB vrije schijf. Op papier past het dus, met de eerste keer laden als krapste moment.
+- `AnimGenOffline/Content/Python` bevat `animgenoffline_agent.py` en een toolset `animgenoffline_toolset.workflows.AnimGenOfflineWorkflowToolset` voor agents, plus een gids `AnimGenOfflinePythonGuide.md`.
+- Forum, preview van 5.9: een geëxporteerde animatie liep ter plaatse in plaats van vooruit. Nakijken in de proef, want de aanvallen hebben root motion nodig.

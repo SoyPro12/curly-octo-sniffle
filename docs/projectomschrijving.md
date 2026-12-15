@@ -157,7 +157,8 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
-- **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
+- **Eigen animaties** (keuze van Jonas, 15 dec 2026): de animaties van de game maken we zelf in plaats van ze uit packs te halen. Eerste keuze is Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt.
+- **Tijdelijke animaties** tot de eigen er zijn: de aanvallen en reacties uit de Third Person-template. Een animatie vervangen is één regel in de moveset, dus de code wacht er niet op.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
 
@@ -238,7 +239,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
-| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
+| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting. De drie slagen uit de template als tijdelijke animaties | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | Een proef met Guided Animation (Kimodo) om de drie slagen door eigen animaties te vervangen |
 | 3 Doelselectie | Pose Warping, socket als warp-punt (5.9) | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
@@ -246,7 +247,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 | 7 Robotprogressie | Pose Search (Motion Matching) en Chooser. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
-| 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | Markerless Motion Capture (beta, gratis) om eigen bewegingen op te nemen |
+| 10 Eindbaas | Guided Animation en Markerless Motion Capture voor eigen baasanimaties, als de proef na fase 2 goed uitvalt | | |
 
 ## Open vragen
 
