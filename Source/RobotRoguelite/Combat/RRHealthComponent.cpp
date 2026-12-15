@@ -34,6 +34,14 @@ float URRHealthComponent::ApplyHealthChange(AActor* Instigator, float Delta)
 	return AppliedDelta;
 }
 
+float URRHealthComponent::GetHealthFraction() const
+{
+	// SetMaxHealth houdt het maximum op minstens 1, maar ClampMin begrenst alleen het invoerveld in de editor. Een default
+	// die via een script op nul of minder staat, geeft hier 0, net zoals IsDefeated() dan true geeft.
+	const float Max = GetMaxHealth();
+	return Max > 0.f ? FMath::Clamp(GetHealth() / Max, 0.f, 1.f) : 0.f;
+}
+
 void URRHealthComponent::ResetHealth()
 {
 	const float Restored = DamageTaken;
