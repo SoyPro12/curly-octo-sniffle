@@ -44,3 +44,15 @@
 - Build geslaagd, 13 van 13 Automation Tests groen; de testrun laadt alle nieuwe plugins. De twee meldingen "Condition failed" bij het opstarten stonden er ook al zonder deze plugins.
 - Lijst en keuzes in `docs/referenties/ue-5-9-release-notes.md` ("Aangezet in het project"). Vault bijgewerkt (Logboek, Beslissingen, UE 5.9, Hulpmiddelen, hub), lint 0 problemen.
 - Open: de editor herstarten zodat hij de plugins laadt; Insights MCP (`UnrealInsightsMCP.exe`) in `.mcp.json` bij fase 6; de UAF-proef met `AM_Attack_01`.
+## 15 dec 2026 – UAF-proef met AM_Attack_01
+
+- UAF-bron in de engine gelezen (montages, warping, component, Python-API). Bevinding: montages lopen op een UAF-personage nog over een kale `UAnimInstance`, dus `URRCombatComponent` hoeft niet te veranderen.
+- Assets in `/Game/UAFProef` gemaakt met `Tools/EditorScripts/uaf_proef_assets.py`: Shared Variables, anim tree (blend space en montageslot), UAF-systeem en `BP_UAFProefCharacter`.
+- Nieuwe module `RobotRogueliteUAFProef`: component dat de loopsnelheid aan UAF doorgeeft, en de meetcommando's `RR.UAFProef.Benchmark` en `RR.UAFProef.Arena`. De gamemodule is niet gewijzigd.
+- De zes combat-tests zijn functies geworden die de klasse van het personage meekrijgen en draaien op beide personages. Vier nieuwe tests voor de proef. Build geslaagd, 23 van 23 groen.
+- In Play in Editor nagekeken: het UAF-personage valt de pop in het level aan en warpt ernaartoe.
+- Gemeten met `Tools/uaf-proef-benchmark.ps1` (50 personages, drie varianten): UAF is ongeveer even duur als een Animation Blueprint die hetzelfde doet (`ABP_UAFProefVergelijk`), en ruim twee keer zo duur voor personages buiten beeld. Met beeld geen verschil in framerate (GPU-grens). De eerste meting vergeleek alleen met `ABP_Unarmed` en toonde daardoor een winst die van de weggelaten voet-IK kwam.
+- Twee reviews (`ue-cpp-reviewer` en een algemene code review), geen kritieke bevindingen. Verwerkt: de variabele wordt één keer opgezocht en het component tikt na de beweging en voor het UAF-systeem, de meetcommando's zitten niet in Shipping en sluiten ook na een fout af, het meetscript controleert zijn resultaten, de proefpersonages zijn kind-Blueprints, de houding wordt ook met een even kleine Animation Blueprint vergeleken (0,00 cm verschil), en het assetscript slikt geen fouten meer in.
+- Advies in `docs/specs/uaf-proef.md`: niet overstappen in fase 2 of 3, proefpersonage en tests laten meelopen, tweede proef bij fase 7.
+- Opgeleverd als PR 10 (`claude/project-thread-2rlpd0`). Vault bijgewerkt: nieuwe notities `Techniek/UAF-proef` en `Open vragen/UAF of Animation Blueprint`, plus Logboek, hub, UE 5.9, Hulpmiddelen, Animatie en fase 7. Lint: 0 problemen.
+- Jonas heeft beslist (15 dec 2026): nu nog niet overstappen op UAF, later wel. Het moment ligt nog niet vast. Vastgelegd in de spec, de projectomschrijving, de UE 5.9-notes, de hulpmiddelen, `CLAUDE.md` en de vault.

@@ -63,3 +63,24 @@ Wat we onderweg geleerd hebben en bij een volgende fase opnieuw nodig hebben.
 - Geen licentiebestand, maar de README zegt dat de code en content bruikbaar zijn voor je eigen Unreal-game. Alleen de Paragon-assets vallen onder Epic's voorwaarden.
 - Zijn hit-reactie (`FHitReactConfig::GetAnimFromAngle`) werkt met dot products tegen forward en right en een drempel van 0,5. Wij laten de grootste as winnen, zodat er geen dode zone is.
 - Zijn melee-notify doet een sphere overlap per tick; de minion-aanval doet één schadebeurt per slag en heeft "één keer per actor" als todo.
+
+## Unreal Animation Framework in UE 5.9 (UAF-proef, 15 dec 2026)
+
+Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij een volgende keer tijd spaart:
+
+- De plugins staan in `Engine/Plugins/Experimental/UAF`. Voorbeelden van de Python-API staan in `UAFTestSuites/Content/Python` (onder meer `test_anim_tree_controller.py` en `test_create_run_anim_node_boiler_plate_v2.py`).
+- Opbouw van een UAF-personage: een `UAFSystem` (PrePhysics-event, daarna `RigUnit_RunAnimNode_v2`, daarna `RigUnit_UAFWriteSystemOutput`), een `UAFAnimTree` met anim nodes, en op de actor een `UUAFComponent` met het systeem. Op de mesh moet `bEnableAnimation` uit staan, anders schrijft UAF niet.
+- Montages lopen op een kale `UAnimInstance` die UAF zelf op de mesh zet (`FUAFMontageComponent`, "Legacy Montage AnimInstance"). De Character Movement Component tikt hem met `TickMontagesOnly`. `Mesh->GetAnimInstance()` is de eerste frames nog leeg.
+- Een anim tree maak je in Python met `unreal.UAFAnimTreeLibrary.create_anim_tree_asset` en zijn controller (`add_node`, `add_link`, `set_output_pose`, `compile`). `generate_python_commands()` geeft de boom terug als script.
+- De pin `AnimNode` van `RunAnimNode_v2` zet je met `set_pin_default_value` en de tekst van een `UAFAnimNodeDescEx` (`export_text()`).
+- Het systeem van een `UUAFComponent` is een instanced struct die Python niet kan maken. `InstancedStruct.import_text('/Script/UAF.UAFSystemFactoryAsset_System(System="...")')` werkt wel.
+- Invoervariabelen (scope Input) kunnen alleen in een systeem of een Shared Variables-asset staan. Het Shared Variables-asset moet met `add_shared_variables` ook aan het systeem gekoppeld zijn, anders leest de boom altijd de standaardwaarde terwijl `SetVariable` succes meldt.
+- `USkeletalMeshComponent::InitAnim` doet niets op een mesh met `bEnableAnimation` uit.
+- Zonder beeld (`-nullrhi`) werkt een Animation Blueprint zijn botten alleen bij met `VisibilityBasedAnimTickOption = AlwaysTickPoseAndRefreshBones`. UAF schrijft altijd.
+- `ABP_Unarmed` bevat een state machine (idle en lopen, springen, vallen, landen), de `DefaultSlot` en een Control Rig voor voet-IK (`CR_Mannequin_FootIK`). Die IK laat het bekken 3 cm zakken.
+- Een Python-script draait zonder editorvenster met `UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<pad>`. `unreal.log` komt dan niet in de uitvoer: schrijf naar een bestand.
+- `-ExecCmds` splitst commando's op komma's. `Quit` sluit `UnrealEditor-Cmd` zonder venster niet af; `FPlatformMisc::RequestExit(false)` wel.
+- Een editor zonder venster start ook de MCP-server op poort 8000.
+- `.uasset` is `lockable` in `.gitattributes`: na een commit zet Git LFS de bestanden op alleen-lezen. Een script dat ze wil bewaren, faalt dan. Maak ze schrijfbaar (`chmod u+w`) of neem een LFS-lock.
+- Een Animation Blueprint is niet vanuit Python op te bouwen, wel met de toolset `AnimBlueprintToolset.AnimBlueprintDslToolset` van Unreal MCP (`Read`, `Schema`, `Write`). Het AnimGraph van `ABP_Unarmed` is: state machine, `Slot`, `ControlRig` (voet-IK), `Root`.
+- De ouderklasse van een Blueprint lees je in Python uit de asset registry: `find_asset_data(path).get_tag_value("ParentClass")`.

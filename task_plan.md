@@ -1,17 +1,30 @@
-# Plan: roadmapfase 1 (Basis)
+# Plan: UAF-proef met AM_Attack_01
 
-Doel: een UE 5.9-project op basis van de Third Person-template, met Motion Warping, waarin één aanval naar een trainingspop warpt. Spec: [`docs/specs/fase-1-basis.md`](docs/specs/fase-1-basis.md).
+Doel: een duidelijk antwoord op de vraag of de combat op Unreal Animation Framework (UAF, experimenteel in UE 5.9) kan draaien. Concreet: speelt de bestaande aanval `AM_Attack_01`, met zijn Motion Warping-venster, op een personage dat UAF gebruikt in plaats van de Animation Blueprint? De AnimBP-route blijft bestaan naast de proef. Spec: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md).
+
+Het vorige plan (roadmapfase 1) is afgerond; zie de git-geschiedenis van dit bestand.
+
+## Vragen die de proef beantwoordt
+
+1. Werken montages op een UAF-personage?
+2. Werkt Motion Warping (het warp-venster van `AM_Attack_01`)?
+3. Werkt de bestaande C++-combatlogica (`URRCombatComponent`) zonder aanpassing?
+4. Blijven de 13 bestaande Automation Tests groen, en slagen dezelfde combat-tests op het UAF-personage?
+5. Wat ontbreekt er in UAF voor wat de roadmap nodig heeft?
+6. Wat kost het op de laptop (CPU per personage; VRAM)?
+7. Advies: vanaf fase 2 of 3 overstappen of niet?
 
 ## Stappen
 
-1. [x] **Voorbereiding** – controleren dat Unreal Engine en een C++-compiler op de laptop staan.
-2. [x] **Project** – `RobotRoguelite.uproject` in de repo-root, content en config uit de Third Person-template, plugins aan.
-3. [x] **Code met tests** – doelkeuze en warp-punt als pure functies (eerst de tests), daarna combat-component, trainingspop en spelerspersonage.
-4. [x] **Bouwen en testen** – editor-target bouwen, Automation Tests draaien.
-5. [x] **Assets in de editor** – aanvalsmontage met warp-venster, input action en mapping, Blueprint van de pop, pop in het level, defaults op het spelerspersonage.
-6. [x] **Controleren** – tests met de echte assets en een speeltest in de editor.
-7. [x] **Review** – `ue-cpp-reviewer` en een code review, bevindingen verwerken.
-8. [x] **Documentatie** – roadmapstatus in `docs/projectomschrijving.md`, daarna de Obsidian-vault.
-9. [x] **Opleveren** – committen en pushen naar `claude/project-thread-ndemc0`.
+1. [x] **Lezen** – CLAUDE.md, projectomschrijving, UE 5.9-notes, Fab-catalogus, bestaande code en tests.
+2. [x] **UAF-bron onderzoeken** – montages, warping, root motion, Python-API in `Engine/Plugins/Experimental/UAF`.
+3. [x] **Proef-assets** – eigen map `/Game/UAFProef`: UAF-systeem, anim tree met montageslot, kopie van het spelerspersonage met een UAF-component. Herhaalbaar script in `Tools/EditorScripts/uaf_proef_assets.py`.
+4. [x] **Tests** – de bestaande combat-tests ook tegen het UAF-personage, plus tests die bewijzen dat UAF de pose levert.
+5. [x] **Bekijken in de editor** – Play in Editor met het UAF-personage, schermafbeelding.
+6. [x] **Performance** – meting met veel personages, AnimBP tegenover UAF.
+7. [x] **Build en alle tests** – `Tools/build-and-test.ps1`.
+8. [x] **Review** – `ue-cpp-reviewer` en een code review.
+9. [x] **PR** – naar `main`.
+10. [x] **Docs en vault** – projectomschrijving, UE 5.9-notes, hulpmiddelen, vault (Logboek, Beslissingen, hub, UE 5.9).
 
 Voortgang staat in [`progress.md`](progress.md), bevindingen in [`findings.md`](findings.md).
