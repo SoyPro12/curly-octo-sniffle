@@ -81,3 +81,6 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - Een Python-script draait zonder editorvenster met `UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<pad>`. `unreal.log` komt dan niet in de uitvoer: schrijf naar een bestand.
 - `-ExecCmds` splitst commando's op komma's. `Quit` sluit `UnrealEditor-Cmd` zonder venster niet af; `FPlatformMisc::RequestExit(false)` wel.
 - Een editor zonder venster start ook de MCP-server op poort 8000.
+- `.uasset` is `lockable` in `.gitattributes`: na een commit zet Git LFS de bestanden op alleen-lezen. Een script dat ze wil bewaren, faalt dan. Maak ze schrijfbaar (`chmod u+w`) of neem een LFS-lock.
+- Een Animation Blueprint is niet vanuit Python op te bouwen, wel met de toolset `AnimBlueprintToolset.AnimBlueprintDslToolset` van Unreal MCP (`Read`, `Schema`, `Write`). Het AnimGraph van `ABP_Unarmed` is: state machine, `Slot`, `ControlRig` (voet-IK), `Root`.
+- De ouderklasse van een Blueprint lees je in Python uit de asset registry: `find_asset_data(path).get_tag_value("ParentClass")`.

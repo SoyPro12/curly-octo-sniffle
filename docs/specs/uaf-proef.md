@@ -11,12 +11,12 @@ Speelt de bestaande aanval `AM_Attack_01`, met zijn Motion Warping-venster, op e
 | Vraag | Antwoord |
 |---|---|
 | Werken montages? | Ja, zonder aanpassing. |
-| Werkt Motion Warping? | Ja. Het UAF-personage volgt tot op de centimeter hetzelfde pad naar de pop als het gewone. |
+| Werkt Motion Warping? | Ja. Het UAF-personage volgt tot op de centimeter hetzelfde pad naar de pop als het gewone, en staat er elke frame in dezelfde houding bij als met een Animation Blueprint die hetzelfde doet. |
 | Werkt de C++-combatlogica? | Ja. `URRCombatComponent` en de gamemodule zijn niet gewijzigd. |
 | Werken de tests? | De 13 bestaande tests zijn groen. Dezelfde zes combat-tests slagen ook op het UAF-personage, plus vier nieuwe. Samen 23. |
-| Werken anim notifies? | Ja: een notify gaat één keer af, een notify-venster begint en eindigt één keer. |
+| Werken notifies in montages? | Ja: een notify gaat één keer af, een notify-venster begint en eindigt één keer. |
 | Wat ontbreekt? | Voet-IK, springen en vallen, overslaan van wie niet in beeld is, en alles waarvoor we UAF eigenlijk willen (lagen per robotniveau, Motion Matching). Zie [Wat ontbreekt](#wat-ontbreekt). |
-| Performance? | Geen verschil in framerate: de laptop zit met de belichting van de template aan zijn GPU-grens. De game thread is met UAF iets goedkoper voor personages in beeld en duurder voor personages buiten beeld. Het videogeheugen is gelijk. |
+| Performance? | Geen verschil in framerate: de laptop zit met de belichting van de template aan zijn GPU-grens. Op de CPU is UAF ongeveer even duur als een Animation Blueprint die hetzelfde doet, en ruim twee keer zo duur voor personages buiten beeld. Het videogeheugen is gelijk. |
 | Advies | Niet overstappen in fase 2 of 3. De combat blijft op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en de keuze valt opnieuw bij fase 7. |
 
 ![Het UAF-proefpersonage slaat naar de trainingspop in Play in Editor](uaf-proef-aanval.png)
@@ -31,9 +31,10 @@ Voor onze code verandert er daardoor niets. `Montage_Play`, de meldingen bij uit
 
 ## Wat er gebouwd is
 
-Alles staat los van de game en is weg te halen: de map `Content/UAFProef`, de module `Source/RobotRogueliteUAFProef`, de map `Source/RobotRogueliteTests/Private/UAFProef`, de regel in het `.uproject` en in de twee `.Target.cs`-bestanden.
+Alles staat los van de game en is weg te halen: de map `Content/UAFProef`, de module `Source/RobotRogueliteUAFProef`, de map `Source/RobotRogueliteTests/Private/UAFProef`, de regel in het `.uproject` en in de twee `.Target.cs`-bestanden, de twee afhankelijkheden (`RobotRogueliteUAFProef`, `UAF`) in de `Build.cs` van de testmodule en de twee paden naar de proefpersonages in `RRCombatTestScene`.
 
-- **`BP_UAFProefCharacter`**: een kopie van `BP_ThirdPersonCharacter`, dus dezelfde C++-klasse, mesh, montage en combat-component. De animatie van de mesh staat uit en een UAF-component draait het systeem.
+- **`BP_UAFProefCharacter`**: een kind van `BP_ThirdPersonCharacter`, dus dezelfde C++-klasse, mesh, montage en combat-component, en wat aan het spelerspersonage verandert, komt vanzelf mee. De animatie van de mesh staat uit en een UAF-component draait het systeem.
+- **`BP_UAFProefVergelijk`** met **`ABP_UAFProefVergelijk`**: ook een kind van het spelerspersonage, met een Animation Blueprint die precies doet wat de anim tree doet (de blend space en de montageslot) en niets meer. Dient om UAF eerlijk met de Animation Blueprint te vergelijken: `ABP_Unarmed` van de game doet meer (springen, vallen, voet-IK).
 - **`S_UAFProef`** (UAF-systeem): draait elke frame, voor de physics, de anim tree en schrijft de houding naar de mesh.
 - **`AT_UAFProef`** (anim tree): de blend space `BS_Idle_Walk_Run` van de template, met daarboven een Montage Slot voor `DefaultSlot`.
 - **`SV_UAFProef`** (Shared Variables): de invoervariabele `Speed`.
@@ -50,22 +51,24 @@ De zes combat-tests van fase 1 zijn omgebouwd tot functies die de klasse van het
 Nieuw, alleen voor de proef:
 
 - `Character.RunsOnUAF`: op de mesh draait geen Animation Blueprint, en toch staat het personage in de idle-houding in plaats van de referentiepose.
-- `Attack.PoseMatchesAnimBlueprint`: dezelfde aanval op beide personages, frame voor frame vergeleken.
+- `Attack.PoseMatchesAnimBlueprint`: dezelfde aanval op het UAF-personage, het vergelijkingspersonage en het personage van de game, frame voor frame vergeleken.
 - `Montage.NotifiesFire`: een notify en een notify-venster in de montage gaan af.
 - `Locomotion.SpeedDrivesBlendSpace`: de loopsnelheid bereikt de blend space en de benen bewegen.
 
 Wat de vergelijking oplevert:
 
-| Meting | Verschil tussen UAF en Animation Blueprint |
-|---|---|
-| Plaats van het personage, over de hele aanval | 0,00 cm |
-| Draaiing | 0,00 graden |
-| Hand en hoofd ten opzichte van het bekken | 0,00 cm |
-| Hoogte van het bekken | 3,00 cm |
-| Voet | tot 42 cm |
-| Root-bot ten opzichte van de capsule | 0 cm: de root motion zit niet dubbel in de houding |
+| Meting | UAF tegenover de vergelijkbare Animation Blueprint | UAF tegenover het personage van de game |
+|---|---|---|
+| Plaats van het personage, over de hele aanval | 0,00 cm | 0,00 cm |
+| Draaiing | 0,00 graden | 0,00 graden |
+| Stand van de montage, per frame | 0,000 s | niet vergeleken |
+| Hand en hoofd | 0,00 cm | 0,00 cm ten opzichte van het bekken |
+| Bekken | 0,00 cm | 3,00 cm |
+| Voet | 0,00 cm | tot 42 cm |
 
-Het verschil in bekken en voeten komt niet van UAF. De Animation Blueprint van de template zet met een Control Rig (`CR_Mannequin_FootIK`) de voeten op de grond en laat daarvoor het bekken zakken. De anim tree van de proef heeft die stap niet.
+Het root-bot van het UAF-personage blijft onder de capsule: de root motion zit niet dubbel in de houding.
+
+Tegenover een Animation Blueprint die hetzelfde doet, is er dus geen verschil, in geen enkel bot dat gemeten is. Het verschil in bekken en voeten met het personage van de game komt van `ABP_Unarmed`: die zet met een Control Rig (`CR_Mannequin_FootIK`) de voeten op de grond en laat daarvoor het bekken zakken. De anim tree van de proef heeft die stap niet. Waarom de voet-IK op de vlakke testvloer zoveel verschil maakt, is niet uitgezocht.
 
 ## Wat anders is dan met de Animation Blueprint
 
@@ -80,6 +83,7 @@ Het verschil in bekken en voeten komt niet van UAF. De Animation Blueprint van d
 - **Scope Input kan niet overal.** Alleen invoervariabelen zijn van buiten te zetten, en een anim tree mag ze niet declareren. Ze horen in het systeem of in een Shared Variables-asset.
 - **Twee generaties door elkaar.** De wizard-template van Epic (`BasicCharacter`) gebruikt nog de oudere trait-graph. De nieuwe weg in 5.9 is de anim tree met anim nodes, en de trait-nodes staan standaard verborgen. Klassen heten nog half `AnimNext`. Voorbeelden van vóór 5.9 kloppen dus vaak niet meer.
 - **De blend space van de template heeft de snelheid op as Y**, niet op X.
+- **Assets zijn alleen-lezen na een commit.** `.gitattributes` zet `.uasset` op `lockable`, dus Git LFS maakt ze na een commit alleen-lezen. Het assetscript stopt dan met een duidelijke fout. Maak de bestanden schrijfbaar of neem een LFS-lock voor je het opnieuw draait.
 - **`-ExecCmds` splitst op komma's.** En `Quit` sluit een editor zonder venster niet af: de meetcommando's sluiten daarom zelf af.
 
 ## Wat ontbreekt
@@ -90,7 +94,7 @@ Niets hiervan is geprobeerd. Het is de lijst van wat er nog moet gebeuren voor e
 |---|---|---|
 | Voet-IK | Zonder zweven de voeten boven een helling of trede | Plugin `UAFControlRig` (staat uit) |
 | Springen, vallen, landen | Het proefpersonage speelt in de lucht zijn loopanimatie | Toestanden bouwen, met `UAFStateTree` of blend-nodes |
-| Overslaan buiten beeld | Zie [Performance](#performance): UAF rekent door voor wie niet getekend wordt | Zelf inbouwen; er bestaat een node `Is Recently Rendered` |
+| Overslaan buiten beeld | Zie [Performance](#performance): UAF rekent door voor wie niet getekend wordt en is daar ruim twee keer zo duur | Zelf inbouwen; er bestaat een node `Is Recently Rendered` |
 | Lagen per robotniveau | De reden om UAF te willen (fase 7) | `UAFLayering`, niet getest |
 | Motion Matching en Chooser op UAF | Fase 7 en de contextuele aanvalskeuze | `UAFPoseSearch`, `UAFChooser`, niet getest |
 | Gepaarde animaties (fase 4 en 5) | Counters en takedowns | De Contextual Animation-plugin speelt montages, dus het zou moeten werken. Niet getest. |
@@ -101,34 +105,43 @@ Niets hiervan is geprobeerd. Het is de lijst van wat er nog moet gebeuren voor e
 
 Gemeten met `Tools/uaf-proef-benchmark.ps1`, 50 personages, Development-build van de editor. De cijfers zijn van één laptop en één middag: lees ze als richting, niet als belofte.
 
-**Zonder beeld** (alleen CPU, vaste stap van 1/60 s, elk personage werkt elke frame zijn botten bij). Tijd per wereldtick, het gemiddelde van de runs:
+Er zijn drie varianten, want `ABP_Unarmed` van de game doet meer dan de anim tree van de proef:
 
-| | Animation Blueprint | UAF |
-|---|---|---|
-| Stilstaan, 50 personages (vijf runs) | 6,4 tot 7,6 ms | 4,4 tot 6,0 ms |
-| Allemaal aanvallen, 50 personages (vijf runs) | 10,1 tot 12,1 ms | 7,9 tot 9,5 ms |
-| Stilstaan, 100 personages | 14,9 ms | 12,3 ms |
-| Allemaal aanvallen, 100 personages | 23,8 ms | 19,2 ms |
+- **AnimBP**: het personage van de game, met `ABP_Unarmed` (state machine, montageslot en voet-IK).
+- **AnimBP klein**: `ABP_UAFProefVergelijk`, een Animation Blueprint met alleen de blend space en de montageslot.
+- **UAF**: het proefpersonage, met dezelfde blend space en montageslot in een anim tree.
 
-UAF is hier in elke run goedkoper op de thread die de framerate bepaalt, meestal 20 tot 30 procent, en de kosten groeien bij allebei recht evenredig met het aantal. In deze tijd zit ook de beweging van de personages (50 capsules die tegelijk met root motion schuiven): de meting scheidt animatie en beweging niet.
+De eerlijke vergelijking is dus UAF tegenover AnimBP klein.
 
-**Met beeld** (venster van 1280 x 720, de belichting van de template met Lumen, 50 personages, elke drie seconden een aanval):
+**Zonder beeld** (alleen CPU, vaste stap van 1/60 s). Tijd per wereldtick voor 50 personages, twee rustige runs:
 
-| | Framerate | Game thread | GPU | Videogeheugen |
-|---|---|---|---|---|
-| Animation Blueprint, in beeld | 41 tot 42 fps | 12,8 en 17,1 ms | 23,2 en 23,4 ms | 3,1 GB |
-| UAF, in beeld | 39 tot 41 fps | 11,4 en 16,5 ms | 23,6 en 24,3 ms | 3,1 GB |
-| Animation Blueprint, achter de camera | 42 fps | 8,8 en 10,2 ms | 22,8 en 23,1 ms | 3,2 GB |
-| UAF, achter de camera | 40 tot 41 fps | 12,3 en 13,2 ms | 23,5 en 23,9 ms | 3,2 GB |
+| | AnimBP | AnimBP klein | UAF |
+|---|---|---|---|
+| Stilstaan, botten elke frame bijgewerkt | 7,0 en 7,2 ms | 4,5 en 4,8 ms | 4,1 en 4,2 ms |
+| Allemaal aanvallen | 9,9 en 10,6 ms | 8,2 en 8,2 ms | 7,1 en 7,8 ms |
+| Stilstaan, zoals de engine het doet voor wie niet in beeld is | 2,8 en 2,9 ms | 1,9 en 1,9 ms | 4,1 en 4,3 ms |
 
-Elke rij is twee keer gemeten. Tijdens de tweede meting was de laptop ook met iets anders bezig, vandaar de hogere game thread; de volgorde tussen de rijen bleef dezelfde.
+In deze tijd zit ook de beweging van de personages: de meting scheidt animatie en beweging niet. Een derde run, vlak na een build, gaf hogere cijfers in dezelfde volgorde.
+
+**Met beeld** (venster van 1280 x 720, de belichting van de template met Lumen, 50 personages, elke drie seconden een aanval). Drie metingen van AnimBP en UAF, één van AnimBP klein:
+
+| | Framerate | Game thread | GPU |
+|---|---|---|---|
+| AnimBP, in beeld | 41 tot 42 fps | 11,6 tot 17,1 ms | 23,0 tot 23,4 ms |
+| UAF, in beeld | 39 tot 41 fps | 11,4 tot 16,5 ms | 23,6 tot 24,3 ms |
+| AnimBP, achter de camera | 42 tot 45 fps | 8,8 tot 12,2 ms | 21,5 tot 23,1 ms |
+| UAF, achter de camera | 40 tot 41 fps | 11,2 tot 13,2 ms | 23,5 tot 23,9 ms |
+| AnimBP klein, in beeld en achter de camera | 41 fps | 18,8 en 8,7 ms | 23,3 en 23,5 ms |
+
+Het proces hield in elke meting 3,1 tot 3,2 GB videogeheugen vast, met beide runtimes evenveel. De game thread schommelt met beeld van run tot run meer dan de varianten van elkaar verschillen; voor de vergelijking tellen daarom de cijfers zonder beeld.
 
 Wat hieruit volgt:
 
+- **UAF is ongeveer even duur als een Animation Blueprint die hetzelfde doet.** Zonder beeld is UAF 5 tot 15 procent goedkoper in de twee rustige runs, en in een eerdere run waren ze gelijk. Een grote winst is het niet.
+- **Wat het personage van de game duurder maakt, is wat `ABP_Unarmed` extra doet**, vooral de voet-IK: 7 ms tegenover 4,6 ms voor 50 stilstaande personages. Een eerste meting vergeleek UAF alleen met `ABP_Unarmed` en leek daardoor 20 tot 30 procent winst te tonen. Die winst kwam van het weglaten van de voet-IK, niet van UAF.
+- **Buiten beeld is de Animation Blueprint duidelijk goedkoper.** De engine slaat voor een mesh die niet getekend wordt het bijwerken van de botten over: de kleine Animation Blueprint zakt van 4,6 naar 1,9 ms. Het UAF-systeem van de proef rekent gewoon door en blijft op 4,2 ms, ruim twee keer zoveel. In een arena waar de helft van de vijanden achter de speler staat, telt dat.
 - **De GPU is de grens, niet de animatie.** Met 23 tot 24 ms per frame op de GPU maakt het voor de framerate niet uit welke runtime draait. Dat verandert pas als de arena's baked lighting krijgen (fase 6).
-- **Het videogeheugen hangt niet van de runtime af.** 3,1 GB van de 4 GB is al bezet door de template (Lumen, Virtual Shadow Maps). UAF kost of spaart daar niets.
-- **In beeld is er weinig verschil op de game thread**, met een klein voordeel voor UAF.
-- **Buiten beeld is de Animation Blueprint goedkoper**, in beide metingen ongeveer 3 ms op 50 personages. De engine slaat voor een mesh die niet getekend wordt het bijwerken van de botten over. Het UAF-systeem van de proef rekent gewoon door. In een arena waar de helft van de vijanden achter de speler staat, is dat het verschil dat telt.
+- **Het videogeheugen hangt niet van de runtime af.** Ruim 3 GB van de 4 GB is al bezet door de template (Lumen, Virtual Shadow Maps). UAF kost of spaart daar niets.
 
 ## Advies
 
@@ -136,7 +149,7 @@ Wat hieruit volgt:
 
 - Fase 2 tot 5 draait op montages, notifies en Motion Warping. Precies die drie lopen op een UAF-personage nog altijd over de oude route. Overstappen levert daar dus niets op.
 - Het kost wel: de toestanden van `ABP_Unarmed` (springen, vallen, landen), de voet-IK en het overslaan buiten beeld moeten opnieuw gebouwd worden, in een systeem dat Epic zelf nog aan het ombouwen is.
-- De winst op de game thread is echt, maar op deze laptop niet te zien zolang de GPU de grens is.
+- Een winst in performance is er niet: UAF is ongeveer even duur als een Animation Blueprint die hetzelfde doet, en duurder voor personages buiten beeld.
 
 **Wel doen:**
 

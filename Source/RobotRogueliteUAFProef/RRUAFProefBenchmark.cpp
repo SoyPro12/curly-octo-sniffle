@@ -104,6 +104,17 @@ namespace
 		return Playing;
 	}
 
+	void SetAnimTickOption(TConstArrayView<TWeakObjectPtr<ACharacter>> Characters, EVisibilityBasedAnimTickOption Option)
+	{
+		for (const TWeakObjectPtr<ACharacter>& Character : Characters)
+		{
+			if (Character.IsValid())
+			{
+				Character->GetMesh()->VisibilityBasedAnimTickOption = Option;
+			}
+		}
+	}
+
 	TArray<TWeakObjectPtr<ACharacter>> ToWeak(const TArray<ACharacter*>& Characters)
 	{
 		TArray<TWeakObjectPtr<ACharacter>> Weak;
@@ -207,6 +218,14 @@ namespace
 
 			const double IdleMs = BenchmarkWorld.Tick(Frames) * 1000.0 / Frames;
 
+			// Dezelfde personages zoals het spel ze behandelt als ze niet in beeld zijn: zonder beeld is niets getekend,
+			// dus met de standaardinstelling slaat de engine het bijwerken van de botten over waar hij dat kan.
+			SetAnimTickOption(Characters, EVisibilityBasedAnimTickOption::AlwaysTickPose);
+			BenchmarkWorld.Tick(WarmUpFrames);
+			const double OffScreenMs = BenchmarkWorld.Tick(Frames) * 1000.0 / Frames;
+			SetAnimTickOption(Characters, EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
+			BenchmarkWorld.Tick(WarmUpFrames);
+
 			// De aanval duurt een seconde. Wie klaar is, begint opnieuw, zodat er de hele fase montages spelen.
 			int32 Playing = 0;
 			double AttackSeconds = 0.0;
@@ -218,8 +237,8 @@ namespace
 			const double AttackMs = AttackSeconds * 1000.0 / Frames;
 
 			const int32 Spawned = FMath::Max(Characters.Num(), 1);
-			UE_LOG(LogRRUAFProef, Display, TEXT("BENCHMARK variant=%s personages=%d idle_ms=%.3f aanval_ms=%.3f idle_us_per_personage=%.1f aanval_us_per_personage=%.1f montages=%d"),
-				Variant.Name, Characters.Num(), IdleMs, AttackMs, IdleMs * 1000.0 / Spawned, AttackMs * 1000.0 / Spawned, Playing);
+			UE_LOG(LogRRUAFProef, Display, TEXT("BENCHMARK variant=%s personages=%d idle_ms=%.3f buiten_beeld_ms=%.3f aanval_ms=%.3f idle_us_per_personage=%.1f aanval_us_per_personage=%.1f montages=%d"),
+				Variant.Name, Characters.Num(), IdleMs, OffScreenMs, AttackMs, IdleMs * 1000.0 / Spawned, AttackMs * 1000.0 / Spawned, Playing);
 		}
 
 		UE_LOG(LogRRUAFProef, Display, TEXT("Benchmark klaar."));

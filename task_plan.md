@@ -20,10 +20,10 @@ Het vorige plan (roadmapfase 1) is afgerond; zie de git-geschiedenis van dit bes
 2. [x] **UAF-bron onderzoeken** – montages, warping, root motion, Python-API in `Engine/Plugins/Experimental/UAF`.
 3. [x] **Proef-assets** – eigen map `/Game/UAFProef`: UAF-systeem, anim tree met montageslot, kopie van het spelerspersonage met een UAF-component. Herhaalbaar script in `Tools/EditorScripts/uaf_proef_assets.py`.
 4. [x] **Tests** – de bestaande combat-tests ook tegen het UAF-personage, plus tests die bewijzen dat UAF de pose levert.
-5. [ ] **Bekijken in de editor** – Play in Editor met het UAF-personage, schermafbeelding.
+5. [x] **Bekijken in de editor** – Play in Editor met het UAF-personage, schermafbeelding.
 6. [x] **Performance** – meting met veel personages, AnimBP tegenover UAF.
-7. [ ] **Build en alle tests** – `Tools/build-and-test.ps1`.
-8. [ ] **Review** – `ue-cpp-reviewer` en een code review.
+7. [x] **Build en alle tests** – `Tools/build-and-test.ps1`.
+8. [x] **Review** – `ue-cpp-reviewer` en een code review.
 9. [ ] **PR** – naar `main`.
 10. [ ] **Docs en vault** – projectomschrijving, UE 5.9-notes, hulpmiddelen, vault (Logboek, Beslissingen, hub, UE 5.9).
 

@@ -100,7 +100,7 @@ Jonas wil UAF gebruiken. Wat we erover weten, uit de release notes van 5.9 en [E
 Hoe we het gebruiken:
 
 1. De lagenstapel van UAF past bij de robotprogressie: per robotniveau een laag met een eigen gang en houding, en Motion Matching met een database per niveau (fase 7).
-2. Een UAF-proef loopt naast de Animation Blueprint, in een eigen map met een kopie van het spelerspersonage. De echte combat blijft op de Animation Blueprint.
+2. Een UAF-proef loopt naast de Animation Blueprint, in een eigen map met een kind-Blueprint van het spelerspersonage. De echte combat blijft op de Animation Blueprint.
 3. Wat we in UAF bouwen, houden we klein en los van de C++-combatlogica. `URRCombatComponent` stuurt montages aan en weet niet welke animatieruntime ze afspeelt.
 
 ### Uitkomst van de proef (15 dec 2026)
@@ -110,7 +110,7 @@ De eerste vraag was: speelt `AM_Attack_01` met zijn warp-venster op een UAF-pers
 - Montages, Motion Warping, anim notifies en `URRCombatComponent` werken ongewijzigd. Het UAF-personage volgt tot op de centimeter hetzelfde pad naar de pop. De 13 bestaande tests blijven groen, en dezelfde zes combat-tests slagen op het UAF-personage (23 tests in totaal).
 - Dat het zo makkelijk gaat, komt doordat UAF in 5.9 montages nog over de oude route laat lopen: een kale `UAnimInstance` op de mesh speelt de montage, UAF maakt alleen de houding. Voor montages levert UAF dus nog niets op wat de Animation Blueprint niet heeft.
 - Wat ontbreekt tegenover `ABP_Unarmed`: voet-IK, springen en vallen, en het overslaan van personages buiten beeld. Lagen, Motion Matching en Chooser op UAF zijn niet getest.
-- Performance met 50 personages: geen verschil in framerate (de GPU is de grens), de game thread is zonder beeld meestal 20 tot 30 procent goedkoper en met beeld ongeveer gelijk, en voor personages buiten beeld is de Animation Blueprint goedkoper. Het videogeheugen is gelijk.
+- Performance met 50 personages: geen verschil in framerate (de GPU is de grens). Op de CPU is UAF ongeveer even duur als een Animation Blueprint die hetzelfde doet, en ruim twee keer zo duur voor personages buiten beeld, omdat het UAF-systeem daar gewoon doorrekent. Het videogeheugen is gelijk.
 - Valkuil: een invoervariabele bereikt de anim tree alleen als het Shared Variables-asset ook aan het systeem gekoppeld is. Zonder die koppeling gaat het stil mis.
 
 Advies: niet overstappen in fase 2 of 3. De combat blijft tot en met fase 5 op de Animation Blueprint, het proefpersonage en zijn tests lopen mee bij elke fase en elke engine-update, en een tweede proef in fase 7 beslist over de overstap. De keuze is aan Jonas.
