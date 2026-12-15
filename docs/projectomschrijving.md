@@ -144,6 +144,23 @@ De game wordt gebouwd in Unreal Engine 5, eerst in Blueprints en later met C++ w
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
 
+### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
+
+De game gebruikt veel animaties, maar welke animatie speelt, hangt af van de situatie, zoals in de Arkham-games. Zo voelt elke slag anders zonder dat de speler moeilijke inputs moet leren, en is een nieuwe animatie een extra regel data in plaats van nieuwe code.
+
+- **Contextuele aanvalskeuze**: bij elke aanval kiest de Combat Component een montage uit de moveset op basis van de context: afstand tot het doelwit, hoek (voor, opzij, achter), toestand van het doelwit (staand, gestunned, op de grond) en de stand van de combo-teller. Ver weg wordt een sprong- of glijaanval, dichtbij een korte stoot, een vijand achter je een draai-elleboog, een vijand op de grond een grondtakedown, een hoge combo een zwaardere finisher. Motion Warping laat elke gekozen animatie op het doelwit uitkomen.
+- **Keuze in C++, opties als data**: de keuze zelf is een testbare C++-functie (context erin, aanval eruit). De aanvallen met hun voorwaarden staan in de moveset-Data Asset. Epic's Chooser Tables kunnen later dezelfde rol spelen zodra die plugin volwassen genoeg is.
+- **Gepaarde animaties voor counters en takedowns**: counters, takedowns en de eindbaas gebruiken animaties waarin aanvaller en vijand samen en gesynchroniseerd bewegen, met de Contextual Animation-plugin (Contextual Animation Scenes) of met Motion Warping op beide personages. Welke van de twee, beslissen we in fase 4.
+- **Motion Matching als optie voor locomotion**: in plaats van een handgebouwde state machine kiest Motion Matching (Pose Search, zoals in Epic's Game Animation Sample) zelf de best passende pose uit een database. Het draait op de CPU, dus de beperkte VRAM van de ontwikkellaptop is geen probleem. Per robotniveau kan een eigen database komen (mank op level 1, strak op level 10).
+
+Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
+
+- **Fase 2 (combo)**: de moveset-data krijgt al ruimte voor contextvoorwaarden, ook al gebruikt de combo ze nog niet.
+- **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek.
+- **Fase 4 (vijanden)**: gepaarde counteranimaties.
+- **Fase 5 (freeflow compleet)**: gepaarde takedowns, grondtakedowns en finishers op basis van de combo-teller.
+- **Fase 7 (robotprogressie)**: Motion Matching of Linked Anim Layers per robotniveau voor de locomotion.
+
 ### Combatlogica
 
 - **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component.
