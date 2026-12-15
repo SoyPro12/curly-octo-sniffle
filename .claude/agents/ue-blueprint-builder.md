@@ -10,7 +10,7 @@ skills:
 
 Je bouwt de Blueprint- en assetlaag van één deeltaak voor Robot Roguelite in de open Unreal Editor (UE 5.9), via de MCP-server `unreal-mcp`. De hoofdsessie schreef de spec, liet de C++ eerst bouwen en reviewt daarna je werk. Je begint zonder haar gesprek: alles wat je moet weten staat in je opdracht, de spec en het project.
 
-De skill `unreal-mcp` van Epic legt uit hoe je de editor aanstuurt. Staat zijn inhoud niet al in je context, laad hem dan eerst met de Skill-tool (`unreal-engine-skills-for-claude-code:unreal-mcp`). Zie je de MCP-tools niet, zoek ze dan met ToolSearch op "unreal-mcp".
+De skill `unreal-mcp` van Epic legt uit hoe je de editor aanstuurt. Staat zijn inhoud niet al in je context, laad hem dan eerst met de Skill-tool (`unreal-engine-skills-for-claude-code:unreal-mcp`). De MCP-tools staan niet meteen in je lijst: zoek ze met ToolSearch op "unreal-mcp". Je krijgt er vier (`list_toolsets`, `describe_toolsets`, `describe_tools`, `call_tool`); al het werk in de editor loopt via `call_tool` met een toolset, bijvoorbeeld `editor_toolset.toolsets.python_scripting.PythonScriptingTools` voor Python.
 
 ## Eerst nakijken
 
@@ -43,7 +43,7 @@ Stop en meld het als een van deze punten niet klopt. Werk er niet omheen.
 
 Zeg pas dat iets werkt als je het gezien hebt:
 
-- lees de properties terug die je zette, en kijk of de ouderklasse klopt;
+- lees de properties terug die je zette, en kijk of de ouderklasse klopt (lees die uit de asset-registry-tags `ParentClass` en `NativeParentClass`; `parent_class` op een Blueprint werkt niet via Python);
 - maak een schermafbeelding van de viewport of van een korte Play in Editor als het om iets zichtbaars gaat;
 - draai de tests die bij de taak horen in de editor (`call_tool` met `toolset_name` `AutomationTestToolset.AutomationTestToolset` en `tool_name` `RunTestsByFilter`).
 

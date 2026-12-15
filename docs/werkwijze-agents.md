@@ -80,7 +80,7 @@ Volgens [Epic's documentatie](https://dev.epicgames.com/documentation/unreal-eng
 | Testpoort voor de C++-builder | De hook `SubagentStop` in `.claude/settings.json` draait `test-gate.mjs` voor `ue-cpp-builder`: is er C++ gewijzigd na de laatste groene testrun, dan mag hij niet afronden. De hoofdsessie heeft dezelfde poort als Stop-hook. |
 | Hooks binnen een subagent | De hooks op tools uit `.claude/settings.json` (asset-guard, clang-format, testcheck) gelden ook voor wat een subagent doet. |
 | Context | Een subagent start met zijn eigen prompt, `CLAUDE.md`, de git-status en zijn opdracht. Alleen zijn laatste bericht komt terug. |
-| Nieuwe of gewijzigde agentbestanden | Worden bij de start van een sessie geladen. Na een wijziging dus een nieuwe sessie, of `/agents`. `claude plugin validate .claude/agents` controleert de frontmatter. |
+| Nieuwe of gewijzigde agentbestanden | Worden bij de start van een sessie geladen. Een lopende sessie zag ze in de testronde pas na een tijd. Start na een wijziging dus een nieuwe sessie, of gebruik `/agents`. `claude plugin validate .claude/agents` controleert de frontmatter. |
 
 ## Nagekeken en bijgesteld
 
@@ -97,4 +97,26 @@ Het voorstel was plakwerk van elders, met links naar blogs en video's. Dit is wa
 
 ## Getest
 
-<!-- TESTRONDE -->
+Op 15 dec 2026 liep één kleine, echte ronde: [`specs/levenspunten-verhouding.md`](specs/levenspunten-verhouding.md), een functie `GetHealthFraction()` op `URRHealthComponent`.
+
+| Stap | Wie | Model (uit het transcript) | Uitkomst |
+|---|---|---|---|
+| Spec | Hoofdsessie | Fable 5.2 | Spec van het sjabloon, met de grens-tabel en twee taken |
+| Taak 1, C++ | `ue-cpp-builder` | Opus 5.5 | Eerst de test tegen een stub (rood), dan de functie. Volledige build, 14 van 14 tests groen. Niets gecommit, niets buiten `Source/` |
+| Review | `ue-qa-reviewer` | Fable 5.2 | "Akkoord na kleine punten". Draaide build en tests zelf opnieuw (14 van 14) en vond twee kleine punten: de extra controle van de builder had geen test, en de spec beschreef haar niet |
+| Verwerken | Hoofdsessie | Fable 5.2 | Beide punten zelf verwerkt (klein werk), daarna build en tests: 14 van 14 groen, en commit |
+| Taak 2, editor | `ue-blueprint-builder` | Opus 5.5 | Leesronde in de open editor via unreal-mcp: de haak bestaat, `BP_TrainingDummy` erft van `ARRTrainingDummy`, de verhouding is 1 bij 100 van 100 levenspunten, en de vijf Health-tests zijn groen in de editor. Geen asset gewijzigd, `git status --short Content` leeg |
+
+Wat de ronde liet zien:
+
+- De modellen kloppen met de agentbestanden, en Epic's skill `unreal-mcp` stond bij de start in de context van de Blueprint-builder.
+- De MCP-tools van de editor staan niet meteen in de lijst van de Blueprint-builder; hij vindt ze met ToolSearch. Dat staat nu in zijn bestand, samen met hoe je de ouderklasse van een Blueprint leest.
+- De reviewer vond iets wat de builder en de spec misten: `ClampMin` begrenst alleen het invoerveld in de editor, dus een default van nul is mogelijk.
+- De asset-guard is met acht gesimuleerde aanroepen getest (elke builder aan de verkeerde kant wordt tegengehouden, de hoofdsessie niet).
+
+Wat nog niet getest is:
+
+- De Blueprint-builder heeft nog geen asset gemaakt of gewijzigd. Er lag geen Blueprint-werk klaar, dus zijn eerste echte bouwtaak komt in fase 2.
+- De C++-builder liep in een losse sessie (`claude -p`), omdat de lopende sessie de nieuwe agentbestanden toen nog niet zag. De reviewer en de Blueprint-builder zijn wel vanuit de hoofdsessie gestart.
+- Het terugsturen van reviewpunten naar dezelfde builder met een vervolgbericht, en een builder die vastloopt en teruggeeft aan de hoofdsessie.
+- De testpoort op `SubagentStop` heeft in deze ronde niet hoeven ingrijpen: de builder testte uit zichzelf.
