@@ -41,6 +41,18 @@ Alleen level 1 en 10 liggen vast.
 | 7–9 | Grotendeels robot | Snel en vloeiend | Krachtige takedowns, speciale aanvallen |
 | 10 | Praktisch volledige cyborg | Strak, snel en precies | Volledige moveset en sterkste abilities |
 
+### Uiterlijk en stijl (ontwerpkeuze, 15 dec 2026)
+
+Jonas haalt de inspiratie uit gepantserde superhelden zoals Iron Man, maar het ontwerp is eigen. Er komen geen Marvel-assets en geen look-alikes in de game, want dat is beschermd materiaal.
+
+- **Van wrak naar pak**: op level 1 een gebroken mens met ruwe, zelf aan elkaar gelaste platen en losse kabels. Op level 10 een strak, gesloten pak.
+- **Eigen energiekern** als herkenningspunt, bijvoorbeeld in de rug of als zeshoek in de borst. Geen ronde borstlamp.
+- **Handstralen** als ability op een schouderknop, met energie-effecten uit Mixed Magic of Mega Magic VFX (Fab-bibliotheek).
+- **Stuwraketten in de voeten** voor dash en salto op hogere levels, met Rocket Thruster Exhaust FX (Fab-bibliotheek).
+- **Eigen kleurenpalet**, dus geen rood met goud.
+
+Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
+
 ## Klassen
 
 Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop hetzelfde freeflow-combatsysteem. De lijst ligt nog niet vast.
@@ -207,5 +219,5 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - [ ] Transformeert bij de eindbaas de baas zelf, de speler, of allebei?
 - [ ] Hoe weert de gunslinger aanvallen af zonder counterknop?
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
-- [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)?
+- [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
