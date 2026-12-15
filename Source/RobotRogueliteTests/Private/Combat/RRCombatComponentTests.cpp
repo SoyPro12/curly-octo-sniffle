@@ -47,4 +47,46 @@ bool FRRAttackSkipsDefeatedTargetTest::RunTest(const FString& Parameters)
 	return RRCombatTest::AttackSkipsDefeatedTarget(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboChainsStepsTest, "RobotRoguelite.Combat.Attack.ComboChainsSteps", RRCombatTestFlags)
+bool FRRComboChainsStepsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboChainsSteps(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboBufferedPressWaitsForWindowTest, "RobotRoguelite.Combat.Attack.ComboBufferedPressWaitsForWindow", RRCombatTestFlags)
+bool FRRComboBufferedPressWaitsForWindowTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboBufferedPressWaitsForWindow(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboStalePressExpiresTest, "RobotRoguelite.Combat.Attack.ComboStalePressExpires", RRCombatTestFlags)
+bool FRRComboStalePressExpiresTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboStalePressExpires(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboContinuesAfterAttackEndsTest, "RobotRoguelite.Combat.Attack.ComboContinuesAfterAttackEnds", RRCombatTestFlags)
+bool FRRComboContinuesAfterAttackEndsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboContinuesAfterAttackEnds(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboBufferedInAirTest, "RobotRoguelite.Combat.Attack.ComboBufferedInAir", RRCombatTestFlags)
+bool FRRComboBufferedInAirTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboBufferedInAir(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboSameMontageTwiceTest, "RobotRoguelite.Combat.Attack.ComboSameMontageTwice", RRCombatTestFlags)
+bool FRRComboSameMontageTwiceTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboSameMontageTwice(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRComboInterruptionTest, "RobotRoguelite.Combat.Attack.ComboInterruptionClosesWindowAndBuffer", RRCombatTestFlags)
+bool FRRComboInterruptionTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::ComboInterruptionClosesWindowAndBuffer(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

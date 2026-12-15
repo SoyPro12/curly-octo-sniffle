@@ -1,5 +1,5 @@
 // Tests van de UAF-proef: werkt de combat van fase 1 op een personage dat Unreal Animation Framework gebruikt
-// in plaats van de Animation Blueprint? De zes combat-scenario's zijn dezelfde functies als in RRCombatComponentTests.cpp.
+// in plaats van de Animation Blueprint? De combat-scenario's zijn dezelfde functies als in RRCombatComponentTests.cpp.
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -78,7 +78,11 @@ namespace
 			return false;
 		}
 
-		const UAnimMontage* Montage = Scene.Combat->GetAttackMontage();
+		const UAnimMontage* Montage = Scene.GetFirstAttackMontage(Test);
+		if (!Montage)
+		{
+			return false;
+		}
 		for (int32 Frame = 0; Frame < MaxAttackFrames && Scene.Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
 		{
 			Scene.TestWorld.Tick(1, FrameTime);
@@ -160,7 +164,12 @@ namespace
 		}
 
 		// De kopie en haar notifies hangen aan niets vast. De sterke verwijzing houdt ze in leven als de wereld tijdens het tikken opruimt.
-		const TStrongObjectPtr<UAnimMontage> MontageKeeper(DuplicateObject<UAnimMontage>(Scene.Combat->GetAttackMontage(), GetTransientPackage()));
+		const UAnimMontage* Source = Scene.GetFirstAttackMontage(Test);
+		if (!Source)
+		{
+			return false;
+		}
+		const TStrongObjectPtr<UAnimMontage> MontageKeeper(DuplicateObject<UAnimMontage>(Source, GetTransientPackage()));
 		UAnimMontage* Montage = MontageKeeper.Get();
 		if (!Test.TestNotNull(TEXT("De aanvalsmontage is te kopiëren"), Montage))
 		{
@@ -260,6 +269,48 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefSkipsDefeatedTargetTest, "RobotRogue
 bool FRRUAFProefSkipsDefeatedTargetTest::RunTest(const FString& Parameters)
 {
 	return AttackSkipsDefeatedTarget(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboChainsStepsTest, "RobotRoguelite.UAFProef.Attack.ComboChainsSteps", RRUAFProefTestFlags)
+bool FRRUAFProefComboChainsStepsTest::RunTest(const FString& Parameters)
+{
+	return ComboChainsSteps(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboBufferedPressWaitsForWindowTest, "RobotRoguelite.UAFProef.Attack.ComboBufferedPressWaitsForWindow", RRUAFProefTestFlags)
+bool FRRUAFProefComboBufferedPressWaitsForWindowTest::RunTest(const FString& Parameters)
+{
+	return ComboBufferedPressWaitsForWindow(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboStalePressExpiresTest, "RobotRoguelite.UAFProef.Attack.ComboStalePressExpires", RRUAFProefTestFlags)
+bool FRRUAFProefComboStalePressExpiresTest::RunTest(const FString& Parameters)
+{
+	return ComboStalePressExpires(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboContinuesAfterAttackEndsTest, "RobotRoguelite.UAFProef.Attack.ComboContinuesAfterAttackEnds", RRUAFProefTestFlags)
+bool FRRUAFProefComboContinuesAfterAttackEndsTest::RunTest(const FString& Parameters)
+{
+	return ComboContinuesAfterAttackEnds(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboBufferedInAirTest, "RobotRoguelite.UAFProef.Attack.ComboBufferedInAir", RRUAFProefTestFlags)
+bool FRRUAFProefComboBufferedInAirTest::RunTest(const FString& Parameters)
+{
+	return ComboBufferedInAir(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboSameMontageTwiceTest, "RobotRoguelite.UAFProef.Attack.ComboSameMontageTwice", RRUAFProefTestFlags)
+bool FRRUAFProefComboSameMontageTwiceTest::RunTest(const FString& Parameters)
+{
+	return ComboSameMontageTwice(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboInterruptionTest, "RobotRoguelite.UAFProef.Attack.ComboInterruptionClosesWindowAndBuffer", RRUAFProefTestFlags)
+bool FRRUAFProefComboInterruptionTest::RunTest(const FString& Parameters)
+{
+	return ComboInterruptionClosesWindowAndBuffer(*this, UAFCharacterClassPath);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
