@@ -313,6 +313,54 @@ bool FRRUAFProefComboInterruptionTest::RunTest(const FString& Parameters)
 	return ComboInterruptionClosesWindowAndBuffer(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitDamagesTargetOnceTest, "RobotRoguelite.UAFProef.Attack.HitDamagesTargetOnce", RRUAFProefTestFlags)
+bool FRRUAFProefHitDamagesTargetOnceTest::RunTest(const FString& Parameters)
+{
+	return HitDamagesTargetOnce(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitTwoTargetsInPathTest, "RobotRoguelite.UAFProef.Attack.HitTwoTargetsInPath", RRUAFProefTestFlags)
+bool FRRUAFProefHitTwoTargetsInPathTest::RunTest(const FString& Parameters)
+{
+	return HitTwoTargetsInPath(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitNextSwingHitsAgainTest, "RobotRoguelite.UAFProef.Attack.HitNextSwingHitsAgain", RRUAFProefTestFlags)
+bool FRRUAFProefHitNextSwingHitsAgainTest::RunTest(const FString& Parameters)
+{
+	return HitNextSwingHitsAgain(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitStopsAfterInterruptionTest, "RobotRoguelite.UAFProef.Attack.HitStopsAfterInterruption", RRUAFProefTestFlags)
+bool FRRUAFProefHitStopsAfterInterruptionTest::RunTest(const FString& Parameters)
+{
+	return HitStopsAfterInterruption(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitMeshRefreshesBonesTest, "RobotRoguelite.UAFProef.Attack.HitMeshRefreshesBonesDuringAttack", RRUAFProefTestFlags)
+bool FRRUAFProefHitMeshRefreshesBonesTest::RunTest(const FString& Parameters)
+{
+	return HitMeshRefreshesBonesDuringAttack(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitSweepBridgesLargeStepTest, "RobotRoguelite.UAFProef.Attack.HitSweepBridgesLargeStep", RRUAFProefTestFlags)
+bool FRRUAFProefHitSweepBridgesLargeStepTest::RunTest(const FString& Parameters)
+{
+	return HitSweepBridgesLargeStep(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitWindowClosesAtItsEndTest, "RobotRoguelite.UAFProef.Attack.HitWindowClosesAtItsEnd", RRUAFProefTestFlags)
+bool FRRUAFProefHitWindowClosesAtItsEndTest::RunTest(const FString& Parameters)
+{
+	return HitWindowClosesAtItsEnd(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitSweepStopsWhenAttackEndsTest, "RobotRoguelite.UAFProef.Attack.HitSweepStopsWhenAttackEnds", RRUAFProefTestFlags)
+bool FRRUAFProefHitSweepStopsWhenAttackEndsTest::RunTest(const FString& Parameters)
+{
+	return HitSweepStopsWhenAttackEnds(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

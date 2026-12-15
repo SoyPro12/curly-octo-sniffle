@@ -67,14 +67,20 @@ namespace RRCombatTest
 		UAnimMontage* GetFirstAttackMontage(FAutomationTestBase& Test) const;
 
 		/**
-		 * Kopie van de eerste aanvalsmontage van het personage, zonder zijn eigen combovensters.
+		 * Kopie van de eerste aanvalsmontage van het personage, zonder zijn eigen combo- en raakvensters.
 		 * Met een venster krijgt de kopie één combovenster van WindowStart tot WindowEnd (s), met het gegeven tick type.
 		 */
 		UAnimMontage* MakeAttackMontage();
 		UAnimMontage* MakeAttackMontage(float WindowStart, float WindowEnd, EMontageNotifyTickType::Type TickType = EMontageNotifyTickType::Queued);
 
+		/** Voegt aan Montage een raakvenster toe van WindowStart tot WindowEnd (s), dat SocketName volgt met een bol van Radius cm. */
+		void AddHitWindow(UAnimMontage& Montage, float WindowStart, float WindowEnd, FName SocketName, float Radius, EMontageNotifyTickType::Type TickType = EMontageNotifyTickType::Queued);
+
 		/** Zet een moveset met één stap per montage, zonder voorwaarden, op het combat-component. */
 		URRMoveset* UseMoveset(const TArray<UAnimMontage*>& StepMontages);
+
+		/** Zoals hierboven, met de schade van elke stap. Damages heeft evenveel waarden als StepMontages. */
+		URRMoveset* UseMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages);
 
 	private:
 		double GetPlayerHeight() const;
@@ -132,4 +138,33 @@ namespace RRCombatTest
 
 	/** Een onderbroken aanval sluit het combovenster en maakt de buffer leeg. */
 	bool ComboInterruptionClosesWindowAndBuffer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 2: hitdetectie. De scenario's zetten zelf een raakvenster in een kopie van de aanvalsmontage.
+
+	/**
+	 * Een slag op een pop binnen bereik kost haar één keer de schade van die aanval, met de aanvaller als instigator; een pop
+	 * buiten bereik van de vuist verliest niets. Een venster dat opent als de vuist al in de pop zit, raakt ook.
+	 */
+	bool HitDamagesTargetOnce(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Twee poppen in de baan van de vuist krijgen elk één treffer, ook met een raakvenster als Branching Point. */
+	bool HitTwoTargetsInPath(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De vervolgslag raakt dezelfde pop opnieuw; vensters van de vorige montage-instantie openen of sluiten niets. */
+	bool HitNextSwingHitsAgain(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Na een onderbreking in het raakvenster is het venster dicht en volgt geen schade meer. */
+	bool HitStopsAfterInterruption(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Tijdens een aanval werkt de mesh zijn botten elke frame bij; daarna staat de instelling terug, ook na vervolgslagen en een onderbreking. */
+	bool HitMeshRefreshesBonesDuringAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Eén update na een grote sprong van de vuist raakt een doelwit dat tussen de vorige en de huidige plek staat (lage framerate). */
+	bool HitSweepBridgesLargeStep(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een raakvenster dat sluit voor de aanval afloopt, is dicht na zijn einde en raakt daarna niets meer, ook als Branching Point. */
+	bool HitWindowClosesAtItsEnd(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Breekt een treffer de aanval af, dan krijgt een tweede doelwit in dezelfde sweep niets meer. */
+	bool HitSweepStopsWhenAttackEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

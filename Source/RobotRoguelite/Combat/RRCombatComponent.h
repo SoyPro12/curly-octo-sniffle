@@ -10,6 +10,7 @@ class UAnimInstance;
 class UAnimMontage;
 class UMotionWarpingComponent;
 class URRMoveset;
+enum class EVisibilityBasedAnimTickOption : uint8;
 
 /** Toestand van een personage in combat. De toestand bepaalt welke acties mogen starten. */
 UENUM(BlueprintType)
@@ -97,6 +98,22 @@ public:
 	void OpenComboWindow(int32 MontageInstanceID);
 	void CloseComboWindow(int32 MontageInstanceID);
 
+	/**
+	 * Door URRAnimNotifyState_HitWindow: het raakvenster van de montage-instantie MontageInstanceID voor bot of socket
+	 * SocketName opent, volgt het bot, of sluit. Telt alleen voor de montage-instantie van de lopende aanval.
+	 * Openen onthoudt de plek van het bot. Elke update sweept een bol van Radius cm van de vorige plek naar de huidige en
+	 * geeft elk doelwit dat ze raakt één treffer per slag, met de schade van de lopende aanval.
+	 * Beperking: per bot is er één venster tegelijk. Twee overlappende raakvensters op hetzelfde bot in één montage delen
+	 * één ingang: het tweede neemt de straal over, en het einde van het eerste sluit ook het tweede. Vensters op
+	 * verschillende botten lopen wel naast elkaar.
+	 */
+	void OpenHitWindow(int32 MontageInstanceID, FName SocketName, float Radius);
+	void UpdateHitWindow(int32 MontageInstanceID, FName SocketName);
+	void CloseHitWindow(int32 MontageInstanceID, FName SocketName);
+
+	/** True als de lopende aanval een open raakvenster heeft. */
+	bool IsHitWindowOpen() const { return !HitWindows.IsEmpty(); }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -140,8 +157,27 @@ protected:
 	float ComboResetDelay = 0.4f;
 
 private:
+	/** Een open raakvenster: het bot dat het volgt en waar dat bot bij de vorige sweep was. */
+	struct FHitWindow
+	{
+		int32 MontageInstanceID = INDEX_NONE;
+		FName SocketName;
+		float Radius = 0.f;
+		FVector LastLocation = FVector::ZeroVector;
+	};
+
 	/** Dichtste doelwit binnen bereik, of null. */
 	AActor* FindAttackTarget() const;
+
+	/** Sweept het raakvenster van zijn vorige plek naar de huidige plek van het bot, en geeft de treffers door. */
+	void SweepHitWindow(FHitWindow& Window);
+
+	/** Sluit alle raakvensters, omdat de aanval voorbij is of een nieuwe slag begint. Reason staat in het log. */
+	void CloseAllHitWindows(const TCHAR* Reason);
+
+	/** Tijdens een aanval werkt de mesh zijn botten elke frame bij, ook buiten beeld; daarna komt de vorige instelling terug. */
+	void ForceBoneRefresh();
+	void RestoreBoneRefresh();
 
 	/** Zet het warp target voor de aanval, of haalt het weg als er geen doelwit is. */
 	void UpdateWarpTarget(const AActor* Target);
@@ -203,4 +239,19 @@ private:
 	bool bComboWindowOpen = false;
 
 	FRRInputBuffer InputBuffer;
+
+	/** Schade van de lopende aanval, uit de moveset. */
+	float CurrentAttackDamage = 0.f;
+
+	/** Open raakvensters van de lopende aanval. Meestal één; een montage kan er een per bot hebben. */
+	TArray<FHitWindow, TInlineAllocator<2>> HitWindows;
+
+	/** Doelwitten die de lopende slag al geraakt heeft. Elke slag begint met een lege lijst. */
+	TArray<TWeakObjectPtr<AActor>, TInlineAllocator<4>> HitActors;
+
+	/** True zolang de instelling van de mesh voor deze aanval op AlwaysTickPoseAndRefreshBones staat. */
+	bool bForcingBoneRefresh = false;
+
+	/** De instelling van de mesh van voor de aanval. */
+	EVisibilityBasedAnimTickOption SavedVisibilityBasedAnimTickOption{};
 };

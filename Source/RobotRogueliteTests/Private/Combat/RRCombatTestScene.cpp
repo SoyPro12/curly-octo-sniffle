@@ -7,6 +7,8 @@
 #include "Combat/RRCombatNotifies.h"
 #include "Combat/RRCombatTargeting.h"
 #include "Combat/RRHealthComponent.h"
+#include "Combat/RRHealthTestListener.h"
+#include "Combat/RRTestCombatTarget.h"
 #include "Combat/RRMoveset.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -152,10 +154,10 @@ namespace RRCombatTest
 		UAnimMontage* Montage = DuplicateObject<UAnimMontage>(Source, GetTransientPackage(), Name);
 		TestObjects.Emplace(Montage);
 
-		// De echte montage kan al een combovenster hebben. De test kiest zelf waar het ligt.
+		// De echte montage kan al een combo- of raakvenster hebben. De test kiest zelf waar ze liggen.
 		Montage->Notifies.RemoveAll([](const FAnimNotifyEvent& Event)
 		{
-			return Event.NotifyStateClass && Event.NotifyStateClass->IsA<URRAnimNotifyState_ComboWindow>();
+			return Event.NotifyStateClass && (Event.NotifyStateClass->IsA<URRAnimNotifyState_ComboWindow>() || Event.NotifyStateClass->IsA<URRAnimNotifyState_HitWindow>());
 		});
 		Montage->RefreshCacheData();
 		return Montage;
@@ -180,13 +182,39 @@ namespace RRCombatTest
 		return Montage;
 	}
 
+	void FCombatTestScene::AddHitWindow(UAnimMontage& Montage, float WindowStart, float WindowEnd, FName SocketName, float Radius, EMontageNotifyTickType::Type TickType)
+	{
+		URRAnimNotifyState_HitWindow* HitWindow = NewObject<URRAnimNotifyState_HitWindow>(&Montage);
+		HitWindow->SocketName = SocketName;
+		HitWindow->Radius = Radius;
+
+		FAnimNotifyEvent& Event = Montage.Notifies.AddDefaulted_GetRef();
+		Event.NotifyName = TEXT("RRHitWindow");
+		Event.NotifyStateClass = HitWindow;
+		Event.MontageTickType = TickType;
+		Event.Link(&Montage, WindowStart);
+		Event.SetDuration(WindowEnd - WindowStart);
+		Event.EndLink.Link(&Montage, WindowEnd);
+		Montage.RefreshCacheData();
+	}
+
 	URRMoveset* FCombatTestScene::UseMoveset(const TArray<UAnimMontage*>& StepMontages)
 	{
+		TArray<float> Damages;
+		Damages.Init(FRRAttackDefinition().Damage, StepMontages.Num());
+		return UseMoveset(StepMontages, Damages);
+	}
+
+	URRMoveset* FCombatTestScene::UseMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages)
+	{
+		check(StepMontages.Num() == Damages.Num());
 		URRMoveset* Moveset = NewObject<URRMoveset>(GetTransientPackage());
 		TestObjects.Emplace(Moveset);
-		for (UAnimMontage* Montage : StepMontages)
+		for (int32 Step = 0; Step < StepMontages.Num(); ++Step)
 		{
-			Moveset->ComboSteps.AddDefaulted_GetRef().Attacks.AddDefaulted_GetRef().Montage = Montage;
+			FRRAttackDefinition& Attack = Moveset->ComboSteps.AddDefaulted_GetRef().Attacks.AddDefaulted_GetRef();
+			Attack.Montage = StepMontages[Step];
+			Attack.Damage = Damages[Step];
 		}
 		Combat->SetMoveset(Moveset);
 		return Moveset;
@@ -1097,6 +1125,572 @@ namespace RRCombatTest
 		}
 		Test.TestFalse(TEXT("Voor haar eigen venster is het combovenster van de nieuwe aanval dicht"), bWindowOpenedEarly);
 		Test.TestFalse(TEXT("De onderbroken montage sluit de nieuwe aanval niet af"), bAttackEndedEarly);
+
+		return true;
+	}
+
+	namespace
+	{
+		// De vuist van de aanvalsmontage komt tot ongeveer 55 cm van de as van een pop op de aanvalsafstand (gemeten op
+		// AM_Attack_01). Met deze straal raakt de bol de capsule van de pop (42 cm) ruim, ook als de animatie wat verschilt.
+		const FName HitTestSocket(TEXT("hand_r"));
+		constexpr float HitTestRadius = 40.f;
+
+		/** Volgt de levenspunten van een pop: hoeveel meldingen, van wie. Blijft leven zolang de scène bestaat. */
+		URRHealthTestListener* ListenTo(FCombatTestScene& Scene, const ARRTrainingDummy& Dummy)
+		{
+			URRHealthTestListener* Listener = NewObject<URRHealthTestListener>(GetTransientPackage());
+			Scene.TestObjects.Emplace(Listener);
+			Listener->Listen(*Dummy.GetHealthComponent());
+			return Listener;
+		}
+
+		float GetDamageTaken(const ARRTrainingDummy& Dummy)
+		{
+			const URRHealthComponent* Health = Dummy.GetHealthComponent();
+			return Health->GetMaxHealth() - Health->GetHealth();
+		}
+
+		/** Montage-instantie die Montage nu speelt, of INDEX_NONE. */
+		int32 GetInstanceID(const UAnimInstance& AnimInstance, const UAnimMontage* Montage)
+		{
+			const FAnimMontageInstance* Instance = AnimInstance.GetActiveInstanceForMontage(Montage);
+			return Instance ? Instance->GetInstanceID() : INDEX_NONE;
+		}
+
+		/** Tikt tot de aanval afloopt en onthoudt of er onderweg een raakvenster open stond. */
+		bool TickAttackWatchingHitWindow(FCombatTestScene& Scene, bool& bOutHitWindowOpened)
+		{
+			bOutHitWindowOpened = Scene.Combat->IsHitWindowOpen();
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Scene.Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				bOutHitWindowOpened |= Scene.Combat->IsHitWindowOpen();
+			}
+			return Scene.Combat->GetCombatState() == ERRCombatState::Free;
+		}
+	}
+
+	bool HitDamagesTargetOnce(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		// Opzij en verder weg: geen doelwit, en de vuist komt er nooit in de buurt.
+		ARRTrainingDummy* FarDummy = Scene.SpawnAt(FVector2D(0.0, -400.0));
+		// Naast de pop, in de baan van de vuist (zoals in HitTwoTargetsInPath), maar het weigert eerst deze aanvaller.
+		ARRTestCombatTarget* Refuser = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(300.0, 35.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		UAnimMontage* LateMontage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("De verre pop spawnt"), FarDummy) || !Test.TestNotNull(TEXT("Het testdoelwit spawnt"), Refuser)
+			|| !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Refuser->bTargetable = false;
+
+		// Het venster loopt tot het einde van de montage, dus nog door wanneer de aanval al afgelopen is.
+		Scene.AddHitWindow(*Montage, 0.f, Montage->GetPlayLength(), HitTestSocket, HitTestRadius);
+		constexpr float Damage = 17.f;
+		Scene.UseMoveset({Montage}, {Damage});
+		const URRHealthTestListener* TargetEvents = ListenTo(Scene, *Target);
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Scene.Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De pop is het doelwit"), Scene.Combat->GetCurrentTarget() == Target);
+		Test.TestFalse(TEXT("Voor de eerste update is er nog geen treffer"), GetDamageTaken(*Target) > 0.f);
+
+		// Een raakvenster met een bot dat de mesh niet heeft, opent niet en meldt dat in het log.
+		const int32 InstanceID = GetInstanceID(*Scene.GetAnimInstance(), Montage);
+		Test.AddExpectedMessage(TEXT("geen bot of socket met die naam"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1, false);
+		Scene.Combat->OpenHitWindow(InstanceID, TEXT("RRGeenBot"), HitTestRadius);
+		Test.TestFalse(TEXT("Een raakvenster met een onbekend bot opent niet"), Scene.Combat->IsHitWindowOpen());
+
+		bool bHitWindowOpened = false;
+		if (!Test.TestTrue(TEXT("De aanval loopt af"), TickAttackWatchingHitWindow(Scene, bHitWindowOpened)))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("Het raakvenster opent tijdens de aanval"), bHitWindowOpened);
+		Test.TestFalse(TEXT("Als de aanval afloopt, is het raakvenster dicht, ook al loopt het in de montage nog door"), Scene.Combat->IsHitWindowOpen());
+
+		Test.TestEqual(TEXT("De pop verliest één keer de schade van de aanval"), GetDamageTaken(*Target), Damage);
+		Test.TestEqual(TEXT("Eén melding van schade"), TargetEvents->ChangedCount, 1);
+		Test.TestTrue(TEXT("De aanvaller is de instigator"), TargetEvents->LastInstigator == Scene.Player);
+		Test.TestEqual(TEXT("Een pop buiten bereik van de vuist verliest niets"), GetDamageTaken(*FarDummy), 0.f);
+		Test.TestEqual(TEXT("Een doelwit dat de aanvaller niet goedkeurt, krijgt geen treffer"), Refuser->ReceivedHits.Num(), 0);
+
+		// Het uitfaden van de montage doet niets meer: haar raakvenster hoort bij een aanval die voorbij is.
+		Scene.TestWorld.Tick(10, FrameTime);
+		Test.TestEqual(TEXT("Na de aanval komt er geen schade meer bij"), GetDamageTaken(*Target), Damage);
+
+		// Een venster dat pas opent als de vuist al in de pop zit: de eerste sweep heeft dan (bijna) lengte nul.
+		const float LateEnd = Montage->GetPlayLength() - Montage->GetDefaultBlendOutTime();
+		const float LateStart = LateEnd - 3.f * FrameTime;
+		Scene.AddHitWindow(*LateMontage, LateStart, LateEnd, HitTestSocket, HitTestRadius);
+		constexpr float LateDamage = 5.f;
+		Scene.UseMoveset({LateMontage}, {LateDamage});
+		Scene.TickSeconds(Scene.Combat->GetComboResetDelay() + 0.1f);
+
+		if (!Test.TestTrue(TEXT("De tweede aanval start"), Scene.Combat->RequestAttack()))
+		{
+			return false;
+		}
+		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+		Scene.TickUntil([AnimInstance, LateMontage, LateStart] { return AnimInstance->Montage_GetPosition(LateMontage) >= LateStart - FrameTime; });
+		const FVector HandAtOpen = Scene.Player->GetMesh()->GetSocketLocation(HitTestSocket);
+		const double HandToTarget = FVector::Dist2D(HandAtOpen, Target->GetActorLocation());
+		Test.AddInfo(FString::Printf(TEXT("Bij het openen van het late venster staat de vuist %.1f cm van de as van de pop."), HandToTarget));
+		Test.TestTrue(TEXT("Bij het openen van het late venster zit de pop al in de bol"), HandToTarget < Target->GetCapsule()->GetScaledCapsuleRadius() + HitTestRadius - 5.0);
+
+		Test.TestTrue(TEXT("De tweede aanval loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("Een venster dat opent met de pop al in de bol, raakt"), GetDamageTaken(*Target), Damage + LateDamage);
+
+		// Nu keurt het testdoelwit de aanvaller goed. Het krijgt één treffer en ziet wat de aanvaller doorgeeft.
+		Refuser->bTargetable = true;
+		Scene.UseMoveset({Montage}, {Damage});
+		if (!Test.TestTrue(TEXT("De derde aanval start"), Scene.Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De pop blijft het doelwit"), Scene.Combat->GetCurrentTarget() == Target);
+		Test.TestTrue(TEXT("De derde aanval loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("De derde aanval raakt de pop opnieuw"), GetDamageTaken(*Target), Damage + LateDamage + Damage);
+		if (Test.TestEqual(TEXT("Een doelwit dat de aanvaller goedkeurt, krijgt één treffer"), Refuser->ReceivedHits.Num(), 1))
+		{
+			const FRRHitInfo& Hit = Refuser->ReceivedHits[0];
+			const FVector RefuserLocation = Refuser->GetActorLocation();
+			const FVector ExpectedDirection = (RefuserLocation - Scene.Player->GetActorLocation()).GetSafeNormal2D();
+			Test.TestTrue(TEXT("De treffer noemt de aanvaller"), Hit.Instigator.Get() == Scene.Player);
+			Test.TestEqual(TEXT("De treffer draagt de schade van de aanval"), Hit.Damage, Damage);
+			Test.TestEqual(TEXT("De slag gaat horizontaal van de aanvaller naar het doelwit"), Hit.StrikeDirection, ExpectedDirection, 0.02f);
+			Test.TestTrue(TEXT("De plek van de treffer ligt op het doelwit"), FVector::Dist2D(Hit.HitLocation, RefuserLocation) <= 42.0 + 1.0);
+		}
+
+		return true;
+	}
+
+	bool HitTwoTargetsInPath(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// Twee poppen naast elkaar, de tweede aan de kant van de rechterhand. De eerste staat het dichtst en is het doelwit.
+		// De tweede staat ver genoeg opzij dat het personage op de aanvalsafstand haar capsule niet raakt.
+		ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		ARRTrainingDummy* Neighbour = Scene.SpawnAt(FVector2D(300.0, 35.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		UAnimMontage* BranchingPointMontage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("De tweede pop spawnt"), Neighbour) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+
+		const float WindowEnd = GetBlendOutStart(*Montage);
+		Scene.AddHitWindow(*Montage, 0.f, WindowEnd, HitTestSocket, HitTestRadius);
+		Scene.AddHitWindow(*BranchingPointMontage, 0.f, WindowEnd, HitTestSocket, HitTestRadius, EMontageNotifyTickType::BranchingPoint);
+		constexpr float Damage = 19.f;
+		constexpr float BranchingPointDamage = 7.f;
+		Scene.UseMoveset({Montage, BranchingPointMontage}, {Damage, BranchingPointDamage});
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Scene.Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De dichtste pop is het doelwit"), Scene.Combat->GetCurrentTarget() == Target);
+		if (!Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Het doelwit krijgt één treffer"), GetDamageTaken(*Target), Damage);
+		Test.TestEqual(TEXT("De pop ernaast, ook in de baan van de vuist, krijgt één treffer"), GetDamageTaken(*Neighbour), Damage);
+
+		// Hetzelfde met een raakvenster als Branching Point: de montage-instantie komt dan langs een andere weg binnen.
+		if (!Test.TestTrue(TEXT("De aanval met een raakvenster als Branching Point start"), Scene.Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Het is de tweede stap"), Scene.Combat->GetComboStep(), 1);
+		bool bHitWindowOpened = false;
+		Test.TestTrue(TEXT("De aanval loopt af"), TickAttackWatchingHitWindow(Scene, bHitWindowOpened));
+		Test.TestTrue(TEXT("Een raakvenster als Branching Point opent"), bHitWindowOpened);
+		Test.TestEqual(TEXT("Met een raakvenster als Branching Point krijgt het doelwit één treffer"), GetDamageTaken(*Target), Damage + BranchingPointDamage);
+		Test.TestEqual(TEXT("Met een raakvenster als Branching Point krijgt de pop ernaast één treffer"), GetDamageTaken(*Neighbour), Damage + BranchingPointDamage);
+
+		return true;
+	}
+
+	bool HitNextSwingHitsAgain(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		const UAnimMontage* Source = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source))
+		{
+			return false;
+		}
+
+		// Het combovenster opent als de vuist de pop al geraakt heeft. Het raakvenster loopt erdoor tot het einde, zodat het
+		// venster van de eerste slag nog open staat wanneer de vervolgslag start.
+		const float WindowEnd = GetBlendOutStart(*Source);
+		const float ComboStart = WindowEnd - 0.1f;
+		UAnimMontage* FirstMontage = Scene.MakeAttackMontage(ComboStart, WindowEnd);
+		UAnimMontage* SecondMontage = Scene.MakeAttackMontage(ComboStart, WindowEnd);
+		Scene.AddHitWindow(*FirstMontage, 0.f, WindowEnd, HitTestSocket, HitTestRadius);
+		Scene.AddHitWindow(*SecondMontage, 0.f, WindowEnd, HitTestSocket, HitTestRadius);
+		constexpr float FirstDamage = 11.f;
+		constexpr float SecondDamage = 13.f;
+		Scene.UseMoveset({FirstMontage, SecondMontage}, {FirstDamage, SecondDamage});
+		const URRHealthTestListener* TargetEvents = ListenTo(Scene, *Target);
+		URRCombatComponent* Combat = Scene.Combat;
+		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+		if (!Test.TestTrue(TEXT("De eerste slag start"), Combat->RequestAttack()) || !Test.TestTrue(TEXT("Het combovenster van de eerste slag opent"), Scene.TickUntil([Combat] { return Combat->IsComboWindowOpen(); })))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De eerste slag raakt de pop één keer"), GetDamageTaken(*Target), FirstDamage);
+		Test.TestTrue(TEXT("Het raakvenster van de eerste slag staat nog open"), Combat->IsHitWindowOpen());
+		const int32 FirstInstanceID = GetInstanceID(*AnimInstance, FirstMontage);
+
+		if (!Test.TestTrue(TEXT("In het combovenster start de vervolgslag"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Het is de tweede stap"), Combat->GetComboStep(), 1);
+		Test.TestFalse(TEXT("De vervolgslag begint zonder open raakvenster"), Combat->IsHitWindowOpen());
+
+		// Een raakvenster van de eerste montage-instantie, die nog uitfaadt, telt niet voor de vervolgslag.
+		Combat->OpenHitWindow(FirstInstanceID, HitTestSocket, HitTestRadius);
+		Test.TestFalse(TEXT("Een raakvenster van de vorige montage-instantie opent niets"), Combat->IsHitWindowOpen());
+
+		if (!Test.TestTrue(TEXT("Het raakvenster van de vervolgslag opent"), Scene.TickUntil([Combat] { return Combat->IsHitWindowOpen(); })))
+		{
+			return false;
+		}
+		Combat->CloseHitWindow(FirstInstanceID, HitTestSocket);
+		Test.TestTrue(TEXT("Het einde van een raakvenster van de vorige montage-instantie sluit het venster van de vervolgslag niet"), Combat->IsHitWindowOpen());
+
+		Test.TestTrue(TEXT("De vervolgslag loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("De vervolgslag raakt de pop opnieuw, met haar eigen schade"), GetDamageTaken(*Target), FirstDamage + SecondDamage);
+		Test.TestEqual(TEXT("Twee slagen, twee meldingen van schade"), TargetEvents->ChangedCount, 2);
+
+		return true;
+	}
+
+	bool HitStopsAfterInterruption(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+
+		Scene.AddHitWindow(*Montage, 0.f, GetBlendOutStart(*Montage), HitTestSocket, HitTestRadius);
+		Scene.UseMoveset({Montage}, {23.f});
+		URRCombatComponent* Combat = Scene.Combat;
+		UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+		// Onderbreek de aanval in het raakvenster, voor de vuist bij de pop is.
+		constexpr float InterruptTime = 0.3f;
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->RequestAttack())
+			|| !Test.TestTrue(TEXT("De montage komt tot het moment van de onderbreking"), Scene.TickUntil([AnimInstance, Montage] { return AnimInstance->Montage_GetPosition(Montage) >= InterruptTime; })))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("Het raakvenster staat open"), Combat->IsHitWindowOpen());
+		Test.TestEqual(TEXT("Voor de onderbreking is de pop nog niet geraakt"), GetDamageTaken(*Target), 0.f);
+		const int32 InstanceID = GetInstanceID(*AnimInstance, Montage);
+
+		AnimInstance->Montage_Stop(0.2f, Montage);
+		Test.TestEqual(TEXT("Na de onderbreking is het personage vrij"), Combat->GetCombatState(), ERRCombatState::Free);
+		Test.TestFalse(TEXT("Een onderbreking sluit het raakvenster"), Combat->IsHitWindowOpen());
+
+		// Zet de pop waar de vuist is. Een sweep zou haar nu zeker raken.
+		const FVector Hand = Scene.Player->GetMesh()->GetSocketLocation(HitTestSocket);
+		Target->SetActorLocation(FVector(Hand.X, Hand.Y, Target->GetActorLocation().Z));
+		Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+		Test.TestEqual(TEXT("Een update van het onderbroken raakvenster raakt niets"), GetDamageTaken(*Target), 0.f);
+
+		Scene.TestWorld.Tick(20, FrameTime);
+		Test.TestEqual(TEXT("Terwijl de onderbroken montage uitfaadt, volgt geen schade"), GetDamageTaken(*Target), 0.f);
+
+		return true;
+	}
+
+	bool HitMeshRefreshesBonesDuringAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		const UAnimMontage* Source = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source))
+		{
+			return false;
+		}
+		const float WindowEnd = GetBlendOutStart(*Source);
+		const TArray<UAnimMontage*> Montages = {Scene.MakeAttackMontage(WindowEnd * 0.5f, WindowEnd), Scene.MakeAttackMontage(WindowEnd * 0.5f, WindowEnd)};
+		Scene.UseMoveset(Montages);
+		URRCombatComponent* Combat = Scene.Combat;
+		USkeletalMeshComponent* Mesh = Scene.Player->GetMesh();
+
+		// Een andere instelling dan de standaard van ACharacter, zodat de test ziet dat de vorige waarde terugkomt.
+		constexpr EVisibilityBasedAnimTickOption Original = EVisibilityBasedAnimTickOption::OnlyTickMontagesAndRefreshBonesWhenPlayingMontages;
+		constexpr EVisibilityBasedAnimTickOption DuringAttack = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Mesh->VisibilityBasedAnimTickOption = Original;
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Tijdens de aanval werkt de mesh zijn botten altijd bij"), Mesh->VisibilityBasedAnimTickOption, DuringAttack);
+
+		// Een reeks: de vervolgslag houdt de instelling, en pas na de laatste slag komt de oude terug.
+		if (!Test.TestTrue(TEXT("Het combovenster opent"), Scene.TickUntil([Combat] { return Combat->IsComboWindowOpen(); })) || !Test.TestTrue(TEXT("De vervolgslag start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Tijdens de vervolgslag werkt de mesh zijn botten altijd bij"), Mesh->VisibilityBasedAnimTickOption, DuringAttack);
+		Test.TestTrue(TEXT("De vervolgslag loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("Na de reeks staat de instelling van de mesh terug"), Mesh->VisibilityBasedAnimTickOption, Original);
+
+		// Een onderbreking zet de instelling meteen terug.
+		Scene.TickSeconds(Combat->GetComboResetDelay() + 0.1f);
+		if (!Test.TestTrue(TEXT("Een nieuwe aanval start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Tijdens de nieuwe aanval werkt de mesh zijn botten altijd bij"), Mesh->VisibilityBasedAnimTickOption, DuringAttack);
+		Scene.TestWorld.Tick(5, FrameTime);
+		UAnimMontage* Playing = GetStepMontage(Montages, Combat->GetComboStep());
+		if (!Test.TestNotNull(TEXT("De lopende stap speelt een montage uit de moveset"), Playing))
+		{
+			return false;
+		}
+		Scene.GetAnimInstance()->Montage_Stop(0.1f, Playing);
+		Test.TestEqual(TEXT("Na een onderbreking staat de instelling van de mesh terug"), Mesh->VisibilityBasedAnimTickOption, Original);
+
+		return true;
+	}
+
+	namespace
+	{
+		/**
+		 * Zet het personage in één stap zo neer dat het bot SocketName horizontaal op BoneTarget staat, zonder te tikken:
+		 * de houding blijft dezelfde, alleen de mesh verschuift. @return true als het bot echt mee verschoven is.
+		 */
+		bool MovePlayerSoBoneIsAt(FAutomationTestBase& Test, FCombatTestScene& Scene, FName SocketName, const FVector2D& BoneTarget, const TCHAR* What)
+		{
+			const USkeletalMeshComponent* Mesh = Scene.Player->GetMesh();
+			const FVector ActorLocation = Scene.Player->GetActorLocation();
+			const FVector Offset = Mesh->GetSocketLocation(SocketName) - ActorLocation;
+			Scene.Player->SetActorLocation(FVector(BoneTarget.X - Offset.X, BoneTarget.Y - Offset.Y, ActorLocation.Z));
+			const FVector BoneAfter = Mesh->GetSocketLocation(SocketName);
+			return Test.TestTrue(*FString::Printf(TEXT("Het bot staat %s"), What), FVector2D::Distance(FVector2D(BoneAfter.X, BoneAfter.Y), BoneTarget) < 0.5);
+		}
+
+		/** Speelt een aanval met een kort raakvenster aan het begin, voor de vuist bij de pop komt. */
+		bool CheckEarlyHitWindowCloses(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, EMontageNotifyTickType::Type TickType)
+		{
+			const TCHAR* Kind = TickType == EMontageNotifyTickType::BranchingPoint ? TEXT(" (Branching Point)") : TEXT("");
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+
+			ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+			UAnimMontage* Montage = Scene.MakeAttackMontage();
+			if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+			{
+				return false;
+			}
+
+			// Tot 0,2 s staat het personage nog ver van de pop. Zou het venster openblijven tot het einde van de aanval, dan
+			// raakte de vuist de pop wel (zie HitDamagesTargetOnce, met dezelfde straal).
+			constexpr float WindowEnd = 0.2f;
+			Scene.AddHitWindow(*Montage, 0.f, WindowEnd, HitTestSocket, HitTestRadius, TickType);
+			Scene.UseMoveset({Montage}, {15.f});
+			URRCombatComponent* Combat = Scene.Combat;
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("De aanval start%s"), Kind), Combat->RequestAttack())
+				|| !Test.TestTrue(*FString::Printf(TEXT("Het korte raakvenster opent%s"), Kind), Scene.TickUntil([Combat] { return Combat->IsHitWindowOpen(); }, 10)))
+			{
+				return false;
+			}
+			Scene.TickUntil([AnimInstance, Montage, WindowEnd] { return AnimInstance->Montage_GetPosition(Montage) >= WindowEnd + 3.f * FrameTime; });
+			Test.TestEqual(*FString::Printf(TEXT("Na het venster loopt de aanval nog%s"), Kind), Combat->GetCombatState(), ERRCombatState::Attacking);
+			Test.TestFalse(*FString::Printf(TEXT("Na zijn einde is het raakvenster dicht, terwijl de aanval nog loopt%s"), Kind), Combat->IsHitWindowOpen());
+
+			Test.TestTrue(*FString::Printf(TEXT("De aanval loopt af%s"), Kind), Scene.TickUntilFree());
+			Test.TestEqual(*FString::Printf(TEXT("Na het venster raakt de vuist de pop niet meer%s"), Kind), GetDamageTaken(*Target), 0.f);
+			return true;
+		}
+	}
+
+	bool HitSweepBridgesLargeStep(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// Ver buiten MaxWarpDistance: geen warp-doelwit, de aanval speelt zonder warp en de test verplaatst het personage zelf.
+		URRCombatComponent* Combat = Scene.Combat;
+		const FVector2D TargetLocation(Combat->GetMaxWarpDistance() + 400.0, 0.0);
+		ARRTestCombatTarget* Target = Scene.SpawnAt<ARRTestCombatTarget>(TargetLocation);
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het testdoelwit spawnt"), Target) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Scene.UseMoveset({Montage}, {9.f});
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestNull(TEXT("Het testdoelwit is geen warp-doelwit"), Combat->GetCurrentTarget());
+		const int32 InstanceID = GetInstanceID(*Scene.GetAnimInstance(), Montage);
+
+		// Aan beide kanten staat de vuist verder dan de straal plus de capsule: alleen de weg ertussen raakt het doelwit.
+		constexpr float Radius = 20.f;
+		const double Clearance = 42.0 + Radius + 30.0;
+		const FVector2D Before = TargetLocation - FVector2D(Clearance, 0.0);
+		const FVector2D After = TargetLocation + FVector2D(Clearance, 0.0);
+
+		if (!MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, Before, TEXT("voor het doelwit")))
+		{
+			return false;
+		}
+		Combat->OpenHitWindow(InstanceID, HitTestSocket, Radius);
+		if (!Test.TestTrue(TEXT("Het raakvenster opent"), Combat->IsHitWindowOpen()))
+		{
+			return false;
+		}
+		Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+		Test.TestEqual(TEXT("Zolang de vuist voor het doelwit blijft, raakt ze niets"), Target->ReceivedHits.Num(), 0);
+
+		// Eén grote stap in één update, zoals bij een lage framerate.
+		if (!MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, After, TEXT("voorbij het doelwit")))
+		{
+			return false;
+		}
+		Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+		Test.TestEqual(TEXT("De sweep over de hele weg raakt het doelwit dat ertussen stond"), Target->ReceivedHits.Num(), 1);
+
+		Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+		Test.TestEqual(TEXT("Een update zonder beweging geeft geen treffer bij"), Target->ReceivedHits.Num(), 1);
+
+		if (MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, Before, TEXT("terug voor het doelwit")))
+		{
+			Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+			Test.TestEqual(TEXT("Terug door het doelwit in dezelfde slag geeft geen tweede treffer"), Target->ReceivedHits.Num(), 1);
+		}
+
+		return true;
+	}
+
+	bool HitWindowClosesAtItsEnd(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		const bool bQueued = CheckEarlyHitWindowCloses(Test, CharacterClassPath, EMontageNotifyTickType::Queued);
+		const bool bBranchingPoint = CheckEarlyHitWindowCloses(Test, CharacterClassPath, EMontageNotifyTickType::BranchingPoint);
+		return bQueued && bBranchingPoint;
+	}
+
+	bool HitSweepStopsWhenAttackEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// Twee doelwitten achter elkaar, ver buiten MaxWarpDistance. Eén sweep van voor het eerste tot voorbij het tweede
+		// raakt ze allebei.
+		URRCombatComponent* Combat = Scene.Combat;
+		const FVector2D FirstLocation(Combat->GetMaxWarpDistance() + 400.0, 0.0);
+		const FVector2D SecondLocation = FirstLocation + FVector2D(120.0, 0.0);
+		ARRTestCombatTarget* First = Scene.SpawnAt<ARRTestCombatTarget>(FirstLocation);
+		ARRTestCombatTarget* Second = Scene.SpawnAt<ARRTestCombatTarget>(SecondLocation);
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het eerste testdoelwit spawnt"), First) || !Test.TestNotNull(TEXT("Het tweede testdoelwit spawnt"), Second)
+			|| !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Scene.UseMoveset({Montage}, {9.f});
+		UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+		constexpr float Radius = 20.f;
+		const double Clearance = 42.0 + Radius + 30.0;
+		const FVector2D Before = FirstLocation - FVector2D(Clearance, 0.0);
+		const FVector2D After = SecondLocation + FVector2D(Clearance, 0.0);
+
+		const auto SweepAcrossBoth = [&]() -> bool
+		{
+			const int32 InstanceID = GetInstanceID(*AnimInstance, Montage);
+			if (!MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, Before, TEXT("voor de doelwitten")))
+			{
+				return false;
+			}
+			Combat->OpenHitWindow(InstanceID, HitTestSocket, Radius);
+			if (!MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, After, TEXT("voorbij de doelwitten")))
+			{
+				return false;
+			}
+			Combat->UpdateHitWindow(InstanceID, HitTestSocket);
+			return true;
+		};
+
+		// Eerst zonder onderbreking: de sweep raakt allebei. Zonder dit zou de controle hieronder niets bewijzen.
+		if (!Test.TestTrue(TEXT("De eerste aanval start"), Combat->RequestAttack()) || !SweepAcrossBoth())
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Zonder onderbreking raakt één sweep het eerste doelwit"), First->ReceivedHits.Num(), 1);
+		Test.TestEqual(TEXT("Zonder onderbreking raakt één sweep ook het tweede doelwit"), Second->ReceivedHits.Num(), 1);
+		AnimInstance->Montage_Stop(0.1f, Montage);
+
+		// Nu breekt elk doelwit de aanval af zodra het geraakt wordt, zoals een counter later. Welk het eerst komt, maakt
+		// niet uit: na de eerste treffer is de aanval voorbij.
+		const auto StopAttack = [AnimInstance, Montage] { AnimInstance->Montage_Stop(0.1f, Montage); };
+		First->OnReceivedHit = StopAttack;
+		Second->OnReceivedHit = StopAttack;
+		if (!Test.TestTrue(TEXT("De tweede aanval start"), Combat->RequestAttack()) || !SweepAcrossBoth())
+		{
+			return false;
+		}
+		const int32 NewHits = First->ReceivedHits.Num() + Second->ReceivedHits.Num() - 2;
+		Test.TestEqual(TEXT("Breekt de eerste treffer de aanval af, dan krijgt het tweede doelwit niets meer"), NewHits, 1);
+		Test.TestEqual(TEXT("De aanval is afgebroken"), Combat->GetCombatState(), ERRCombatState::Free);
+		Test.TestFalse(TEXT("Het raakvenster is dicht"), Combat->IsHitWindowOpen());
 
 		return true;
 	}

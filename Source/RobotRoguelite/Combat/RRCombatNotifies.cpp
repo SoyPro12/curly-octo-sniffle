@@ -87,3 +87,80 @@ bool URRAnimNotifyState_ComboWindow::CanBePlaced(UAnimSequenceBase* Animation) c
 	return Animation && Animation->IsA<UAnimMontage>();
 }
 #endif
+
+URRAnimNotifyState_HitWindow::URRAnimNotifyState_HitWindow()
+{
+	// Zoals bij het combovenster: elke montage-instantie krijgt haar eigen begin, ticks en einde.
+	NotifyStateBehaviorFlags |= static_cast<uint8>(EAnimNotifyStateBehaviorFlags::NoMergeOnConcurrentPlay);
+
+#if WITH_EDITORONLY_DATA
+	NotifyColor = FColor(220, 70, 60);
+#endif
+}
+
+FString URRAnimNotifyState_HitWindow::GetNotifyName_Implementation() const
+{
+	return FString::Printf(TEXT("Raakvenster (%s)"), *SocketName.ToString());
+}
+
+void URRAnimNotifyState_HitWindow::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, float TotalDuration, const FAnimNotifyEventReference& EventReference)
+{
+	Super::NotifyBegin(MeshComp, Animation, TotalDuration, EventReference);
+
+	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
+	{
+		Combat->OpenHitWindow(GetMontageInstanceID(EventReference), SocketName, Radius);
+	}
+}
+
+void URRAnimNotifyState_HitWindow::NotifyTick(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, float FrameDeltaTime, const FAnimNotifyEventReference& EventReference)
+{
+	Super::NotifyTick(MeshComp, Animation, FrameDeltaTime, EventReference);
+
+	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
+	{
+		Combat->UpdateHitWindow(GetMontageInstanceID(EventReference), SocketName);
+	}
+}
+
+void URRAnimNotifyState_HitWindow::NotifyEnd(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, const FAnimNotifyEventReference& EventReference)
+{
+	Super::NotifyEnd(MeshComp, Animation, EventReference);
+
+	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
+	{
+		Combat->CloseHitWindow(GetMontageInstanceID(EventReference), SocketName);
+	}
+}
+
+void URRAnimNotifyState_HitWindow::BranchingPointNotifyBegin(FBranchingPointNotifyPayload& BranchingPointPayload)
+{
+	// Niet via Super: die roept NotifyBegin aan met een lege event reference, zonder montage-instantie.
+	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
+	{
+		Combat->OpenHitWindow(BranchingPointPayload.MontageInstanceID, SocketName, Radius);
+	}
+}
+
+void URRAnimNotifyState_HitWindow::BranchingPointNotifyTick(FBranchingPointNotifyPayload& BranchingPointPayload, float FrameDeltaTime)
+{
+	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
+	{
+		Combat->UpdateHitWindow(BranchingPointPayload.MontageInstanceID, SocketName);
+	}
+}
+
+void URRAnimNotifyState_HitWindow::BranchingPointNotifyEnd(FBranchingPointNotifyPayload& BranchingPointPayload)
+{
+	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
+	{
+		Combat->CloseHitWindow(BranchingPointPayload.MontageInstanceID, SocketName);
+	}
+}
+
+#if WITH_EDITOR
+bool URRAnimNotifyState_HitWindow::CanBePlaced(UAnimSequenceBase* Animation) const
+{
+	return Animation && Animation->IsA<UAnimMontage>();
+}
+#endif

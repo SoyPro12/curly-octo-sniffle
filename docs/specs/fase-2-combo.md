@@ -210,11 +210,22 @@ Met een herhaalbaar script `Tools/EditorScripts/fase2_assets.py`, naar het voorb
 - `BP_TrainingDummy`: de mesh gebruikt `ABP_TrainingDummy` in plaats van één losse animatie, en de twee montagelijsten zijn gevuld.
 - `fase1_assets.py` zet `attack_montage` niet meer.
 
+Wat taak 2 hierover leerde (gemeten door de C++-builder en nagekeken door de reviewer):
+
+- In `AM_Attack_01` slaat `hand_r`, en de vuist komt laat aan: op 0,65 s staat ze nog 82 cm van de as van de pop, op 0,80 s 63 cm, vlak voor het uitfaden (0,90 s) ongeveer 55 cm. De capsule van de pop is 42 cm. Met de standaardstraal van 20 cm raakt de bol dus pas rond 0,82 s en blijft er maar een paar centimeter marge. Zet `Radius` per notify op wat de meting vraagt (voor deze slag eerder 25 tot 30), en meet `_02` en `_03` zelf.
+- Een raakvenster telt maar tot de montage begint uit te faden: daar eindigt de aanval en sluit het component alle vensters. Laat het venster daarvoor sluiten.
+- Het combovenster mag pas openen als de slag aangekomen is, anders breekt de vervolgslag de treffer af. Bij deze animaties blijft er dan weinig over voor het uitfaden. Dat is in orde: een vroege druk wacht in de buffer, en na het einde van de aanval gaat de combo nog `ComboResetDelay` verder.
+- Per bot één raakvenster tegelijk in een montage. Een `SocketName` die de mesh niet heeft, geeft een waarschuwing en geen venster. Tick type Queued (de standaard).
+- Namen voor het script: `socket_name` en `radius` op de notify; `hit_reaction_montages` en `defeat_montages` (sleutels Front, Back, Left, Right) en `recover_delay` op de pop.
+- `ABP_TrainingDummy`: Root Motion Mode op de standaard (Root Motion from Montages Only). De pop is geen Character, dus de root motion van een montage wordt uit de pose gehaald en nergens toegepast, en de pop blijft op haar plek. Kijk dat na bij `MM_Death_*`.
+- Nederlaagmontages zonder Enable Auto Blend Out. Bij het rechtstaan stopt de code de montage met haar eigen blend-out-tijd, dus die tijd is de overgang naar rechtstaan.
+- De test `Combat.Dummy.PlaysMontages` laadt `/Game/Combat/Animations/AM_Attack_01` en `/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple` op naam: verhuis of hernoem die niet.
+
 Nakijken in de editor: drie keer tikken geeft drie verschillende slagen die elk de pop raken; de pop reageert, valt na genoeg slagen neer en staat weer recht; te vroeg drukken geeft toch de volgende slag. Schermafbeeldingen van een slag die raakt en van de pop die neerligt. De Visual Logger of `git status --short Content` erbij in het rapport.
 
 ### Taak 4: tests op de echte assets en opruimen
 
-- Scenario's op het echte personage met zijn eigen moveset, op beide runtimes: de moveset heeft drie stappen; elke montage heeft precies één warp-venster, een raakvenster dat sluit voor de montage uitfaadt en een combovenster; drie keer drukken tegen een `BP_TrainingDummy` geeft drie treffers en kost haar samen de schade van de drie aanvallen (uit de moveset gelezen, niet als getal in de test); de pop speelt na een treffer een reactiemontage.
+- Scenario's op het echte personage met zijn eigen moveset, op beide runtimes: de moveset heeft drie stappen; elke montage heeft precies één warp-venster, een raakvenster dat sluit voor de montage uitfaadt en een combovenster; drie keer drukken tegen een `BP_TrainingDummy` geeft drie treffers en kost haar samen de schade van de drie aanvallen (uit de moveset gelezen, niet als getal in de test); de pop speelt na een treffer een reactiemontage. Een `BP_TrainingDummy` die verslagen wordt, speelt een nederlaagmontage, blijft liggen en staat na `RecoverDelay` weer recht op haar plek.
 - `AttackMontage`, `GetAttackMontage()` en de tijdelijke terugval verdwijnen. De tests lezen hun montage sinds de review van taak 1 al uit de moveset, zodat ze groen blijven wanneer taak 3 `AttackMontage` leegmaakt.
 
 ## Tests
