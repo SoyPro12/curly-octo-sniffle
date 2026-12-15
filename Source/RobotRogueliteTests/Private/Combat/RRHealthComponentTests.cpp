@@ -127,6 +127,64 @@ bool FRRHealthMaxHealthTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHealthFractionTest, "RobotRoguelite.Combat.Health.Fraction", RRHealthTestFlags)
+bool FRRHealthFractionTest::RunTest(const FString& Parameters)
+{
+	// Volle levenspunten, daarna 25 schade op een maximum van 100.
+	{
+		FHealthFixture Fixture(100.f);
+		URRHealthComponent* Health = Fixture.Health;
+		TestEqual(TEXT("Volle levenspunten geven 1"), Health->GetHealthFraction(), 1.f);
+
+		Health->ApplyHealthChange(Fixture.Attacker, -25.f);
+		TestEqual(TEXT("25 schade op 100 geeft 0,75"), Health->GetHealthFraction(), 0.75f);
+	}
+
+	// Verslagen, ook na overkill.
+	{
+		FHealthFixture Fixture(100.f);
+		URRHealthComponent* Health = Fixture.Health;
+		Health->ApplyHealthChange(Fixture.Attacker, -250.f);
+		TestTrue(TEXT("Het doelwit is verslagen"), Health->IsDefeated());
+		TestEqual(TEXT("Verslagen geeft 0"), Health->GetHealthFraction(), 0.f);
+	}
+
+	// Het maximum verandert: de verhouding volgt GetHealth() en GetMaxHealth().
+	{
+		FHealthFixture Fixture(100.f);
+		URRHealthComponent* Health = Fixture.Health;
+		Health->ApplyHealthChange(Fixture.Attacker, -50.f);
+
+		Health->SetMaxHealth(200.f);
+		TestEqual(TEXT("Een hoger maximum verlaagt de verhouding"), Health->GetHealthFraction(), 0.25f);
+		TestEqual(TEXT("De verhouding is GetHealth() gedeeld door GetMaxHealth()"), Health->GetHealthFraction(), Health->GetHealth() / Health->GetMaxHealth());
+
+		Health->SetMaxHealth(40.f);
+		TestEqual(TEXT("Afgekapt op een lager maximum geeft 1"), Health->GetHealthFraction(), 1.f);
+
+		Health->SetMaxHealth(0.f);
+		TestEqual(TEXT("Op het minimummaximum blijft de verhouding 1"), Health->GetHealthFraction(), 1.f);
+		Health->ApplyHealthChange(Fixture.Attacker, -0.5f);
+		TestEqual(TEXT("Op het minimummaximum volgt de verhouding de levenspunten"), Health->GetHealthFraction(), 0.5f);
+	}
+
+	// Een fout ingestelde default (nul of negatief, buiten SetMaxHealth om gezet) geeft 0: geen NaN en geen volle balk
+	// bij een doelwit dat IsDefeated() al verslagen noemt.
+	{
+		URRHealthComponent* Health = NewObject<URRHealthComponent>(GetTransientPackage());
+		const FFloatProperty* MaxHealthProperty = FindFProperty<FFloatProperty>(URRHealthComponent::StaticClass(), TEXT("MaxHealth"));
+		if (TestNotNull(TEXT("MaxHealth is een float-property"), MaxHealthProperty))
+		{
+			MaxHealthProperty->SetPropertyValue_InContainer(Health, 0.f);
+			TestEqual(TEXT("Een maximum van nul geeft 0"), Health->GetHealthFraction(), 0.f);
+			MaxHealthProperty->SetPropertyValue_InContainer(Health, -10.f);
+			TestEqual(TEXT("Een negatief maximum geeft 0"), Health->GetHealthFraction(), 0.f);
+		}
+	}
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHealthNestedChangeTest, "RobotRoguelite.Combat.Health.NestedChange", RRHealthTestFlags)
 bool FRRHealthNestedChangeTest::RunTest(const FString& Parameters)
 {

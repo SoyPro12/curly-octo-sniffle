@@ -62,6 +62,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Health")
 	float GetMaxHealth() const { return MaxHealth; }
 
+	/**
+	 * Hoe vol de levenspunten zijn: 1 bij vol, 0 bij verslagen, altijd tussen 0 en 1. Berekend uit GetHealth() en
+	 * GetMaxHealth(), zonder eigen toestand. Wie de verhouding wil volgen, luistert naar OnHealthChanged en
+	 * OnMaxHealthChanged.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Health")
+	float GetHealthFraction() const;
+
 	UFUNCTION(BlueprintPure, Category = "Combat|Health")
 	bool IsDefeated() const { return GetHealth() <= 0.f; }
 

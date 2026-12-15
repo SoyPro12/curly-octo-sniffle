@@ -33,8 +33,23 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 - **UAF-proef**: `BP_UAFProefCharacter` in `/Game/UAFProef` is het spelerspersonage op UAF in plaats van de Animation Blueprint, met de module `RobotRogueliteUAFProef`. De gamemodule mag niet van UAF afhangen. De combat-tests staan als scenario's in `RRCombatTestScene.cpp` en draaien op beide personages: zet een nieuwe combat-test daar, zodat hij op beide runtimes meeloopt. Jonas heeft beslist (15 dec 2026): nu nog niet overstappen op UAF, later wel. Bouw de combat dus op de Animation Blueprint en hou `URRCombatComponent` vrij van alles wat alleen een Animation Blueprint kan. Verslag: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md).
 - **Hulpmiddelen per fase**: [`docs/hulpmiddelen.md`](docs/hulpmiddelen.md). Niets kopen en geen grote downloads (GASP, Paragon) zonder Jonas' ja.
 - **/ue-build-test**: bouwt het project en draait de Automation Tests. Gebruik het voor je een C++- of gameplaywijziging als klaar meldt.
-- **ue-cpp-reviewer** (subagent): laat hem elke C++-wijziging reviewen, naast de code review uit agent-skills.
+- **Subagents** (`.claude/agents/`): `ue-cpp-builder` en `ue-blueprint-builder` bouwen, `ue-qa-reviewer` controleert elke bouwronde en elke C++-wijziging, naast de code review uit agent-skills. Hij vervangt `ue-cpp-reviewer`. Zie [Werkwijze](#werkwijze-fable-regisseert-opus-bouwt).
 - **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.
+
+## Werkwijze: Fable regisseert, Opus bouwt
+
+Volledige uitleg, met wat er technisch achter zit: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md).
+
+- **Rollen**: de hoofdsessie (Fable) schrijft de spec, deelt taken uit en doet de audit. `ue-cpp-builder` (Opus) schrijft C++ en bouwt. `ue-blueprint-builder` (Opus) werkt in de open editor via unreal-mcp. `ue-qa-reviewer` (Fable) leest alleen en draait de tests.
+- **Volgorde per feature**: spec in `docs/specs/` (sjabloon: `_sjabloon.md`), dan één C++-taak, review, de Blueprint-laag, review, commit. Eén deeltaak tegelijk, en pas committen na een akkoord van de reviewer met groene tests.
+- **Fable bouwt zelf** bij klein werk, en als Opus vastloopt op zware vectorwiskunde, shaders of engine-broncode.
+- Agentbestanden worden bij de start van een sessie geladen: na een wijziging een nieuwe sessie starten.
+
+Drie vaste regels:
+
+1. **Grens tussen C++ en Blueprints.** Elke spec heeft de tabel "Grens C++ en Blueprint". C++: basisklassen, haken (`UFUNCTION`, `UPROPERTY`, delegates), spellogica en rekenwerk. Blueprint en assets: afstelling, assets koppelen, input, UI-opmaak en UI-animatie. Geen spellogica in een graph. Hernoem of verwijder geen naam waar een asset naar verwijst zonder CoreRedirect (zoek met `grep -rla "<Naam>" Content`).
+2. **Eén schrijver in de editor.** Nooit twee agents tegelijk met unreal-mcp en nooit twee MCP-aanroepen tegelijk. Start nooit twee keer `ue-blueprint-builder`, en blijf zelf van de editor af zolang hij loopt. Opslaan voor en na elke reeks wijzigingen, en commit vooraf.
+3. **Een header wijzigen vraagt een volledige build.** Na een wijziging aan een header, `.Build.cs`, `.Target.cs` of het `.uproject`: editor dicht en `Tools/build-and-test.ps1`. Live Coding alleen voor een snelle proef met een wijziging in de body van een `.cpp`, en ook dan telt pas de headless run. Een builder sluit de editor nooit zelf: de hoofdsessie slaat op en sluit hem.
 
 ## Assets uit Fab
 
