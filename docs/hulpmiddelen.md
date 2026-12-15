@@ -17,6 +17,32 @@ Vuistregels: eerst wat gratis en ingebouwd is. Betaalde packs zijn referentie en
 
 Let op bij de Epic-plugin en de MCP-server: Claude krijgt daarmee brede toegang tot de draaiende editor, ook om Python uit te voeren. Commit daarom voor een lange MCP-sessie, zodat elke wijziging terug te draaien is.
 
+## Nieuw in UE 5.9 en bruikbaar voor ons
+
+Uit de [release notes van 5.9](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-9-release-notes) en de [aankondiging](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available), gelezen op 15 dec 2026. De volledige samenvatting staat in [`referenties/ue-5-9-release-notes.md`](referenties/ue-5-9-release-notes.md). Niets hiervan is al getest; het komt uit de documentatie. Experimenteel betekent bij Epic: niet klaar voor productie, en de API kan nog veranderen.
+
+| Fase | Wat | Status | Wat het oplevert |
+|---|---|---|---|
+| Nu | FabToolset in Unreal MCP | Experimenteel | Claude kan Jonas' Fab-bibliotheek in de editor doorzoeken en packs installeren, zonder de omweg via de browser. Eerst met `list_toolsets` nakijken of hij in `AllToolsets` zit. Een pack toevoegen blijft Jonas' ja. |
+| Nu | Time-out van MCP-calls | | Claude Code wacht ongeveer 120 seconden op een call. Lange calls, zoals een testrun via `AutomationTestToolset`, splitsen of met een progress-token sturen. |
+| 2 | Motion Warping: overlappende warp-notifies op verschillende tracks werken nu | Plugin die we al gebruiken | Een combo-montage kan meerdere warp-vensters hebben. |
+| 2–3 | Visual Logger: `UE_VLOG_WORLDTEXT` en vormen meteen in de viewport tekenen | Visual Logger stabiel, de DebugDraw-plugin experimenteel | Hit-traces, raakvensters, de input buffer en de score per doelwit zichtbaar tijdens het spelen, terug te spoelen in de Rewind Debugger. |
+| 3–4 | Motion Warping: een socket als warp-punt, offsetrichting `VectorFromTargetToOwner2D`, negatieve offsets | Plugin | De vuist komt op het doelwit uit in plaats van het personage op vaste afstand; past bij contextuele aanvallen met elk een ander bereik en bij gepaarde counters. `RRCombatTargeting::ComputeWarpPoint` blijft de basis zolang die volstaat. |
+| 4 | Motion Warping: warp-doel vastleggen bij het begin van het warp-venster | Plugin | Bij bewegende vijanden mikt de warp op waar de vijand staat als de uitval begint. |
+| 4 | StateTree: completion-status per toestand en taak, geforceerde transities, nieuwe grafiekweergave | Geen experimenteel label | Maakt StateTree de voorkeur voor de vijand-AI; een aanvalstoken intrekken kan met één geforceerde transitie. De keuze valt in fase 4. |
+| 4 | UMG: in-world widgets die met de scène mengen | Experimenteel | Mooiere waarschuwing boven een vijand. Eerst een gewone widget of Niagara, dit later proberen. |
+| 6 | Common UI: input routing | Beta | Het upgradescherm tussen levels zet zelf de juiste Enhanced Input-modus voor de controller. Unreal Assistant en MCP kunnen widgets bouwen en focusproblemen in een draaiende game zoeken (experimenteel). |
+| 6 | PerfToolset, Unreal Insights MCP, Memory Insights per actor | Experimenteel (Memory Insights stabiel) | Claude kan zelf een profiel van een arena vol vijanden maken op de laptop en wijzen naar de asset die het probleem geeft. |
+| 7 | Mutable (character customization) is uit beta | Stabiel | Kandidaat voor de modulaire robotonderdelen: één Customizable Object met een parameter per onderdeel, samengevoegd tot één mesh, menselijke delen onder pantser wegknippen (clipping met bollen, dozen, capsules), een andere Animation Blueprint per niveau via Anim Class-nodes, en scripting via Python en MCP. Tegen losse meshes met Leader Pose af te wegen met een proef in fase 7. |
+| 7 | Unreal Animation Framework (UAF) | Experimenteel | Nieuwe animatieruntime met Motion Matching, Chooser, StateTree en montages. We bouwen er voorlopig niet op: fase 7 gebruikt de gewone Animation Blueprint met Pose Search. Opnieuw bekijken als UAF niet meer experimenteel is. |
+| 7 | Skeletal meshes behouden quads (Retain Polygons) | Stabiel | Placeholder-robotonderdelen makkelijker in de editor aanpassen. |
+| 4–10 | MetaHuman Markerless Motion Capture | Beta, gratis op Fab, Windows | Zelf een counter, takedown of baasbeweging opnemen met één camera en naar Manny retargeten, in plaats van een pack te kopen. Nog niet nagekeken of het resultaat bruikbaar is voor root motion. |
+| 10 | GaiA / Guided Animation met NVIDIA Kimodo | Experimenteel | Staat al bij fase 10. Niet nagekeken welke GPU Kimodo nodig heeft; met 4 GB VRAM is dat een open vraag. |
+
+Niet voor ons: Gaussian Splats, Dynamic Wind en de Nanite-verbeteringen (we vermijden Nanite-zware content), web als platform (experimenteel en alleen de mobiele renderer), Mass Characters (voor honderden personages), de Lore-plugin (Git met LFS blijft) en Stochastic PCSS (de arena's krijgen baked lighting). Over Contextual Animation en Lightmass staat niets nieuws in de notes.
+
+De laptop voldoet aan de nieuwe minimumeisen (Python 3.13, Visual Studio 2022 17.14): fase 1 is al op 5.9 gebouwd en `fase1_assets.py` liep.
+
 ## Claude Code: MCP, skills en plugins
 
 | Wat | Licentie | Keuze |
@@ -74,7 +100,7 @@ Betaald, gericht op freeflow (prijzen nakijken op Fab of itch voor een aankoop):
 | [Sword Takedown Pack](https://www.fab.com/listings/dc5571ef-9236-4dba-bb2e-3023f67fdd15) | 20 gepaarde takedowns met zwaard | 8 |
 | [GunFu Pistol Attacks](https://fab.com/listings/298050d1-73ec-42e9-937c-cdfcfbd4f3f3) | Gun-fu en gepaarde pistoolaanvallen | 9 |
 
-Robotpersonage (fase 7): [Modular Sci-Fi Robot Low-poly Stylized](https://www.fab.com/listings/de70708d-416a-4652-ba23-78b1b4d05128) zit op het UE5-Mannequin-skelet met 53+ animaties en is een goede kandidaat om wisselonderdelen te testen. [Sci-Fi Cyber Robot Character 05](https://www.fab.com/listings/2fcd6e87-a031-46ce-b245-6b74b99f8b93) heeft 36 modulaire onderdelen op het UE4-skelet (retargetbaar). Placeholder-onderdelen kunnen ook met Unreal Canvas (5.9, experimenteel) of de Meshy-skill.
+Robotpersonage (fase 7): [Modular Sci-Fi Robot Low-poly Stylized](https://www.fab.com/listings/de70708d-416a-4652-ba23-78b1b4d05128) zit op het UE5-Mannequin-skelet met 53+ animaties en is een goede kandidaat om wisselonderdelen te testen. [Sci-Fi Cyber Robot Character 05](https://www.fab.com/listings/2fcd6e87-a031-46ce-b245-6b74b99f8b93) heeft 36 modulaire onderdelen op het UE4-skelet (retargetbaar). Placeholder-onderdelen kunnen ook met Unreal Canvas (5.9, experimenteel; werkt met je eigen modelsleutels, dus de kosten zijn voor ons) of de Meshy-skill. Mutable kan de onderdelen later samenvoegen tot één mesh.
 
 Wat Jonas al in zijn Fab-bibliotheek heeft, staat in de vaultnotitie Fab-assets.
 
@@ -86,8 +112,9 @@ Wat Jonas al in zijn Fab-bibliotheek heeft, staat in de vaultnotitie Fab-assets.
 | ModelContextProtocol + AllToolsets | Claude en de editor | nu | Ja |
 | Contextual Animation | Gepaarde counters en takedowns | 4–5 | Nee, aanzetten in fase 4 |
 | Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee |
+| Mutable | Modulaire robotonderdelen samengevoegd tot één mesh, kandidaat (5.9: uit beta) | 7 | Nee, eerst een proef |
 | Gameplay Abilities (GAS) | Abilities, cooldowns, upgrades | 7–8 | Nee |
-| StateTree of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee; Behavior Tree zit standaard in de engine, StateTree aanzetten als we het kiezen |
+| StateTree of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee; Behavior Tree zit standaard in de engine, StateTree aanzetten als we het kiezen. Sinds 5.9 de voorkeur (zie hierboven). |
 
 ## Documentatie per fase
 
