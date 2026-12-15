@@ -1,0 +1,51 @@
+# Bevindingen
+
+Wat we onderweg geleerd hebben en bij een volgende fase opnieuw nodig hebben.
+
+## Machine (Jonas' laptop, 15 dec 2026)
+
+- Unreal Engine 5.9.0 staat in `C:\Program Files\Epic Games\UE_5.9` (launcher-build, met engine-broncode en templates).
+- Visual Studio Build Tools 2022 (17.14.46) met MSVC 14.44 en de Windows 11 SDK 10.0.26100 staan in `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`. Geïnstalleerd op 15 dec 2026 met Jonas' akkoord. Er is geen Visual Studio-IDE.
+- UE 5.9 vraagt VS 2022 17.14 of VS 2026 18.0. MSVC 14.51 (VS 2026 18.10) staat op de zwarte lijst van de engine (`Engine/Config/Windows/Windows_SDK.json`).
+- `clang-format` staat niet op de machine: de formatteer-hook doet dus niets.
+
+## Third Person-template in UE 5.9
+
+- De C++-template brengt drie varianten mee (Combat, Platforming, SideScrolling). Wij nemen alleen de basis over; de variantcode blijft als voorbeeld in de engine-map staan (`Templates/TP_ThirdPerson/Source`).
+- De gedeelde contentpakketten komen uit `Templates/TemplateResources/High`: `Characters`, `Input` en `LevelPrototyping`. Ze landen onder `/Game/Characters`, `/Game/Input` en `/Game/LevelPrototyping`.
+- De Blueprints van de template hebben `/Script/TP_ThirdPerson.*` als ouder. `[CoreRedirects]` in `Config/DefaultEngine.ini` wijst die naar onze klassen.
+- `MM_Attack_01`, `_02`, `_03` en `MM_ChargedAttack` (in `Characters/Mannequins/Anims/Unarmed/Attack`) hebben root motion. `ABP_Unarmed` heeft een `DefaultSlot`, dus montages spelen zonder eigen Animation Blueprint.
+
+## Motion Warping (UE 5.9)
+
+- Plugin `MotionWarping` (bèta) in `Engine/Plugins/Animation/MotionWarping`.
+- `UAnimNotifyState_MotionWarping` maakt standaard een `URootMotionModifier_SkewWarp` aan; alleen `WarpTargetName` moet gezet worden.
+- Skew Warp werkt ook als de animatie in het venster geen root motion heeft: dan beweegt het personage lineair naar het doel.
+- `UMotionWarpingComponent` maakt voor een `ACharacter` zelf de juiste adapter aan.
+
+## Unreal MCP (UE 5.9)
+
+- Plugins `ModelContextProtocol` en `AllToolsets` staan aan in het `.uproject`, alleen voor de editor.
+
+## Motion Warping in de praktijk (fase 1)
+
+- `MM_Attack_01` duurt 1,0 s en verplaatst het personage 150 cm vooruit, tussen 0,25 s en 0,80 s. Het warp-venster loopt daarom van 0 tot 0,80 s.
+- Een montage faadt standaard uit over 0,25 s, hier dus vanaf 0,75 s. Tijdens het uitfaden telt haar root motion maar deels mee. Liep het warp-venster daarin door, dan stopte het personage zo'n 60 cm te vroeg en draaide het niet helemaal. Oplossing: de montage faadt nu uit over 0,15 s, na het venster. De test `Attack.WarpsToDummy` bewaakt dit.
+- Tijdens het uitfaden geeft `Montage_GetPosition` 0 terug en `Montage_IsPlaying` false, terwijl de eind-delegate pas na het uitfaden komt.
+
+## Werken met de editor vanuit Claude
+
+- De MCP-server van de editor start in UE 5.9 vanzelf en neemt poort 8000. Staat er al een editor open (ook de Project Browser), dan is die poort bezet. Start een tweede editor dan met `-ModelContextProtocolPort=8001`.
+- Start de editor niet met `-log`: wie in dat consolevenster klikt, zet de hele editor stil.
+- De toolset `editor_toolset.toolsets.python_scripting.PythonScriptingTools` voert Python uit in de editor. `unreal.EditorAssetLibrary` laadt niets terwijl Play in Editor loopt; gebruik dan `unreal.load_asset`.
+- `InputToolset.ApplyInput` drukt toetsen in tijdens Play in Editor, `SceneCaptureToolset` maakt schermafbeeldingen en video, `AutomationTestToolset` draait tests in de open editor en `LiveCodingToolset.CompileLiveCoding` compileert zonder de editor te sluiten.
+- Staat de editor op de achtergrond, dan tikt hij maar een paar keer per seconde. Metingen in Play in Editor zijn dan niet betrouwbaar; de headless tests wel.
+- De editor is tijdens deze fase één keer vastgelopen na een Live Coding-compile. Een gewone build met de editor dicht is betrouwbaarder.
+
+## Hardware
+
+- Laptop: Ryzen 9 6900HX, 16 GB RAM, RTX 3050 Laptop met 4 GB videogeheugen, scherm van 2880 x 1620. De editor meldt dat het videogeheugen vol zit met de standaardinstellingen van de template (Lumen, Virtual Shadow Maps). Play in Editor haalt wel 60 fps in het lege testlevel.
+
+## Nog te beslissen in een latere fase
+
+- De template staat op Lumen en dynamische belichting. De projectomschrijving wil baked lighting voor de arena's. Dat schakelen we om wanneer de eerste echte arena komt (fase 6).

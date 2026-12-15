@@ -1,0 +1,21 @@
+# Voortgang
+
+## 15 dec 2026 – roadmapfase 1 (Basis)
+
+- Unreal Engine 5.9 stond op de laptop, een C++-compiler niet. Met Jonas' akkoord Visual Studio Build Tools 2022 geïnstalleerd (C++-toolset, Windows 11 SDK, .NET Framework 4.8 SDK).
+- Project `RobotRoguelite` opgezet in de repo-root op basis van de Third Person-template (alleen de basis, zonder de drie varianten).
+- C++ geschreven: `RRCombatTargeting`, `URRCombatComponent`, `IRRCombatTarget`, `ARRTrainingDummy`, `ARRPlayerCharacter`, `ARRGameMode`, `ARRPlayerController`, en de testmodule `RobotRogueliteTests`.
+- Eerste build van `RobotRogueliteEditor` geslaagd. Eerste testrun: de rekentests groen, de aanvalstests rood omdat de montage nog niet bestond.
+- Assets gemaakt met `Tools/EditorScripts/fase1_assets.py`: `IA_Attack` met mappings, `AM_Attack_01` met warp-venster, `BP_TrainingDummy`, defaults op `BP_ThirdPersonCharacter`, een pop in `Lvl_ThirdPerson`.
+- Eerste speeltest: de aanval warpte, maar stopte zo'n 60 cm te vroeg. Oorzaak: de montage begon uit te faden voor het warp-venster voorbij was. Opgelost door de montage later en korter te laten uitfaden; de test bewaakt het.
+- `Tools/build-and-test.ps1` toegevoegd. Build geslaagd, 4 van 4 Automation Tests groen.
+- Speeltest in Play in Editor: het personage draait naar de pop en eindigt op 90,0 cm ervan. Video en schermafbeelding staan in `Saved/Fase1/` (niet in git).
+- Twee reviews (`ue-cpp-reviewer` en een algemene code review): geen kritieke bevindingen. Verwerkt: de aanval is voorbij zodra de montage begint uit te faden en kan niet meer blijven hangen, oude meldingen van een vorige aanval tellen niet, `CanBeTargetedBy` op de interface, een grens op het hoogteverschil, geen aanval in de lucht en geen sprong tijdens een aanval, `EditDefaultsOnly` op de asset-referenties, drie extra tests, een veiliger asset-script en een robuuster testscript. De Android-plugin staat uit, zodat de editor geen token meer in `DefaultEngine.ini` schrijft.
+- Eindstand: build geslaagd, 7 van 7 Automation Tests groen, speeltest opnieuw gedaan met de definitieve code.
+
+### Bewust niet in fase 1
+
+- Het warp-punt volgt een bewegend doelwit nog niet (fase 4).
+- Geen zichtlijncheck bij de doelkeuze (fase 3).
+- De belichting staat nog op Lumen; baked lighting volgt bij de eerste arena (fase 6).
+- `claude-code-setup` (de automation-recommender) is nog niet opnieuw gedraaid nu er C++ in de repo staat.

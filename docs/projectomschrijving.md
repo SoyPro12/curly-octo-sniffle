@@ -133,7 +133,9 @@ De eindbaas krijgt een unieke map en eigen animaties en is het hoogtepunt van ee
 
 ## Technische aanpak in Unreal Engine
 
-De game wordt gebouwd in Unreal Engine 5, eerst in Blueprints en later met C++ waar de logica complexer of zwaarder wordt.
+De game wordt gebouwd in Unreal Engine 5.9. De spellogica staat in C++, zodat ze met Automation Tests te controleren en te reviewen is. Blueprints en Data Assets houden wat data is: meshes, animaties, input en waarden om aan te draaien. (Het eerste plan was "eerst Blueprints, later C++"; sinds fase 1 staat de logica van bij het begin in C++.)
+
+Het project heet `RobotRoguelite` en staat in de root van de repo. De code is opgedeeld in de gamemodule `RobotRoguelite` en de testmodule `RobotRogueliteTests`.
 
 ### Animatie
 
@@ -146,7 +148,7 @@ De game wordt gebouwd in Unreal Engine 5, eerst in Blueprints en later met C++ w
 
 ### Combatlogica
 
-- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component.
+- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget`.
 - **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
 - **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt.
 - **Hitdetectie**: tijdens het raakvenster een sphere trace tussen sockets op het wapen of de vuist, met een lijst van al geraakte vijanden om dubbele schade te vermijden.
@@ -170,18 +172,28 @@ De game wordt gebouwd in Unreal Engine 5, eerst in Blueprints en later met C++ w
 
 De volledige visie is groot, dus de bouw start met één personage (de robotmens) en de freeflow-kern. Elke fase moet speelbaar zijn voor de volgende begint.
 
-| Fase | Naam | Inhoud |
-|---|---|---|
-| 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt |
-| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie |
-| 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen |
-| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters |
-| 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns |
-| 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen |
-| 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels |
-| 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes |
-| 9 | Gunslinger | Apart systeem voor vuurwapens en herladen |
-| 10 | Eindbaas | Unieke map, transformatie en de blijvende upgrade als beloning |
+| Fase | Naam | Inhoud | Status |
+|---|---|---|---|
+| 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
+| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Gepland |
+| 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Gepland |
+| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
+| 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
+| 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
+| 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels | Gepland |
+| 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes | Gepland |
+| 9 | Gunslinger | Apart systeem voor vuurwapens en herladen | Gepland |
+| 10 | Eindbaas | Unieke map, transformatie en de blijvende upgrade als beloning | Gepland |
+
+### Wat er staat na fase 1
+
+- Project `RobotRoguelite` (UE 5.9) met de Third Person-template als basis. Alleen de basis van de template zit in de repo, niet de Combat-, Platforming- en SideScrolling-variant.
+- De aanvalsknop (X op de controller, linkermuisknop) speelt `AM_Attack_01`. Staat er een trainingspop binnen 600 cm, dan draait het personage ernaartoe en eindigt het op 90 cm van de pop. Zonder doelwit zet het personage alleen de uitval van de animatie in.
+- Aanvallen kan alleen op de grond, en tijdens een aanval kan het personage niet springen.
+- De pop reageert nog niet op een slag: hitdetectie komt in fase 2.
+- Zeven Automation Tests bewaken dit gedrag.
+- Bouwen en testen: `Tools/build-and-test.ps1`. De assets van fase 1 zijn gemaakt met `Tools/EditorScripts/fase1_assets.py`.
+- De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
 
 ## Open vragen
 
