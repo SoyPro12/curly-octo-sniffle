@@ -27,7 +27,9 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 ## Unreal-tooling
 
 - **unreal-mcp** (`.mcp.json`): de officiële Unreal MCP-server in de editor (UE 5.8 en nieuwer) op `http://127.0.0.1:8000/mcp`. Werkt alleen lokaal met de editor open. Gebruik hem om actors, Blueprints, levels en assets te bekijken en te wijzigen in plaats van te gokken. Voor de game is dit wat Playwright voor web is: bekijk het resultaat voor je zegt dat het werkt.
-- **Hooks** (`.claude/settings.json`): bewerkingen aan `.uasset`, `.umap` en de mappen `Binaries/`, `Intermediate/`, `Saved/` en `DerivedDataCache/` worden geblokkeerd. C++-bestanden worden na elke wijziging met clang-format en `.clang-format` geformatteerd.
+- **Hooks** (`.claude/settings.json`): bewerkingen aan `.uasset`, `.umap` en de mappen `Binaries/`, `Intermediate/`, `Saved/` en `DerivedDataCache/` worden geblokkeerd. C++-bestanden worden na elke wijziging met clang-format en `.clang-format` geformatteerd (clang-format staat nog niet op de laptop, dus dat doet nu niets). Na een wijziging aan een `.cpp` in `Source/RobotRoguelite` waarschuwt `test-check.mjs` als geen test de bijhorende header include't. De Stop-hook `test-gate.mjs` laat je pas afronden als niet-gecommitte C++ getest is na de laatste wijziging; kan testen niet, zeg dat dan.
+- **Epic's plugin** `unreal-engine-skills-for-claude-code` (officiële marketplace) staat in `.claude/settings.json`: de skill `unreal-mcp` en een SessionStart-hook. Commit voor een lange MCP-sessie, want de MCP-tools kunnen assets en Python in de editor aanpassen.
+- **Hulpmiddelen per fase**: [`docs/hulpmiddelen.md`](docs/hulpmiddelen.md). Niets kopen en geen grote downloads (GASP, Paragon) zonder Jonas' ja.
 - **/ue-build-test**: bouwt het project en draait de Automation Tests. Gebruik het voor je een C++- of gameplaywijziging als klaar meldt.
 - **ue-cpp-reviewer** (subagent): laat hem elke C++-wijziging reviewen, naast de code review uit agent-skills.
 - **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.

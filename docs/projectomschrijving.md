@@ -195,6 +195,24 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Bouwen en testen: `Tools/build-and-test.ps1`. De assets van fase 1 zijn gemaakt met `Tools/EditorScripts/fase1_assets.py`.
 - De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
 
+### Hulpmiddelen per fase
+
+Stand 15 dec 2026. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen).
+
+Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin staat vast in `.claude/settings.json`, en twee nieuwe hooks bewaken de tests. De Stop-hook laat Claude pas afronden als gewijzigde C++ na de wijziging getest is, en na elke wijziging aan een `.cpp` in de gamemodule volgt een waarschuwing als er geen test bij hoort.
+
+| Fase | Gebruiken | Bestuderen | Later beslissen |
+|---|---|---|---|
+| 2 Combo | Motion Warping, Anim Notifies, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
+| 3 Doelselectie | Pose Warping | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
+| 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin | De devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree; een betaald counterpack (Counter Attack of Rapa Motion) |
+| 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
+| 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting | Tom Looman's Action Roguelike (structuur, pooling) | |
+| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser | Game Animation Sample (download na akkoord) | Modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
+| 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
+| 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
+| 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | |
+
 ## Open vragen
 
 - [ ] Welke definitieve titel krijgt de game?

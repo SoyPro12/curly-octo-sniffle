@@ -1,0 +1,114 @@
+# Hulpmiddelen per fase
+
+Repo's, Claude Code-tools, assets, engine-plugins en documentatie voor Robot Roguelite in UE 5.9. Gebaseerd op Jonas' overzicht "Hulpmiddelen voor de robot-roguelite (UE 5.9)" van 15 dec 2026, nagekeken op dezelfde dag. De roadmap in [`projectomschrijving.md`](projectomschrijving.md#hulpmiddelen-per-fase) verwijst hiernaar.
+
+Vuistregels: eerst wat gratis en ingebouwd is. Betaalde packs zijn referentie en worden pas gekocht als Jonas dat beslist. Code uit GPL-repo's of repo's zonder licentie lezen we, maar kopiëren we niet. Grote downloads (Game Animation Sample, Paragon) gebeuren pas na Jonas' akkoord, omdat de laptop maar 4 GB videogeheugen heeft.
+
+## Wat er al staat (15 dec 2026)
+
+| Wat | Stand |
+|---|---|
+| Unreal MCP in de editor | Plugins `ModelContextProtocol` en `AllToolsets` staan aan in het `.uproject` (alleen editor). De server start mee met de editor op `http://127.0.0.1:8000/mcp`, zie `.mcp.json`. Een tweede editor krijgt `-ModelContextProtocolPort=8001`. |
+| Epic's Claude Code-plugin `unreal-engine-skills-for-claude-code` | Staat in `.claude/settings.json` onder `enabledPlugins`, uit de officiële marketplace `claude-plugins-official`. Wie het project vertrouwt, krijgt de vraag om hem te installeren. De SessionStart-hook van de plugin vraagt bash; op Windows levert Git Bash die. |
+| Guard op binaire assets | `.claude/hooks/protect-assets.mjs` blokkeert tekstbewerkingen op `.uasset`, `.umap` en de gegenereerde mappen. |
+| Testpoort bij afronden | `.claude/hooks/test-gate.mjs` (Stop-hook). Zijn er niet-gecommitte C++-wijzigingen die nieuwer zijn dan het laatste testrapport, of was dat rapport rood, dan moet Claude eerst `Tools/build-and-test.ps1` draaien of uitdrukkelijk zeggen waarom dat niet kan. De hook bouwt zelf niets: een build duurt minuten en botst met een open editor. |
+| Testcheck op nieuwe code | `.claude/hooks/test-check.mjs` (PostToolUse). Na een wijziging aan een `.cpp` in `Source/RobotRoguelite` waarschuwt hij als geen enkel testbestand de bijhorende header include't. Wie bewust geen test schrijft, zet `// Geen eigen test: <reden>` in de `.cpp`. |
+| Build en tests | `Tools/build-and-test.ps1` en de skill `/ue-build-test`. In de open editor kan het ook via de MCP-toolset `AutomationTestToolset`. |
+
+Let op bij de Epic-plugin en de MCP-server: Claude krijgt daarmee brede toegang tot de draaiende editor, ook om Python uit te voeren. Commit daarom voor een lange MCP-sessie, zodat elke wijziging terug te draaien is.
+
+## Claude Code: MCP, skills en plugins
+
+| Wat | Licentie | Keuze |
+|---|---|---|
+| [Epic Unreal Engine Skills-plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin) | MIT, gratis | In gebruik. Eerste keuze boven community-servers. |
+| Unreal MCP en Unreal Assistant (ingebouwd in 5.9, experimenteel) | Gratis | MCP in gebruik. Unreal Assistant (vroeger Epic Developer Assistant) koppelt een AI-tool aan de editor; voor ons doet de MCP-server hetzelfde. Zie [Unreal MCP in de editor](https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor). |
+| [quodsoler/unreal-engine-skills](https://claudemarketplaces.com/skills/quodsoler/unreal-engine-skills) | Niet nagekeken | Naslag. Pas installeren met Jonas' ja (CLAUDE.md, find-skills), en dan alleen `ue-cpp-foundations` en `ue-gameplay-abilities`. |
+| [runreal/unreal-mcp](https://github.com/runreal/unreal-mcp), [unreal-engine-mcp (PyPI)](https://pypi.org/project/unreal-engine-mcp/), [unrealmcp (PyPI)](https://pypi.org/project/unrealmcp/) | MIT / deels betaald | Niet nodig naast Epic's eigen server. Alleen als die hapert. |
+
+## Open-source repo's en voorbeeldprojecten
+
+| Repo | Wat erin zit | Licentie | Fase |
+|---|---|---|---|
+| [Tom Looman, Action Roguelike](https://tomlooman.com/unreal-engine-sample-game-action-roguelike/) | C++-roguelike: abilities, buffs, melee-AI, pooling, significance manager | Geen standaard open-sourcelicentie; de README verbiedt hergebruik van zijn IP. Lezen, niet kopiëren. | 4, 6, 8 |
+| [Lyra Starter Game](https://dev.epicgames.com/documentation/unreal-engine/lyra-sample-game-in-unreal-engine) | Epic's GAS-voorbeeld, modulaire game features | Gratis | 8, als referentie, niet als basis |
+| [tranek/GASDocumentation](https://deepwiki.com/tranek/GASDocumentation) | Standaarduitleg van GAS in C++ | Gratis | Lezen voor GAS komt (7–8) |
+| [EveeGomes/slash-cpp-ue5](https://github.com/EveeGomes/slash-cpp-ue5) | Motion Warping naar een doelwit vanuit C++, montages, notifies (UE 5.2) | Geen licentie gezien | 2–3, lezen |
+| [kevinnewkevin/MotionCombatSystem](https://github.com/kevinnewkevin/MotionCombatSystem) | Data-gedreven melee met eigen "attack chooser" (UE 5.6) | Geen licentie | 3, idee-bron voor de contextuele aanvalskeuze |
+| [georgehuan1994/Unreal-Melee-Combat-System](https://github.com/georgehuan1994/Unreal-Melee-Combat-System) | Blueprint-soulslike, combat- en state-componenten | MIT, gearchiveerd | Structuurvoorbeeld |
+| [marcpages2020/CombatSystem](https://awesome.ecosyste.ms/projects/github.com%2Fmarcpages2020%2FCombatSystem) | C++-combat met focus op game feel | GPL-3.0 | Lezen, nooit kopiëren |
+| [Freeflow Arena (itch)](https://jonnyrenaut.itch.io/freeflow-arena) | Speelbare Arkham-achtige game in UE5, zonder broncode | Gratis | 4–5, het gevoel vergelijken |
+
+Er is geen sterke, actuele open-source freeflow-implementatie in C++. `URRCombatComponent` blijft de eigen weg.
+
+## Kant-en-klare systemen (betaald, ter vergelijking)
+
+| Product | Wat | Keuze |
+|---|---|---|
+| [Freeflow Combat, Game Formation](https://fab.com/listings/a51dbdb2-eb68-4d92-a5c7-f2509e6e162e) | Auto-snap targeting, counters, takedowns, 50+ animaties | De gratis demo spelen als referentie. Niet kopen. |
+| [StateTree Enemy AI Kit](https://www.fab.com/listings/c6e497b5-0736-4ac4-b37d-74b3a99a5404) | 4 vijandtypes, attack tokens, StateTree (UE 5.6–5.8) | Bekijken in fase 4 als StateTree de keuze wordt |
+| [Jack's Enemy Combat Systems](https://soljack.itch.io/jacks-enemy-combat-systems-for-ue) | Data-gedreven vijanden, wave manager, tokens; vanaf $20 | Goedkoop studiemateriaal voor fase 4 en 6 |
+| [Wave Spawning System](https://www.fab.com/listings/d73cbdf0-18ed-4411-a418-39841a9e3cd3) | Blueprint-wavespawner | Niet nodig: de wavemanager komt in C++ |
+
+## Animaties en assets
+
+Gratis:
+
+| Bron | Wat | Fase |
+|---|---|---|
+| [Game Animation Sample (GASP)](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) | 500+ locomotion-animaties, Motion Matching, Chooser. Laatste update voor UE 5.8 ([blog, aug 2026](https://www.unrealengine.com/tech-blog/download-the-latest-game-animation-sample-project-now-updated-for-ue-5-8)). Groot: alleen importeren wat nodig is. | 7 |
+| [Paragon-personages en -animaties](https://dev.epicgames.com/documentation/unreal-engine/free-epic-games-content-for-unreal-engine) | Volledige movesets: melee, magie, pistolen. Er bestaan [naar Manny geretargete versies](https://forums.unrealengine.com/t/kingboars-paragon-animations-retargeted-to-manny/2656824). | 8–9 |
+| Mixamo | Gratis vechtanimaties, retargeten met de IK Retargeter | 2, voor snelle prototypes |
+| [voxel vision, Free Animation Library](https://forums.unrealengine.com/t/voxel-vision-free-animation-library/2495655) | ~100 animaties, waaronder counters, roll en slide. Gebruikers melden root-motionfouten. | 2–5 |
+
+Betaald, gericht op freeflow (prijzen nakijken op Fab of itch voor een aankoop):
+
+| Pack | Inhoud | Fase |
+|---|---|---|
+| [XM3 Combat Animations Pack #01](https://forums.unrealengine.com/t/xm3-studios-combat-animations-pack-01/2675083) | 20 mocap-slagen en -trappen op Manny | 2 |
+| [Counter Attack](https://fab.com/listings/e6cfcf72-1e0f-4865-b886-97fcd34036fd) | 36 counters met reacties | 4 |
+| [Melee Combat Counters (Rapa Motion)](https://rapamotion.itch.io/meleecounters) | 57 mocap-counters, root motion, vanaf $29,99 | 4 |
+| [Counter & Finisher Animations](https://www.fab.com/listings/0a5b4bd8-bef8-4dc9-8b4e-4b1aac8677a5) | 15 counters, 10 finishers, 5 worp-finishers | 4–5 |
+| [Hand to Hand Finishers Vol. 1](https://www.fab.com/listings/7c627390-107a-438c-8e48-49d0a62a9e5b) | 12 gepaarde finishers (2020) | 5 |
+| [Brutal Finishers, Hand and Knife](https://fab.com/listings/851c49a7-a1d5-4df2-9ca7-204569f0f4ea) | 60 gepaarde animaties | 5 |
+| [Sword Takedown Pack](https://www.fab.com/listings/dc5571ef-9236-4dba-bb2e-3023f67fdd15) | 20 gepaarde takedowns met zwaard | 8 |
+| [GunFu Pistol Attacks](https://fab.com/listings/298050d1-73ec-42e9-937c-cdfcfbd4f3f3) | Gun-fu en gepaarde pistoolaanvallen | 9 |
+
+Robotpersonage (fase 7): [Modular Sci-Fi Robot Low-poly Stylized](https://www.fab.com/listings/de70708d-416a-4652-ba23-78b1b4d05128) zit op het UE5-Mannequin-skelet met 53+ animaties en is een goede kandidaat om wisselonderdelen te testen. [Sci-Fi Cyber Robot Character 05](https://www.fab.com/listings/2fcd6e87-a031-46ce-b245-6b74b99f8b93) heeft 36 modulaire onderdelen op het UE4-skelet (retargetbaar). Placeholder-onderdelen kunnen ook met Unreal Canvas (5.9, experimenteel) of de Meshy-skill.
+
+Wat Jonas al in zijn Fab-bibliotheek heeft, staat in de vaultnotitie Fab-assets.
+
+## Engine-plugins (ingebouwd)
+
+| Plugin | Rol | Fase | In het `.uproject` |
+|---|---|---|---|
+| Motion Warping | Warpen naar het doelwit | 1–5 | Ja |
+| ModelContextProtocol + AllToolsets | Claude en de editor | nu | Ja |
+| Contextual Animation | Gepaarde counters en takedowns | 4–5 | Nee, aanzetten in fase 4 |
+| Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee |
+| Gameplay Abilities (GAS) | Abilities, cooldowns, upgrades | 7–8 | Nee |
+| StateTree of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee; Behavior Tree zit standaard in de engine, StateTree aanzetten als we het kiezen |
+
+## Documentatie per fase
+
+| Fase | Documentatie |
+|---|---|
+| 2 Combo | [Motion Warping](https://dev.epicgames.com/documentation/unreal-engine/motion-warping-in-unreal-engine), [Automation Test Framework](https://dev.epicgames.com/documentation/unreal-engine/automation-test-framework-in-unreal-engine), [C++-tests schrijven](https://dev.epicgames.com/documentation/unreal-engine/write-cplusplus-tests-in-unreal-engine), [Automation Spec](https://dev.epicgames.com/documentation/unreal-engine/automation-spec-in-unreal-engine) (BDD-stijl, past bij combo- en bufferregels), [Low-Level Tests](https://dev.epicgames.com/documentation/unreal-engine/low-level-tests-in-unreal-engine) (snelle tests voor pure logica) |
+| 3 Doelselectie | [Pose Warping](https://dev.epicgames.com/documentation/unreal-engine/pose-warping-in-unreal-engine), [AnimationWarping API](https://dev.epicgames.com/documentation/unreal-engine/API/PluginIndex/AnimationWarping) |
+| 4 Vijanden | [StateTree quick start](https://dev.epicgames.com/documentation/unreal-engine/statetree-quick-start-guide), [StateTree-overzicht](https://dev.epicgames.com/documentation/unreal-engine/overview-of-state-tree-in-unreal-engine), [Behavior Tree](https://dev.epicgames.com/documentation/unreal-engine/behavior-tree-in-unreal-engine---overview), [AI-overzicht](https://dev.epicgames.com/documentation/unreal-engine/artificial-intelligence-in-unreal-engine), [Contextual Animation API](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/ContextualAnimation/UContextualAnimUtilities), [StateTree beginners guide (community)](https://forums.unrealengine.com/t/community-tutorial-a-statetree-beginners-guide/2726073) |
+| 5 Freeflow compleet | Contextual Animation (zie fase 4) en de Arkham-analyses hieronder |
+| 6 Roguelite-loop | [Action Roguelike](https://tomlooman.com/unreal-engine-sample-game-action-roguelike/), [GPU Lightmass](https://dev.epicgames.com/documentation/unreal-engine/gpu-lightmass-global-illumination-in-unreal-engine), [CPU Lightmass](https://dev.epicgames.com/documentation/unreal-engine/cpu-lightmass-global-illumination-in-unreal-engine), [Static light mobility](https://dev.epicgames.com/documentation/unreal-engine/static-light-mobility-in-unreal-engine) |
+| 7 Robotprogressie | [Motion Matching](https://dev.epicgames.com/documentation/unreal-engine/motion-matching-in-unreal-engine), [Pose Search API](https://dev.epicgames.com/documentation/en-US/unreal-engine/API/Plugins/PoseSearch), [GASP](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) |
+| 8 Uitbreiding | [Lyra](https://dev.epicgames.com/documentation/unreal-engine/lyra-sample-game-in-unreal-engine), [Abilities in Lyra](https://dev.epicgames.com/documentation/unreal-engine/abilities-in-lyra-in-unreal-engine), [GASDocumentation](https://deepwiki.com/tranek/GASDocumentation) |
+| 9–10 | Paragon-animaties, gepaarde takedowns; Guided Animation (5.9, experimenteel) voor eigen baasanimaties |
+
+Leesvoer over het ontwerp van freeflow: [Batman Arkham-combat analyse](https://gamedesignskills.com/game-design/batman-arkham-combat/), Game Developer [deel 1](https://gamedeveloper.com/design/batman-arkham-design-analysis-part-1-) en [deel 2](https://gamedeveloper.com/design/batman-arkham-design-analysis-part-2-), de GDC-talk [Punching Across the Room in Batman: Arkham Shadow](https://schedule.gdconf.com/session/punching-across-the-room-in-batman-arkham-shadow/914380), en de devlog [Making combat feel good](https://lghts.itch.io/iron-reclamation/devlog/1092177/making-combat-feel-good-fair-readable-and-responsive-ai) over een attack-token-pool, positionering rond de speler en gelaagde animatie.
+
+## Wat het nakijken opleverde
+
+- Klopt: UE 5.9 is uit en heeft een ingebouwde MCP-server en Unreal Assistant ([Epic](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available)). Epic's plugin is MIT, staat in de officiële marketplace en vraagt `ModelContextProtocol` en `AllToolsets` ([GitHub](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)). GASP kreeg in augustus 2026 een update voor UE 5.8.
+- Bijgesteld: de Epic-plugin installeer je voor het hele project via `enabledPlugins` in `.claude/settings.json`, niet met een losse installatie per machine. De plugin levert zelf geen `.mcp.json`; die van ons wijst al naar poort 8000.
+- Bijgesteld: Action Roguelike heeft geen gewone open-sourcelicentie. Lezen mag, code overnemen niet zonder de licentie op GitHub na te kijken.
+- Bijgesteld: een Stop-hook die bij elke beurt bouwt en test, zou minuten duren en botsen met een open editor. De testpoort controleert daarom alleen of er getest is na de laatste C++-wijziging.
+- Niet nagekeken: Fab-prijzen, sterrenaantallen en de nieuwe EULA-drempel ($10 miljoen voor seats, royalty blijft 5% boven $1 miljoen). Voor dit project verandert de EULA nu niets.
+- UE 5.9 is vijf dagen oud. Veel packs en tools vermelden 5.6–5.8. Animaties werken meestal; code-plugins eerst testen.

@@ -19,3 +19,12 @@
 - Geen zichtlijncheck bij de doelkeuze (fase 3).
 - De belichting staat nog op Lumen; baked lighting volgt bij de eerste arena (fase 6).
 - `claude-code-setup` (de automation-recommender) is nog niet opnieuw gedraaid nu er C++ in de repo staat.
+
+## 15 dec 2026 – hulpmiddelenoverzicht (UE 5.9)
+
+- Jonas' overzicht "Hulpmiddelen voor de robot-roguelite (UE 5.9)" nagekeken tegen Epic's aankondiging, de GitHub-pagina van Epic's plugin en de GASP-blog. Resultaat in `docs/hulpmiddelen.md`.
+- Epic's plugin `unreal-engine-skills-for-claude-code@claude-plugins-official` in `enabledPlugins` gezet, zoals de README voor teams voorschrijft.
+- Nieuwe hooks: `.claude/hooks/test-gate.mjs` (Stop) en `.claude/hooks/test-check.mjs` (PostToolUse), met negen gesimuleerde gevallen getest.
+- Roadmap in `docs/projectomschrijving.md` uitgebreid met een tabel "Hulpmiddelen per fase"; CLAUDE.md bijgewerkt.
+- Vault: nieuwe notitie `Techniek/Hulpmiddelen`, een regel per fase, hub, Unreal-tooling, Logboek en Beslissingen. Lint: 0 problemen.
+- Niet gedaan: niets gekocht of gedownload, geen community-MCP of extra skills.

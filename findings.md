@@ -49,3 +49,11 @@ Wat we onderweg geleerd hebben en bij een volgende fase opnieuw nodig hebben.
 ## Nog te beslissen in een latere fase
 
 - De template staat op Lumen en dynamische belichting. De projectomschrijving wil baked lighting voor de arena's. Dat schakelen we om wanneer de eerste echte arena komt (fase 6).
+
+## Epic's Claude Code-plugin (15 dec 2026)
+
+- `unreal-engine-skills-for-claude-code` staat in de marketplace `claude-plugins-official`. Voor een team zet je hem in `enabledPlugins` van `.claude/settings.json`.
+- De plugin levert geen `.mcp.json`. `ModelContextProtocol.GenerateClientConfig ClaudeCode` in de editorconsole maakt er een; de onze wijst al naar poort 8000.
+- Zijn SessionStart-hook is een bash-script; op Windows werkt het via Git Bash.
+- De editor die Jonas via de launcher opent (zonder project of met een ander project), houdt poort 8000 bezet. De MCP-toolset ziet dan de tests van dat project, niet die van RobotRoguelite. Headless testen met `Tools/build-and-test.ps1` werkt wel zolang RobotRoguelite zelf niet open is.
+- Toolnamen via MCP: `call_tool` met `toolset_name` `AutomationTestToolset.AutomationTestToolset` en een korte `tool_name` (`DiscoverTests`, `RunTestsByFilter`).
