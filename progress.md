@@ -44,3 +44,12 @@
 - Build geslaagd, 13 van 13 Automation Tests groen; de testrun laadt alle nieuwe plugins. De twee meldingen "Condition failed" bij het opstarten stonden er ook al zonder deze plugins.
 - Lijst en keuzes in `docs/referenties/ue-5-9-release-notes.md` ("Aangezet in het project"). Vault bijgewerkt (Logboek, Beslissingen, UE 5.9, Hulpmiddelen, hub), lint 0 problemen.
 - Open: de editor herstarten zodat hij de plugins laadt; Insights MCP (`UnrealInsightsMCP.exe`) in `.mcp.json` bij fase 6; de UAF-proef met `AM_Attack_01`.
+## 15 dec 2026 – UAF-proef met AM_Attack_01
+
+- UAF-bron in de engine gelezen (montages, warping, component, Python-API). Bevinding: montages lopen op een UAF-personage nog over een kale `UAnimInstance`, dus `URRCombatComponent` hoeft niet te veranderen.
+- Assets in `/Game/UAFProef` gemaakt met `Tools/EditorScripts/uaf_proef_assets.py`: Shared Variables, anim tree (blend space en montageslot), UAF-systeem en `BP_UAFProefCharacter`.
+- Nieuwe module `RobotRogueliteUAFProef`: component dat de loopsnelheid aan UAF doorgeeft, en de meetcommando's `RR.UAFProef.Benchmark` en `RR.UAFProef.Arena`. De gamemodule is niet gewijzigd.
+- De zes combat-tests zijn functies geworden die de klasse van het personage meekrijgen en draaien op beide personages. Vier nieuwe tests voor de proef. Build geslaagd, 23 van 23 groen.
+- In Play in Editor nagekeken: het UAF-personage valt de pop in het level aan en warpt ernaartoe.
+- Gemeten met `Tools/uaf-proef-benchmark.ps1` (50 personages): zonder beeld is UAF meestal 20 tot 30 procent goedkoper per wereldtick; met beeld geen verschil in framerate (GPU-grens), en buiten beeld is de Animation Blueprint goedkoper.
+- Advies in `docs/specs/uaf-proef.md`: niet overstappen in fase 2 of 3, proefpersonage en tests laten meelopen, tweede proef bij fase 7.

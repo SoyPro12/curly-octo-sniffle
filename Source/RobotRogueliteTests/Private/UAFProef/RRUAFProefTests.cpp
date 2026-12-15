@@ -14,6 +14,7 @@
 #include "Misc/AutomationTest.h"
 #include "RRUAFProefLocomotionComponent.h"
 #include "RRUAFProefNotifies.h"
+#include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -95,6 +96,52 @@ namespace
 		return Test.TestTrue(TEXT("De aanval is opgenomen"), OutFrames.Num() > 30);
 	}
 
+	/** Grootste verschillen tussen twee opnames van dezelfde aanval. Houdingen tellen alleen waar de montage op vol gewicht speelt. */
+	struct FPoseDifference
+	{
+		double Location = 0.0;
+		double Yaw = 0.0;
+		double MontagePosition = 0.0;
+		double Hand = 0.0;
+		double Head = 0.0;
+		double Pelvis = 0.0;
+		double Foot = 0.0;
+		double HandFromPelvis = 0.0;
+		double HeadFromPelvis = 0.0;
+		int32 ComparedPoses = 0;
+	};
+
+	FPoseDifference ComparePoses(const TArray<FAttackFrame>& ExpectedFrames, const TArray<FAttackFrame>& ActualFrames)
+	{
+		// De montage faadt 0,25 s in en vanaf 0,85 s weer uit. Daartussen bepaalt alleen de montage de houding.
+		constexpr float FullWeightStart = 0.3f;
+		constexpr float FullWeightEnd = 0.8f;
+
+		FPoseDifference Difference;
+		const int32 FrameCount = FMath::Min(ExpectedFrames.Num(), ActualFrames.Num());
+		for (int32 Frame = 0; Frame < FrameCount; ++Frame)
+		{
+			const FAttackFrame& Expected = ExpectedFrames[Frame];
+			const FAttackFrame& Actual = ActualFrames[Frame];
+
+			Difference.Location = FMath::Max(Difference.Location, FVector::Dist(Actual.ActorLocation, Expected.ActorLocation));
+			Difference.Yaw = FMath::Max(Difference.Yaw, FMath::Abs(FRotator::NormalizeAxis(Actual.ActorYaw - Expected.ActorYaw)));
+			Difference.MontagePosition = FMath::Max(Difference.MontagePosition, static_cast<double>(FMath::Abs(Actual.MontagePosition - Expected.MontagePosition)));
+
+			if (Expected.MontagePosition >= FullWeightStart && Expected.MontagePosition <= FullWeightEnd)
+			{
+				++Difference.ComparedPoses;
+				Difference.Hand = FMath::Max(Difference.Hand, FVector::Dist(Actual.Hand, Expected.Hand));
+				Difference.Head = FMath::Max(Difference.Head, FVector::Dist(Actual.Head, Expected.Head));
+				Difference.Pelvis = FMath::Max(Difference.Pelvis, FVector::Dist(Actual.Pelvis, Expected.Pelvis));
+				Difference.Foot = FMath::Max(Difference.Foot, FVector::Dist(Actual.Foot, Expected.Foot));
+				Difference.HandFromPelvis = FMath::Max(Difference.HandFromPelvis, FVector::Dist(Actual.Hand - Actual.Pelvis, Expected.Hand - Expected.Pelvis));
+				Difference.HeadFromPelvis = FMath::Max(Difference.HeadFromPelvis, FVector::Dist(Actual.Head - Actual.Pelvis, Expected.Head - Expected.Pelvis));
+			}
+		}
+		return Difference;
+	}
+
 	struct FNotifyCounts
 	{
 		int32 Notify = 0;
@@ -112,7 +159,9 @@ namespace
 			return false;
 		}
 
-		UAnimMontage* Montage = DuplicateObject<UAnimMontage>(Scene.Combat->GetAttackMontage(), GetTransientPackage());
+		// De kopie en haar notifies hangen aan niets vast. De sterke verwijzing houdt ze in leven als de wereld tijdens het tikken opruimt.
+		const TStrongObjectPtr<UAnimMontage> MontageKeeper(DuplicateObject<UAnimMontage>(Scene.Combat->GetAttackMontage(), GetTransientPackage()));
+		UAnimMontage* Montage = MontageKeeper.Get();
 		if (!Test.TestNotNull(TEXT("De aanvalsmontage is te kopiëren"), Montage))
 		{
 			return false;
@@ -216,65 +265,55 @@ bool FRRUAFProefSkipsDefeatedTargetTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {
-	TArray<FAttackFrame> AnimBlueprintFrames;
+	// Drie keer dezelfde aanval: op UAF, op een Animation Blueprint die hetzelfde doet als de anim tree (blend space en
+	// montageslot), en op het personage van de game, dat daarbovenop een Control Rig voor voet-IK heeft.
 	TArray<FAttackFrame> UAFFrames;
-	if (!RecordWarpedAttack(*this, PlayerCharacterClassPath, AnimBlueprintFrames) || !RecordWarpedAttack(*this, UAFCharacterClassPath, UAFFrames))
+	TArray<FAttackFrame> ComparisonFrames;
+	TArray<FAttackFrame> GameFrames;
+	if (!RecordWarpedAttack(*this, UAFCharacterClassPath, UAFFrames)
+		|| !RecordWarpedAttack(*this, UAFComparisonCharacterClassPath, ComparisonFrames)
+		|| !RecordWarpedAttack(*this, PlayerCharacterClassPath, GameFrames))
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("De aanval duurt op beide personages even lang"), UAFFrames.Num(), AnimBlueprintFrames.Num());
+	TestEqual(TEXT("De aanval duurt op UAF even lang als met de vergelijkbare Animation Blueprint"), UAFFrames.Num(), ComparisonFrames.Num());
+	TestEqual(TEXT("De aanval duurt op UAF even lang als op het personage van de game"), UAFFrames.Num(), GameFrames.Num());
 
-	// De montage faadt 0,25 s in en vanaf 0,85 s weer uit. Daartussen bepaalt alleen de montage de houding.
-	constexpr float FullWeightStart = 0.3f;
-	constexpr float FullWeightEnd = 0.8f;
+	const FPoseDifference Comparison = ComparePoses(ComparisonFrames, UAFFrames);
+	const FPoseDifference Game = ComparePoses(GameFrames, UAFFrames);
 
-	double MaxLocationDifference = 0.0;
-	double MaxYawDifference = 0.0;
 	double MaxRootOffset = 0.0;
-	double MaxPelvisDifference = 0.0;
-	double MaxHandDifference = 0.0;
-	double MaxHeadDifference = 0.0;
-	double MaxFootDifference = 0.0;
 	double MaxHandTravel = 0.0;
-	int32 ComparedPoses = 0;
-
-	const int32 FrameCount = FMath::Min(UAFFrames.Num(), AnimBlueprintFrames.Num());
-	for (int32 Frame = 0; Frame < FrameCount; ++Frame)
+	for (const FAttackFrame& Frame : UAFFrames)
 	{
-		const FAttackFrame& Expected = AnimBlueprintFrames[Frame];
-		const FAttackFrame& Actual = UAFFrames[Frame];
-
-		MaxLocationDifference = FMath::Max(MaxLocationDifference, FVector::Dist(Actual.ActorLocation, Expected.ActorLocation));
-		MaxYawDifference = FMath::Max(MaxYawDifference, FMath::Abs(FRotator::NormalizeAxis(Actual.ActorYaw - Expected.ActorYaw)));
-		MaxRootOffset = FMath::Max(MaxRootOffset, Actual.Root.Size());
-		MaxHandTravel = FMath::Max(MaxHandTravel, FVector::Dist(Actual.Hand, UAFFrames[0].Hand));
-
-		if (Expected.MontagePosition >= FullWeightStart && Expected.MontagePosition <= FullWeightEnd)
-		{
-			++ComparedPoses;
-			// De Animation Blueprint van de template zet met een Control Rig de voeten op de grond en laat daarvoor het bekken zakken.
-			// De anim tree van de proef heeft die stap niet. Hand en hoofd worden daarom ten opzichte van het bekken vergeleken.
-			MaxPelvisDifference = FMath::Max(MaxPelvisDifference, FVector::Dist(Actual.Pelvis, Expected.Pelvis));
-			MaxHandDifference = FMath::Max(MaxHandDifference, FVector::Dist(Actual.Hand - Actual.Pelvis, Expected.Hand - Expected.Pelvis));
-			MaxHeadDifference = FMath::Max(MaxHeadDifference, FVector::Dist(Actual.Head - Actual.Pelvis, Expected.Head - Expected.Pelvis));
-			MaxFootDifference = FMath::Max(MaxFootDifference, FVector::Dist(Actual.Foot, Expected.Foot));
-		}
+		MaxRootOffset = FMath::Max(MaxRootOffset, Frame.Root.Size());
+		MaxHandTravel = FMath::Max(MaxHandTravel, FVector::Dist(Frame.Hand, UAFFrames[0].Hand));
 	}
 
-	AddInfo(FString::Printf(TEXT("Grootste verschil tussen UAF en Animation Blueprint over %d frames: plaats %.2f cm, draaiing %.2f graden. Houding (%d frames op vol gewicht): hand %.2f cm en hoofd %.2f cm ten opzichte van het bekken, bekken %.2f cm, voet %.2f cm."),
-		FrameCount, MaxLocationDifference, MaxYawDifference, ComparedPoses, MaxHandDifference, MaxHeadDifference, MaxPelvisDifference, MaxFootDifference));
+	AddInfo(FString::Printf(TEXT("UAF tegenover de vergelijkbare Animation Blueprint: plaats %.2f cm, draaiing %.2f graden, montage %.3f s. Houding over %d frames: hand %.2f, hoofd %.2f, bekken %.2f, voet %.2f cm."),
+		Comparison.Location, Comparison.Yaw, Comparison.MontagePosition, Comparison.ComparedPoses, Comparison.Hand, Comparison.Head, Comparison.Pelvis, Comparison.Foot));
+	AddInfo(FString::Printf(TEXT("UAF tegenover het personage van de game (met voet-IK): plaats %.2f cm, draaiing %.2f graden. Houding: hand %.2f en hoofd %.2f cm ten opzichte van het bekken, bekken %.2f, voet %.2f cm."),
+		Game.Location, Game.Yaw, Game.HandFromPelvis, Game.HeadFromPelvis, Game.Pelvis, Game.Foot));
 
-	TestTrue(TEXT("Er zijn houdingen op vol gewicht vergeleken"), ComparedPoses > 10);
-	TestTrue(TEXT("Het UAF-personage volgt hetzelfde pad naar de pop"), MaxLocationDifference < 1.0);
-	TestTrue(TEXT("Het UAF-personage draait even ver"), MaxYawDifference < 1.0);
 	// De root motion verplaatst de capsule. Zou UAF ze ook in de pose laten zitten, dan liep de mesh voor de capsule uit.
 	TestTrue(TEXT("Het root-bot van het UAF-personage blijft onder de capsule"), MaxRootOffset < 1.0);
 	TestTrue(TEXT("De arm van het UAF-personage slaat echt"), MaxHandTravel > 30.0);
-	TestTrue(TEXT("De hand staat op dezelfde plek als met de Animation Blueprint"), MaxHandDifference < 1.0);
-	TestTrue(TEXT("Het hoofd staat op dezelfde plek als met de Animation Blueprint"), MaxHeadDifference < 1.0);
-	// Bekken en voeten wijken af door de voet-IK van de Animation Blueprint. Dat verschil is bekend en wordt gemeld, niet afgekeurd.
-	TestTrue(TEXT("Het bekken wijkt hooguit de hoogte van de voet-IK af"), MaxPelvisDifference < 10.0);
+
+	// Tegenover een Animation Blueprint die hetzelfde doet, moet alles gelijk zijn: het pad, de montage en het hele lichaam.
+	TestTrue(TEXT("Er zijn houdingen op vol gewicht vergeleken"), Comparison.ComparedPoses > 10);
+	TestTrue(TEXT("Het UAF-personage volgt hetzelfde pad naar de pop"), Comparison.Location < 1.0);
+	TestTrue(TEXT("Het UAF-personage draait even ver"), Comparison.Yaw < 1.0);
+	TestTrue(TEXT("De montage staat elke frame op dezelfde plek"), Comparison.MontagePosition < 0.001);
+	TestTrue(TEXT("De hand staat op dezelfde plek"), Comparison.Hand < 1.0);
+	TestTrue(TEXT("Het hoofd staat op dezelfde plek"), Comparison.Head < 1.0);
+	TestTrue(TEXT("Het bekken staat op dezelfde plek"), Comparison.Pelvis < 1.0);
+	TestTrue(TEXT("De voet staat op dezelfde plek"), Comparison.Foot < 1.0);
+
+	// Het personage van de game zet met voet-IK de voeten op de grond en laat daarvoor het bekken zakken. Het pad en het
+	// bovenlichaam ten opzichte van het bekken moeten gelijk zijn; het verschil in bekken en voeten wordt alleen gemeld.
+	TestTrue(TEXT("Het UAF-personage volgt hetzelfde pad als het personage van de game"), Game.Location < 1.0 && Game.Yaw < 1.0);
+	TestTrue(TEXT("Hand en hoofd staan ten opzichte van het bekken waar ze bij het personage van de game staan"), Game.HandFromPelvis < 1.0 && Game.HeadFromPelvis < 1.0);
 
 	return true;
 }

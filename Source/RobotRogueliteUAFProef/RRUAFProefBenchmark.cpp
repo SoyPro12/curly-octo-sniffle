@@ -1,12 +1,17 @@
 // Meetcommando's van de UAF-proef: wat kost een groep personages per frame, met de Animation Blueprint en met UAF?
 //
-//   RR.UAFProef.Benchmark [aantal] [frames]
+//   RR.UAFProef.Benchmark [aantal] [frames] [quit]
 //       Zonder beeld (ook met -nullrhi). Maakt per variant een lege wereld, zet er personages in en meet de tijd per wereldtick.
-//   RR.UAFProef.Arena <variant> [aantal] [frames] [achter] [quit]
+//   RR.UAFProef.Arena <AnimBP|AnimBPKlein|UAF> [aantal] [frames] [achter] [quit]
 //       In het lopende spel, met beeld. Zet personages voor (of achter) de camera en meet frame-, game-, render- en GPU-tijd.
 //
-// Geen eigen test: dit zijn meetinstrumenten zonder spelgedrag. Tools/uaf-proef-benchmark.ps1 draait ze.
+// "quit" sluit het programma af na de meting. Tools/uaf-proef-benchmark.ps1 draait beide commando's.
+// De commando's zitten niet in een Shipping-build.
+// Geen eigen test: dit zijn meetinstrumenten zonder spelgedrag.
 
+#if !UE_BUILD_SHIPPING
+
+#include "Algo/Find.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/BoxComponent.h"
@@ -20,8 +25,10 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Misc/ScopeExit.h"
 #include "RenderTimer.h"
 #include "RobotRogueliteUAFProef.h"
 
@@ -31,18 +38,14 @@ namespace
 	{
 		const TCHAR* Name;
 		const TCHAR* ClassPath;
-		/** Zet de animatie van de mesh uit: de ondergrens, een personage dat beweegt maar niet animeert. */
-		bool bDisableAnimation;
 	};
 
-	const TCHAR* const AnimBlueprintCharacterPath = TEXT("/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C");
-
 	const FVariant Variants[] = {
-		{TEXT("Geen"), AnimBlueprintCharacterPath, true},
-		{TEXT("AnimBP"), AnimBlueprintCharacterPath, false},
-		// Een Animation Blueprint die even weinig doet als de anim tree van de proef. Bestaat alleen als iemand hem gemaakt heeft.
-		{TEXT("AnimBPKlein"), TEXT("/Game/UAFProef/BP_UAFProefVergelijk.BP_UAFProefVergelijk_C"), false},
-		{TEXT("UAF"), TEXT("/Game/UAFProef/BP_UAFProefCharacter.BP_UAFProefCharacter_C"), false},
+		// Het personage van de game: ABP_Unarmed met een state machine, de montageslot en voet-IK.
+		{TEXT("AnimBP"), TEXT("/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C")},
+		// Een Animation Blueprint die precies doet wat de anim tree van de proef doet: blend space en montageslot.
+		{TEXT("AnimBPKlein"), TEXT("/Game/UAFProef/BP_UAFProefVergelijk.BP_UAFProefVergelijk_C")},
+		{TEXT("UAF"), TEXT("/Game/UAFProef/BP_UAFProefCharacter.BP_UAFProefCharacter_C")},
 	};
 
 	const TCHAR* const AttackMontagePath = TEXT("/Game/Combat/Animations/AM_Attack_01.AM_Attack_01");
@@ -52,20 +55,19 @@ namespace
 	constexpr double GridSpacing = 150.0;
 	constexpr double CapsuleHalfHeight = 96.0;
 
-	const FVariant* FindVariant(const FString& Name)
+	bool HasWord(const TArray<FString>& Args, const TCHAR* Word)
 	{
-		for (const FVariant& Variant : Variants)
-		{
-			if (Name.Equals(Variant.Name, ESearchCase::IgnoreCase))
-			{
-				return &Variant;
-			}
-		}
-		return nullptr;
+		return Args.ContainsByPredicate([Word](const FString& Arg) { return Arg.Equals(Word, ESearchCase::IgnoreCase); });
+	}
+
+	/** Het getal op plaats Index, of Default als daar geen getal staat. */
+	int32 NumberAt(const TArray<FString>& Args, int32 Index, int32 Default)
+	{
+		return Args.IsValidIndex(Index) && Args[Index].IsNumeric() ? FMath::Max(FCString::Atoi(*Args[Index]), 1) : Default;
 	}
 
 	/** Zet Count personages in een vierkant rooster rond Center, kijkend langs Facing. */
-	TArray<ACharacter*> SpawnGrid(UWorld& World, const FVariant& Variant, UClass& CharacterClass, int32 Count, const FVector& Center, const FRotator& Facing)
+	TArray<ACharacter*> SpawnGrid(UWorld& World, UClass& CharacterClass, int32 Count, const FVector& Center, const FRotator& Facing, EVisibilityBasedAnimTickOption AnimTickOption)
 	{
 		TArray<ACharacter*> Characters;
 		const int32 Columns = FMath::CeilToInt32(FMath::Sqrt(static_cast<float>(Count)));
@@ -77,40 +79,36 @@ namespace
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
 			const FVector Offset((Index / Columns - (Columns - 1) * 0.5) * GridSpacing, (Index % Columns - (Columns - 1) * 0.5) * GridSpacing, 0.0);
-			ACharacter* Character = World.SpawnActor<ACharacter>(&CharacterClass, Center + Rotation.RotateVector(Offset), Facing, SpawnParameters);
-			if (!Character)
+			if (ACharacter* Character = World.SpawnActor<ACharacter>(&CharacterClass, Center + Rotation.RotateVector(Offset), Facing, SpawnParameters))
 			{
-				continue;
+				Character->SpawnDefaultController();
+				Character->GetMesh()->VisibilityBasedAnimTickOption = AnimTickOption;
+				Characters.Add(Character);
 			}
-
-			Character->SpawnDefaultController();
-
-			USkeletalMeshComponent* Mesh = Character->GetMesh();
-			if (Variant.bDisableAnimation)
-			{
-				Mesh->SetEnableAnimation(false);
-			}
-			// Zonder beeld is niets "recent getekend". Zo werkt de Animation Blueprint toch elke frame de botten bij, net als UAF.
-			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-
-			Characters.Add(Character);
 		}
 		return Characters;
 	}
 
 	/** Start de aanvalsmontage op elk personage dat er geen speelt. @return het aantal personages waarop een montage speelt. */
-	int32 PlayAttack(const TArray<ACharacter*>& Characters, UAnimMontage* Montage)
+	int32 PlayAttack(TConstArrayView<TWeakObjectPtr<ACharacter>> Characters, UAnimMontage* Montage)
 	{
 		int32 Playing = 0;
-		for (const ACharacter* Character : Characters)
+		for (const TWeakObjectPtr<ACharacter>& Character : Characters)
 		{
-			UAnimInstance* AnimInstance = IsValid(Character) ? Character->GetMesh()->GetAnimInstance() : nullptr;
+			UAnimInstance* AnimInstance = Character.IsValid() ? Character->GetMesh()->GetAnimInstance() : nullptr;
 			if (AnimInstance && (AnimInstance->Montage_IsPlaying(Montage) || AnimInstance->Montage_Play(Montage) > 0.f))
 			{
 				++Playing;
 			}
 		}
 		return Playing;
+	}
+
+	TArray<TWeakObjectPtr<ACharacter>> ToWeak(const TArray<ACharacter*>& Characters)
+	{
+		TArray<TWeakObjectPtr<ACharacter>> Weak;
+		Weak.Append(Characters);
+		return Weak;
 	}
 
 	/** Lege spelwereld met een vloer, die de meting zelf tikt. Ruimt zichzelf op. */
@@ -148,9 +146,12 @@ namespace
 			World->RemoveFromRoot();
 		}
 
+		FBenchmarkWorld(const FBenchmarkWorld&) = delete;
+		FBenchmarkWorld& operator=(const FBenchmarkWorld&) = delete;
+
 		UWorld& Get() const { return *World; }
 
-		/** Tikt de wereld. @return de gemiddelde tijd per tick in milliseconden. */
+		/** Tikt de wereld. @return de totale tijd in seconden. */
 		double Tick(int32 Frames)
 		{
 			const double Start = FPlatformTime::Seconds();
@@ -159,7 +160,7 @@ namespace
 				World->Tick(LEVELTICK_All, FrameTime);
 				++GFrameCounter;
 			}
-			return (FPlatformTime::Seconds() - Start) * 1000.0 / FMath::Max(Frames, 1);
+			return FPlatformTime::Seconds() - Start;
 		}
 
 	private:
@@ -168,8 +169,17 @@ namespace
 
 	void RunBenchmark(const TArray<FString>& Args)
 	{
-		const int32 Count = Args.IsValidIndex(0) ? FMath::Max(FCString::Atoi(*Args[0]), 1) : 50;
-		const int32 Frames = Args.IsValidIndex(1) ? FMath::Max(FCString::Atoi(*Args[1]), 1) : 300;
+		const int32 Count = NumberAt(Args, 0, 50);
+		const int32 Frames = NumberAt(Args, 1, 300);
+
+		// Ook na een fout afsluiten: een script dat op het einde wacht, mag niet blijven hangen.
+		ON_SCOPE_EXIT
+		{
+			if (HasWord(Args, TEXT("quit")))
+			{
+				FPlatformMisc::RequestExit(false);
+			}
+		};
 
 		UAnimMontage* Montage = LoadObject<UAnimMontage>(nullptr, AttackMontagePath);
 		if (!Montage)
@@ -182,18 +192,20 @@ namespace
 
 		for (const FVariant& Variant : Variants)
 		{
-			UClass* CharacterClass = LoadClass<ACharacter>(nullptr, Variant.ClassPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			UClass* CharacterClass = LoadClass<ACharacter>(nullptr, Variant.ClassPath);
 			if (!CharacterClass)
 			{
-				UE_LOG(LogRRUAFProef, Display, TEXT("Benchmark: variant %s overgeslagen, %s bestaat niet."), Variant.Name, Variant.ClassPath);
+				UE_LOG(LogRRUAFProef, Error, TEXT("Benchmark: %s laadt niet."), Variant.ClassPath);
 				continue;
 			}
 
 			FBenchmarkWorld BenchmarkWorld;
-			const TArray<ACharacter*> Characters = SpawnGrid(BenchmarkWorld.Get(), Variant, *CharacterClass, Count, FVector(0.0, 0.0, CapsuleHalfHeight + 2.0), FRotator::ZeroRotator);
+			// Zonder beeld is niets "recent getekend". Zo werkt de Animation Blueprint toch elke frame de botten bij, net als UAF.
+			const TArray<TWeakObjectPtr<ACharacter>> Characters = ToWeak(SpawnGrid(BenchmarkWorld.Get(), *CharacterClass, Count,
+				FVector(0.0, 0.0, CapsuleHalfHeight + 2.0), FRotator::ZeroRotator, EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones));
 			BenchmarkWorld.Tick(WarmUpFrames);
 
-			const double IdleMs = BenchmarkWorld.Tick(Frames);
+			const double IdleMs = BenchmarkWorld.Tick(Frames) * 1000.0 / Frames;
 
 			// De aanval duurt een seconde. Wie klaar is, begint opnieuw, zodat er de hele fase montages spelen.
 			int32 Playing = 0;
@@ -201,28 +213,25 @@ namespace
 			for (int32 Frame = 0; Frame < Frames; ++Frame)
 			{
 				Playing = FMath::Max(Playing, PlayAttack(Characters, Montage));
-				AttackSeconds += BenchmarkWorld.Tick(1) / 1000.0;
+				AttackSeconds += BenchmarkWorld.Tick(1);
 			}
 			const double AttackMs = AttackSeconds * 1000.0 / Frames;
 
+			const int32 Spawned = FMath::Max(Characters.Num(), 1);
 			UE_LOG(LogRRUAFProef, Display, TEXT("BENCHMARK variant=%s personages=%d idle_ms=%.3f aanval_ms=%.3f idle_us_per_personage=%.1f aanval_us_per_personage=%.1f montages=%d"),
-				Variant.Name, Characters.Num(), IdleMs, AttackMs, IdleMs * 1000.0 / FMath::Max(Characters.Num(), 1), AttackMs * 1000.0 / FMath::Max(Characters.Num(), 1), Playing);
+				Variant.Name, Characters.Num(), IdleMs, AttackMs, IdleMs * 1000.0 / Spawned, AttackMs * 1000.0 / Spawned, Playing);
 		}
 
 		UE_LOG(LogRRUAFProef, Display, TEXT("Benchmark klaar."));
 	}
 
-	/** Meting in het lopende spel. Leeft tot de meting klaar is. */
+	/** Meting in het lopende spel. Wacht op het spelerspersonage, zet de personages neer, meet en ruimt zichzelf op. */
 	class FArenaMeasurement
 	{
 	public:
-		FArenaMeasurement(UWorld& InWorld, const FVariant& InVariant, TArray<ACharacter*>&& InCharacters, UAnimMontage* InMontage, int32 InFrames, bool bInQuit)
-			: World(&InWorld), Variant(&InVariant), Montage(InMontage), Frames(InFrames), bQuit(bInQuit)
+		FArenaMeasurement(UWorld& InWorld, const FVariant& InVariant, int32 InCount, int32 InFrames, bool bInBehind, bool bInQuit)
+			: World(&InWorld), Variant(InVariant), Count(InCount), Frames(InFrames), bBehind(bInBehind), bQuit(bInQuit)
 		{
-			for (ACharacter* Character : InCharacters)
-			{
-				Characters.Add(Character);
-			}
 			TickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FArenaMeasurement::Tick));
 		}
 
@@ -234,14 +243,18 @@ namespace
 	private:
 		bool Tick(float DeltaTime)
 		{
-			if (!World.IsValid())
+			if (!World.IsValid() || (!bSpawned && !Spawn()))
 			{
-				delete this;
-				return false;
+				UE_LOG(LogRRUAFProef, Error, TEXT("Arena: de meting is afgebroken. Er kwam geen spelerspersonage, de personages konden niet spawnen, of de wereld is weg."));
+				return Finish();
+			}
+			if (Characters.IsEmpty())
+			{
+				// Het spelerspersonage is er nog niet, bijvoorbeeld in de eerste frames na het laden van de map.
+				return true;
 			}
 
-			++FrameIndex;
-			if (FrameIndex <= WarmUpFrames * 2)
+			if (++FramesSinceSpawn <= WarmUpFrames * 2)
 			{
 				return true;
 			}
@@ -250,15 +263,7 @@ namespace
 			if (Montage.IsValid() && World->GetTimeSeconds() >= NextAttackTime)
 			{
 				NextAttackTime = World->GetTimeSeconds() + 3.0;
-				TArray<ACharacter*> Alive;
-				for (const TWeakObjectPtr<ACharacter>& Character : Characters)
-				{
-					if (Character.IsValid())
-					{
-						Alive.Add(Character.Get());
-					}
-				}
-				PlayAttack(Alive, Montage.Get());
+				MaxMontagesPlaying = FMath::Max(MaxMontagesPlaying, PlayAttack(Characters, Montage.Get()));
 			}
 
 			FrameSeconds += FApp::GetDeltaTime();
@@ -272,9 +277,50 @@ namespace
 			}
 
 			const double FrameMs = FrameSeconds * 1000.0 / Measured;
-			UE_LOG(LogRRUAFProef, Display, TEXT("ARENA variant=%s personages=%d frames=%d frame_ms=%.2f fps=%.1f game_ms=%.2f render_ms=%.2f gpu_ms=%.2f"),
-				Variant->Name, Characters.Num(), Measured, FrameMs, 1000.0 / FMath::Max(FrameMs, 0.001), GameThreadMs / Measured, RenderThreadMs / Measured, GpuMs / Measured);
+			UE_LOG(LogRRUAFProef, Display, TEXT("ARENA variant=%s personages=%d plaats=%s frames=%d frame_ms=%.2f fps=%.1f game_ms=%.2f render_ms=%.2f gpu_ms=%.2f montages=%d"),
+				Variant.Name, Characters.Num(), bBehind ? TEXT("achter") : TEXT("voor"), Measured, FrameMs, 1000.0 / FMath::Max(FrameMs, 0.001),
+				GameThreadMs / Measured, RenderThreadMs / Measured, GpuMs / Measured, MaxMontagesPlaying);
+			return Finish();
+		}
 
+		/** @return false als de meting niet kan doorgaan. Zolang het spelerspersonage ontbreekt, blijft Characters leeg en is het antwoord true. */
+		bool Spawn()
+		{
+			const APlayerController* PlayerController = World->GetFirstPlayerController();
+			const APawn* PlayerPawn = PlayerController ? PlayerController->GetPawn() : nullptr;
+			if (!PlayerPawn)
+			{
+				return ++FramesWaitedForPlayer < 600;
+			}
+			bSpawned = true;
+
+			UClass* CharacterClass = LoadClass<ACharacter>(nullptr, Variant.ClassPath);
+			if (!CharacterClass)
+			{
+				UE_LOG(LogRRUAFProef, Error, TEXT("Arena: %s laadt niet."), Variant.ClassPath);
+				return false;
+			}
+
+			// Voor de camera worden de personages getekend. Achter de camera niet: dan blijkt wat een runtime doet voor wie niet in beeld is.
+			const FRotator ViewYaw(0.0, PlayerController->GetControlRotation().Yaw, 0.0);
+			const int32 Columns = FMath::CeilToInt32(FMath::Sqrt(static_cast<float>(Count)));
+			const double Distance = 500.0 + Columns * GridSpacing * 0.5;
+			const FVector Center = PlayerPawn->GetActorLocation() + ViewYaw.Vector() * (bBehind ? -Distance : Distance);
+
+			// AlwaysTickPose is de standaard van een personage: de engine werkt alleen de botten bij van wie in beeld is.
+			Characters = ToWeak(SpawnGrid(*World, *CharacterClass, Count, Center, ViewYaw, EVisibilityBasedAnimTickOption::AlwaysTickPose));
+			Montage = LoadObject<UAnimMontage>(nullptr, AttackMontagePath);
+
+			// Geen limiet op de framerate: anders meet je de limiet.
+			GEngine->Exec(World.Get(), TEXT("t.MaxFPS 0"));
+			GEngine->Exec(World.Get(), TEXT("r.VSync 0"));
+
+			UE_LOG(LogRRUAFProef, Display, TEXT("Arena: %d personages (%s), %s de camera, %d frames."), Characters.Num(), Variant.Name, bBehind ? TEXT("achter") : TEXT("voor"), Frames);
+			return !Characters.IsEmpty();
+		}
+
+		bool Finish()
+		{
 			const bool bRequestQuit = bQuit;
 			delete this;
 			if (bRequestQuit)
@@ -285,14 +331,19 @@ namespace
 		}
 
 		TWeakObjectPtr<UWorld> World;
-		const FVariant* Variant;
+		const FVariant& Variant;
 		TArray<TWeakObjectPtr<ACharacter>> Characters;
 		TWeakObjectPtr<UAnimMontage> Montage;
 		FTSTicker::FDelegateHandle TickerHandle;
-		int32 Frames;
-		bool bQuit;
-		int32 FrameIndex = 0;
+		const int32 Count;
+		const int32 Frames;
+		const bool bBehind;
+		const bool bQuit;
+		bool bSpawned = false;
+		int32 FramesWaitedForPlayer = 0;
+		int32 FramesSinceSpawn = 0;
 		int32 Measured = 0;
+		int32 MaxMontagesPlaying = 0;
 		double NextAttackTime = 0.0;
 		double FrameSeconds = 0.0;
 		double GameThreadMs = 0.0;
@@ -302,46 +353,19 @@ namespace
 
 	void RunArena(const TArray<FString>& Args, UWorld* World)
 	{
-		const FVariant* Variant = Args.IsValidIndex(0) ? FindVariant(Args[0]) : nullptr;
+		const FVariant* Variant = Args.IsValidIndex(0) ? Algo::FindByPredicate(Variants, [&Args](const FVariant& Candidate) { return Args[0].Equals(Candidate.Name, ESearchCase::IgnoreCase); }) : nullptr;
 		if (!Variant || !World || !World->IsGameWorld())
 		{
-			UE_LOG(LogRRUAFProef, Error, TEXT("Gebruik in een lopend spel: RR.UAFProef.Arena <Geen|AnimBP|AnimBPKlein|UAF> [aantal] [frames] [achter] [quit]"));
+			UE_LOG(LogRRUAFProef, Error, TEXT("Gebruik in een lopend spel: RR.UAFProef.Arena <variant> [aantal] [frames] [achter] [quit]"));
+			if (HasWord(Args, TEXT("quit")))
+			{
+				FPlatformMisc::RequestExit(false);
+			}
 			return;
 		}
 
-		const int32 Count = Args.IsValidIndex(1) ? FMath::Max(FCString::Atoi(*Args[1]), 1) : 50;
-		const int32 Frames = Args.IsValidIndex(2) ? FMath::Max(FCString::Atoi(*Args[2]), 1) : 600;
-		const bool bBehind = Args.ContainsByPredicate([](const FString& Arg) { return Arg.Equals(TEXT("achter"), ESearchCase::IgnoreCase); });
-		const bool bQuit = Args.ContainsByPredicate([](const FString& Arg) { return Arg.Equals(TEXT("quit"), ESearchCase::IgnoreCase); });
-
-		UClass* CharacterClass = LoadClass<ACharacter>(nullptr, Variant->ClassPath);
-		const APlayerController* PlayerController = World->GetFirstPlayerController();
-		const APawn* PlayerPawn = PlayerController ? PlayerController->GetPawn() : nullptr;
-		if (!CharacterClass || !PlayerPawn)
-		{
-			UE_LOG(LogRRUAFProef, Error, TEXT("Arena: %s laadt niet, of er is geen spelerspersonage."), Variant->ClassPath);
-			return;
-		}
-
-		// Voor de camera worden de personages getekend. Achter de camera niet: dan blijkt wat een runtime doet voor wie niet in beeld is.
-		const FRotator ViewYaw(0.0, PlayerController->GetControlRotation().Yaw, 0.0);
-		const int32 Columns = FMath::CeilToInt32(FMath::Sqrt(static_cast<float>(Count)));
-		const double Distance = 500.0 + Columns * GridSpacing * 0.5;
-		const FVector Center = PlayerPawn->GetActorLocation() + ViewYaw.Vector() * (bBehind ? -Distance : Distance);
-
-		TArray<ACharacter*> Characters = SpawnGrid(*World, *Variant, *CharacterClass, Count, Center, ViewYaw);
-		// In het spel beslist de engine zelf wie zijn botten bijwerkt, op basis van wat in beeld is. Dat is de standaard van een personage.
-		for (const ACharacter* Character : Characters)
-		{
-			Character->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
-		}
-
-		// Geen limiet op de framerate: anders meet je de limiet.
-		GEngine->Exec(World, TEXT("t.MaxFPS 0"));
-		GEngine->Exec(World, TEXT("r.VSync 0"));
-
-		UE_LOG(LogRRUAFProef, Display, TEXT("Arena: %d personages (%s), %s de camera, %d frames."), Characters.Num(), Variant->Name, bBehind ? TEXT("achter") : TEXT("voor"), Frames);
-		new FArenaMeasurement(*World, *Variant, MoveTemp(Characters), LoadObject<UAnimMontage>(nullptr, AttackMontagePath), Frames, bQuit);
+		// Ruimt zichzelf op zodra de meting klaar is of de wereld verdwijnt.
+		new FArenaMeasurement(*World, *Variant, NumberAt(Args, 1, 50), NumberAt(Args, 2, 600), HasWord(Args, TEXT("achter")), HasWord(Args, TEXT("quit")));
 	}
 
 	FAutoConsoleCommand BenchmarkCommand(
@@ -351,6 +375,8 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs ArenaCommand(
 		TEXT("RR.UAFProef.Arena"),
-		TEXT("UAF-proef: zet <variant> [aantal] personages in het lopende spel en meet [frames] frames. Extra woorden: achter, quit."),
+		TEXT("UAF-proef: zet <AnimBP|AnimBPKlein|UAF> [aantal] personages in het lopende spel en meet [frames] frames. Extra woorden: achter, quit."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunArena));
 }
+
+#endif // !UE_BUILD_SHIPPING

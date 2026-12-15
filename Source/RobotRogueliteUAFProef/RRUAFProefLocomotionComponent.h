@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Variables/UAFInputVariableReference.h"
 #include "RRUAFProefLocomotionComponent.generated.h"
 
 class UUAFComponent;
@@ -36,13 +37,20 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "UAF")
 	FName SpeedVariableName = TEXT("Speed");
 
-	/** Het asset dat de variabele declareert, bijvoorbeeld een Shared Variables-asset. Leeg: UAF zoekt de variabele op naam. */
+	/** Het asset dat de variabele declareert: het UAF-systeem zelf of een Shared Variables-asset. Verplicht. */
 	UPROPERTY(EditDefaultsOnly, Category = "UAF")
 	TObjectPtr<const UObject> SpeedVariableProvider;
+
+	/** Het event van het UAF-systeem dat de anim tree draait. Dit component tikt ervoor, zodat de boom de snelheid van deze frame leest. */
+	UPROPERTY(EditDefaultsOnly, Category = "UAF")
+	FName SystemEventName = TEXT("PrePhysics");
 
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UUAFComponent> UAFComponent;
+
+	/** De variabele, één keer opgezocht bij het begin. */
+	FUAFInputVariableReference SpeedVariable;
 
 	float LastSpeed = 0.f;
 	bool bLastUpdateAccepted = false;

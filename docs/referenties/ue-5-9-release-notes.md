@@ -78,7 +78,7 @@ UE 5.9 draait vooral om werken in de editor met AI-agents en Python. Daarnaast k
 | 6 | UI-toolsets voor Unreal Assistant en MCP | Experimenteel | Claude kan het upgradescherm opbouwen en focusproblemen in een draaiende game vinden | Proberen |
 | 6 | PerfToolset, Insights MCP, Memory Insights per actor | Experimenteel (Memory Insights stabiel) | Claude kan zelf een profiel maken met veel vijanden op de laptop met 4 GB en wijzen naar de asset die het probleem geeft | Gebruiken voor de performancecheck van de eerste echte arena |
 | 7 | Mutable (uit beta) | Stabiel | De robotmens als één Customizable Object: per onderdeel een parameter (mens, kapot, robot v1, v2), samengevoegd tot één mesh (minder draw calls dan losse onderdelen), menselijke delen onder pantser wegknippen, en via Anim Class-nodes een andere animatieset per niveau | De belangrijkste vondst voor dit project. Kandidaat naast de gewone aanpak met losse meshes (Leader Pose). Vraagt een proef in fase 7. |
-| 2–7 | UAF | Experimenteel | De volgende animatieruntime van Unreal, met Motion Matching, Chooser, StateTree en montages. Root motion is er een kernfunctie en bijna alle animatiekosten draaien buiten de game thread | Eigen spoor, zie [UAF voor Robot Roguelite](#uaf-voor-robot-roguelite) |
+| 2–7 | UAF | Experimenteel | De volgende animatieruntime van Unreal, met Motion Matching, Chooser, StateTree en montages. Root motion is er een kernfunctie en bijna alle animatiekosten draaien buiten de game thread | Proef gedaan en geslaagd; de combat blijft voorlopig op de Animation Blueprint. Zie [UAF voor Robot Roguelite](#uaf-voor-robot-roguelite) |
 | 7 | Quads behouden, modeling tools | Stabiel | Placeholder-robotonderdelen in de editor aanpassen | Handig, geen keuze nodig |
 | 8 | GAS-fixes | Stabiel | Minder fouten bij stapelbare effecten en cues | Niets te doen |
 | 4–10 | Markerless Motion Capture | Beta, gratis | Zelf een counter, takedown of baasbeweging opnemen met één camera en naar Manny retargeten, in plaats van een pack te kopen | Proberen zodra we een eigen counter of takedown nodig hebben. Nog niet nagekeken of het resultaat schoon genoeg is voor root motion. |
@@ -100,9 +100,20 @@ Jonas wil UAF gebruiken. Wat we erover weten, uit de release notes van 5.9 en [E
 Hoe we het gebruiken:
 
 1. De lagenstapel van UAF past bij de robotprogressie: per robotniveau een laag met een eigen gang en houding, en Motion Matching met een database per niveau (fase 7).
-2. Een UAF-proef loopt naast de Animation Blueprint, in een eigen map met een kopie van het spelerspersonage. De echte combat blijft op de Animation Blueprint tot de proef laat zien dat montages, Motion Warping en anim notifies in UAF doen wat we nodig hebben.
-3. Eerste vraag voor de proef: speelt `AM_Attack_01` met zijn warp-venster op een UAF-personage zoals op het gewone? Is dat zo, dan kan de combat vanaf fase 2 of 3 op UAF meegroeien.
-4. Wat we in UAF bouwen, houden we klein en los van de C++-combatlogica. `URRCombatComponent` stuurt montages aan en weet niet welke animatieruntime ze afspeelt.
+2. Een UAF-proef loopt naast de Animation Blueprint, in een eigen map met een kopie van het spelerspersonage. De echte combat blijft op de Animation Blueprint.
+3. Wat we in UAF bouwen, houden we klein en los van de C++-combatlogica. `URRCombatComponent` stuurt montages aan en weet niet welke animatieruntime ze afspeelt.
+
+### Uitkomst van de proef (15 dec 2026)
+
+De eerste vraag was: speelt `AM_Attack_01` met zijn warp-venster op een UAF-personage zoals op het gewone? Ja. Het volledige verslag staat in [`../specs/uaf-proef.md`](../specs/uaf-proef.md). In het kort:
+
+- Montages, Motion Warping, anim notifies en `URRCombatComponent` werken ongewijzigd. Het UAF-personage volgt tot op de centimeter hetzelfde pad naar de pop. De 13 bestaande tests blijven groen, en dezelfde zes combat-tests slagen op het UAF-personage (23 tests in totaal).
+- Dat het zo makkelijk gaat, komt doordat UAF in 5.9 montages nog over de oude route laat lopen: een kale `UAnimInstance` op de mesh speelt de montage, UAF maakt alleen de houding. Voor montages levert UAF dus nog niets op wat de Animation Blueprint niet heeft.
+- Wat ontbreekt tegenover `ABP_Unarmed`: voet-IK, springen en vallen, en het overslaan van personages buiten beeld. Lagen, Motion Matching en Chooser op UAF zijn niet getest.
+- Performance met 50 personages: geen verschil in framerate (de GPU is de grens), de game thread is zonder beeld meestal 20 tot 30 procent goedkoper en met beeld ongeveer gelijk, en voor personages buiten beeld is de Animation Blueprint goedkoper. Het videogeheugen is gelijk.
+- Valkuil: een invoervariabele bereikt de anim tree alleen als het Shared Variables-asset ook aan het systeem gekoppeld is. Zonder die koppeling gaat het stil mis.
+
+Advies: niet overstappen in fase 2 of 3. De combat blijft tot en met fase 5 op de Animation Blueprint, het proefpersonage en zijn tests lopen mee bij elke fase en elke engine-update, en een tweede proef in fase 7 beslist over de overstap. De keuze is aan Jonas.
 
 ## Niet relevant voor dit project
 
@@ -135,9 +146,9 @@ Pluginnamen zoals ze in de engine staan (`Engine\Plugins`). Alles hieronder is e
 | `PerfToolset`, `MutableAgentSkills` | `Experimental/Toolsets/...` | stonden al aan via `AllToolsets` |
 | `FabToolset` | module in `Fab` | staat al aan: de Fab-plugin is standaard aan |
 
-Niet aangezet: `UAFControlRig`, `UAFMass`, `UAFACLPlugin`, `UAFAnimGen`, `UAFSharedAssets` en `MoverAnimNext` (we gebruiken geen Mass of Mover; de rest volgt als de UAF-proef erom vraagt). Unreal Insights MCP is geen editorplugin maar een los programma, `Engine/Binaries/Win64/UnrealInsightsMCP.exe`. Het staat nog niet in `.mcp.json`; dat komt bij de performancecheck van fase 6.
+Niet aangezet: `UAFControlRig`, `UAFMass`, `UAFACLPlugin`, `UAFAnimGen`, `UAFSharedAssets` en `MoverAnimNext` (we gebruiken geen Mass of Mover). De proef van 15 dec 2026 had geen van deze nodig; `UAFControlRig` komt erbij voor de voet-IK in de tweede proef. Unreal Insights MCP is geen editorplugin maar een los programma, `Engine/Binaries/Win64/UnrealInsightsMCP.exe`. Het staat nog niet in `.mcp.json`; dat komt bij de performancecheck van fase 6.
 
-Build geslaagd en 13 van 13 Automation Tests groen met deze plugins aan. De testrun laadt alle plugins zonder fouten. De open editor laadt ze pas na een herstart.
+Build geslaagd en 13 van 13 Automation Tests groen met deze plugins aan. De testrun laadt alle plugins zonder fouten. Sinds de UAF-proef zijn het 23 tests.
 
 ## Controles op het project
 

@@ -147,7 +147,7 @@ De eindbaas krijgt een unieke map en eigen animaties en is het hoogtepunt van ee
 
 De game wordt gebouwd in Unreal Engine 5.9. De spellogica staat in C++, zodat ze met Automation Tests te controleren en te reviewen is. Blueprints en Data Assets houden wat data is: meshes, animaties, input en waarden om aan te draaien. (Het eerste plan was "eerst Blueprints, later C++"; sinds fase 1 staat de logica van bij het begin in C++.)
 
-Het project heet `RobotRoguelite` en staat in de root van de repo. De code is opgedeeld in de gamemodule `RobotRoguelite` en de testmodule `RobotRogueliteTests`.
+Het project heet `RobotRoguelite` en staat in de root van de repo. De code is opgedeeld in de gamemodule `RobotRoguelite` en de testmodule `RobotRogueliteTests`. De module `RobotRogueliteUAFProef` hoort bij de UAF-proef en staat los van de game: de gamemodule weet niets van UAF.
 
 ### Animatie
 
@@ -156,7 +156,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Motion Warping** zorgt dat root-motion-aanvallen precies bij het gekozen doelwit uitkomen. Dit is de belangrijkste tool voor freeflow.
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
-- **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. Een proef naast de Animation Blueprint test eerst of montages met Motion Warping erin werken; lukt dat, dan groeit de animatie erop mee. Zie [`referenties/ue-5-9-release-notes.md`](referenties/ue-5-9-release-notes.md#uaf-voor-robot-roguelite).
+- **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de anim notifies en de C++-combatlogica ongewijzigd werken op een UAF-personage. Het advies is om de combat tot en met fase 5 op de Animation Blueprint te houden, het UAF-proefpersonage en zijn tests te laten meelopen, en in fase 7 met een tweede proef over de overstap te beslissen. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
@@ -225,6 +225,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Zeven Automation Tests bewaken dit gedrag.
 - Voorwerk voor fase 2, overgenomen uit Tom Looman's Action Roguelike: de trainingspop heeft levenspunten (`URRHealthComponent`), een uitgeschakelde pop is geen doelwit meer, en `RRHitReaction::ClassifyHitDirection` bepaalt aan welke kant een slag binnenkomt. Samen met de tests van fase 1 zijn er nu dertien Automation Tests.
 - Bouwen en testen: `Tools/build-and-test.ps1`. De assets van fase 1 zijn gemaakt met `Tools/EditorScripts/fase1_assets.py`.
+- UAF-proef (15 dec 2026): `BP_UAFProefCharacter` in `/Game/UAFProef` is hetzelfde personage op Unreal Animation Framework. De zes combat-tests draaien op beide personages, plus vier tests voor de proef zelf: 23 Automation Tests in totaal. Verslag en advies: [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
 
 ### Hulpmiddelen per fase
@@ -240,7 +241,7 @@ Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin sta
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
 | 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting, Common UI voor het upgradescherm, PerfToolset en Insights MCP om een volle arena te meten | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
-| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser, op UAF als de UAF-proef slaagt (met een laag per robotniveau), anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
+| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
 | 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | Markerless Motion Capture (beta, gratis) om eigen bewegingen op te nemen |
@@ -254,3 +255,4 @@ Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin sta
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
+- [ ] Stapt het personage over op UAF, en wanneer? De proef van 15 dec 2026 slaagde. Het advies is: niet in fase 2 of 3, opnieuw beslissen bij fase 7 (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#advies)).

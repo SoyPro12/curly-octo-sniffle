@@ -18,6 +18,9 @@ namespace RRCombatTest
 	/** Proefpersonage met dezelfde C++-klasse, mesh en montage, maar met Unreal Animation Framework in plaats van de Animation Blueprint. */
 	extern const TCHAR* const UAFCharacterClassPath;
 
+	/** Proefpersonage met een Animation Blueprint die precies doet wat de anim tree van de UAF-proef doet, zonder voet-IK. */
+	extern const TCHAR* const UAFComparisonCharacterClassPath;
+
 	constexpr float FrameTime = 1.f / 60.f;
 	constexpr int32 MaxAttackFrames = 600;
 
