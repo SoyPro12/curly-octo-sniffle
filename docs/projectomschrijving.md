@@ -191,7 +191,7 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 - **Wave-manager / GameMode** spawnt de golven en het portaal.
 - **Upgrades als data**, met een willekeurige keuze na elk level.
 - **SaveGame** bewaart de upgrade die de speler na een gewonnen run mag houden.
-- **Modulaire meshes** voor de robotonderdelen van het hoofdpersonage.
+- **Modulaire meshes** voor de robotonderdelen van het hoofdpersonage. Mutable (uit beta sinds UE 5.9) is een kandidaat om ze samen te voegen tot één mesh met een eigen animatieset per niveau; de keuze valt na een proef in fase 7.
 
 ### Belichting en performance
 
@@ -228,21 +228,21 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 
 ### Hulpmiddelen per fase
 
-Stand 15 dec 2026. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen).
+Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen).
 
 Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin staat vast in `.claude/settings.json`, en twee nieuwe hooks bewaken de tests. De Stop-hook laat Claude pas afronden als gewijzigde C++ na de wijziging getest is, en na elke wijziging aan een `.cpp` in de gamemodule volgt een waarschuwing als er geen test bij hoort.
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
-| 2 Combo | Motion Warping, Anim Notifies, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
-| 3 Doelselectie | Pose Warping | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
-| 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree; een betaald counterpack (Counter Attack of Rapa Motion) |
+| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
+| 3 Doelselectie | Pose Warping, socket als warp-punt (5.9) | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
+| 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
-| 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
-| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser | Game Animation Sample (download na akkoord) | Modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
+| 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting, Common UI voor het upgradescherm, PerfToolset en Insights MCP om een volle arena te meten | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
+| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser, op de gewone Animation Blueprint (niet op het experimentele UAF) | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
-| 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | |
+| 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | Markerless Motion Capture (beta, gratis) om eigen bewegingen op te nemen |
 
 ## Open vragen
 
