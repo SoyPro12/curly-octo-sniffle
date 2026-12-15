@@ -32,6 +32,13 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 - **ue-cpp-reviewer** (subagent): laat hem elke C++-wijziging reviewen, naast de code review uit agent-skills.
 - **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.
 
+## Assets uit Fab
+
+- Jonas heeft een Fab-bibliotheek van ongeveer 200 packs. De volledige lijst met oordeel per pack staat in [`docs/fab-catalogus.md`](docs/fab-catalogus.md), met een kopie in de vault (Game/Techniek/Fab-catalogus).
+- Kijk in die catalogus voor je een personage, animatie, effect, omgeving of systeem maakt, kiest of voorstelt te kopen. Staat er iets bruikbaars in, gebruik dat of neem het als referentie, en zeg welk pack je gebruikt.
+- Een pack aan het project toevoegen vraagt Jonas' ja. Let op de 4 GB VRAM van de laptop (geen Nanite-zware packs, textures op 2K) en op UE 5.9 (C++-plugins opnieuw compileren).
+- Komen er packs bij of verandert een oordeel, werk dan eerst `docs/fab-catalogus.md` bij en daarna de vault.
+
 ## Werkinstructies (Fable 5.2)
 
 Letterlijk uit `fable-prompt.md` in skills-library. Pas de tekst niet aan; wijzigingen gebeuren daar.
