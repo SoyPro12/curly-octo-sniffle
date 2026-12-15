@@ -156,6 +156,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Motion Warping** zorgt dat root-motion-aanvallen precies bij het gekozen doelwit uitkomen. Dit is de belangrijkste tool voor freeflow.
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
+- **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. Een proef naast de Animation Blueprint test eerst of montages met Motion Warping erin werken; lukt dat, dan groeit de animatie erop mee. Zie [`referenties/ue-5-9-release-notes.md`](referenties/ue-5-9-release-notes.md#uaf-voor-robot-roguelite).
 - **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
@@ -239,7 +240,7 @@ Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin sta
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
 | 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting, Common UI voor het upgradescherm, PerfToolset en Insights MCP om een volle arena te meten | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
-| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser, op de gewone Animation Blueprint (niet op het experimentele UAF) | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
+| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser, op UAF als de UAF-proef slaagt (met een laag per robotniveau), anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
 | 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | Markerless Motion Capture (beta, gratis) om eigen bewegingen op te nemen |
