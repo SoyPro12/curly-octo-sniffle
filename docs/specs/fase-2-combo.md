@@ -23,7 +23,7 @@ Niet erin:
 - Vijanden, counters, en een doelwit dat een slag blokkeert (fase 4).
 - De combo-teller, hitstop, camera-shake en geluid (fase 5).
 - Een healthbar (fase 4) en een hitflits op het materiaal (fase 5, bij hit-impact).
-- Eigen animaties. Jonas wil de animaties van de game zelf maken, met Guided Animation (Kimodo) als eerste keuze (zie [`../hulpmiddelen.md`](../hulpmiddelen.md#eigen-animaties-maken)). Fase 2 speelt de drie slagen en de reacties uit de template als tijdelijke animaties; een proef met Guided Animation volgt na deze fase.
+- Eigen animaties. Jonas wil naast packs en template-animaties ook zelf animaties maken, met Guided Animation (Kimodo) als eerste keuze (zie [`../hulpmiddelen.md`](../hulpmiddelen.md#eigen-animaties-maken)). Fase 2 speelt de drie slagen en de reacties uit de template; een proef met Guided Animation volgt na deze fase.
 
 ## Begrippen
 
@@ -127,7 +127,7 @@ Bestaande namen die verdwijnen: `URRCombatComponent::AttackMontage` en `GetAttac
 ## Bronnen
 
 - Fab-catalogus ([`../fab-catalogus.md`](../fab-catalogus.md)):
-  - Flexible Combat System - Basic heeft 50 combat-animaties die als tijdelijke aanvallen kunnen dienen. Jonas kiest ervoor geen pack toe te voegen en de animaties zelf te maken (15 dec 2026). Fase 2 gebruikt daarom `MM_Attack_01`, `_02` en `_03` uit de template, die als reeks bedoeld zijn.
+  - Flexible Combat System - Basic heeft 50 combat-animaties die als tijdelijke aanvallen kunnen dienen. Een pack toevoegen mag van Jonas, maar is voor fase 2 niet nodig: `MM_Attack_01`, `_02` en `_03` uit de template zijn als reeks bedoeld en staan al in het project.
   - Did it hit en Easy Combo Buffering zijn referentie. Did it hit doet wat onze hitdetectie doet (traces tussen sockets, per frame overbrugd, met een lijst van geraakte actors); Easy Combo Buffering werkt met vensters in de montage, zoals ons combovenster. Geen van beide wordt geïnstalleerd: de logica is klein en staat getest in onze eigen C++.
   - Reacties en neervallen van de pop: de template brengt `MM_HitReact_*` (voor, achter) en `MM_Death_*` (vier kanten) mee, al in `Content/Characters/Mannequins/Anims`. De reacties staan in de map Rifle en kunnen een geweerhouding hebben; de Blueprint-builder bekijkt ze en meldt wat hij ziet.
 - UE 5.9 ([`../referenties/ue-5-9-release-notes.md`](../referenties/ue-5-9-release-notes.md)):
@@ -248,5 +248,5 @@ Bekende grenzen:
 
 ## Open vragen
 
-- [x] Volstaan de drie slagen uit de template, of komt er een Fab-pack bij? Geen pack: Jonas wil de animaties zelf maken met Guided Animation (Kimodo), MetaHuman Markerless Motion Capture, later QuickMagic, en Cascadeur om bij te werken (15 dec 2026). De slagen uit de template blijven tot dan als tijdelijke animaties.
-- [ ] Draait Guided Animation op de laptop, en levert het een aanval met bruikbare root motion op? Een proef na fase 2 moet dat tonen. Ze vraagt een download van ruim 16 GB en een Hugging Face-token van Jonas.
+- [x] Volstaan de drie slagen uit de template, of komt er een Fab-pack bij? Voor fase 2 volstaan ze. Packs en template-animaties mogen van Jonas, en daarnaast wil hij zelf animaties maken met Guided Animation (Kimodo), MetaHuman Markerless Motion Capture, later QuickMagic, en Cascadeur om bij te werken (15 dec 2026).
+- [ ] Draait Guided Animation op de laptop, en levert het een aanval met bruikbare root motion op? Een proef na fase 2 moet dat tonen. Jonas gaf zijn ja voor de download van ruim 16 GB (15 dec 2026); hij zet zelf het Hugging Face-token.
