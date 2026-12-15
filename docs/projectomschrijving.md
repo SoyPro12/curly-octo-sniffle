@@ -233,7 +233,7 @@ Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige o
 
 Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin staat vast in `.claude/settings.json`, en twee nieuwe hooks bewaken de tests. De Stop-hook laat Claude pas afronden als gewijzigde C++ na de wijziging getest is, en na elke wijziging aan een `.cpp` in de gamemodule volgt een waarschuwing als er geen test bij hoort.
 
-Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen. De hoofdsessie op Fable schrijft de spec en controleert het werk; subagents op Opus bouwen de C++ en de Blueprint-laag, één deeltaak tegelijk, en een reviewer op Fable keurt elke ronde voor er gecommit wordt. Elke spec legt vast wat in C++ komt en wat in Blueprints. Zie [`werkwijze-agents.md`](werkwijze-agents.md).
+Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen. De hoofdsessie op Fable schrijft de spec en controleert het werk; subagents op Opus bouwen de C++ en de Blueprint-laag, één deeltaak tegelijk, en een reviewer op Fable keurt elke ronde voor er gecommit wordt. Elke spec legt vast wat in C++ komt en wat in Blueprints. Zie [`werkwijze-agents.md`](werkwijze-agents.md). De eerste ronde leverde `URRHealthComponent::GetHealthFraction()` op, de verhouding van de levenspunten tussen 0 en 1 voor een healthbar, een hitflits en later de vijand-AI ([spec](specs/levenspunten-verhouding.md)), met een veertiende Automation Test.
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
