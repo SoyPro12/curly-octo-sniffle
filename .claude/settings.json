@@ -7,7 +7,8 @@
     "humanizer@humanizer": true,
     "obsidian@obsidian-skills": true,
     "planning-with-files@planning-with-files": true,
-    "claude-obsidian@agricidaniel-claude-obsidian": true
+    "claude-obsidian@agricidaniel-claude-obsidian": true,
+    "unreal-engine-skills-for-claude-code@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "addy-agent-skills": {
@@ -66,6 +67,20 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/clang-format.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/test-check.mjs\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/test-gate.mjs\""
           }
         ]
       }

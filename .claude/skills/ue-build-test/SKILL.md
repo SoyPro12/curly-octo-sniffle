@@ -9,6 +9,16 @@ argument-hint: "[testfilter, standaard het projectnaam-prefix]"
 
 Bouw de editor-target en draai de Automation Tests headless. Werkt op Windows (Jonas' laptop). In een cloudsessie zonder Unreal Engine kan dit niet: zeg dat dan in plaats van resultaten te verzinnen.
 
+## Snelle weg
+
+`Tools\build-and-test.ps1` doet stap 1 tot 3 in één keer en geeft exit code 1 als een test mislukt:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\build-and-test.ps1 [-Filter <testfilter>] [-SkipBuild]
+```
+
+De stappen hieronder beschrijven wat het script doet, voor als je ze los wil draaien.
+
 ## Voorbereiding
 
 1. Zoek het `.uproject`-bestand in de repo-root. Noem de naam zonder extensie `<Project>`.

@@ -1,0 +1,38 @@
+# Voortgang
+
+## 15 dec 2026 – roadmapfase 1 (Basis)
+
+- Unreal Engine 5.9 stond op de laptop, een C++-compiler niet. Met Jonas' akkoord Visual Studio Build Tools 2022 geïnstalleerd (C++-toolset, Windows 11 SDK, .NET Framework 4.8 SDK).
+- Project `RobotRoguelite` opgezet in de repo-root op basis van de Third Person-template (alleen de basis, zonder de drie varianten).
+- C++ geschreven: `RRCombatTargeting`, `URRCombatComponent`, `IRRCombatTarget`, `ARRTrainingDummy`, `ARRPlayerCharacter`, `ARRGameMode`, `ARRPlayerController`, en de testmodule `RobotRogueliteTests`.
+- Eerste build van `RobotRogueliteEditor` geslaagd. Eerste testrun: de rekentests groen, de aanvalstests rood omdat de montage nog niet bestond.
+- Assets gemaakt met `Tools/EditorScripts/fase1_assets.py`: `IA_Attack` met mappings, `AM_Attack_01` met warp-venster, `BP_TrainingDummy`, defaults op `BP_ThirdPersonCharacter`, een pop in `Lvl_ThirdPerson`.
+- Eerste speeltest: de aanval warpte, maar stopte zo'n 60 cm te vroeg. Oorzaak: de montage begon uit te faden voor het warp-venster voorbij was. Opgelost door de montage later en korter te laten uitfaden; de test bewaakt het.
+- `Tools/build-and-test.ps1` toegevoegd. Build geslaagd, 4 van 4 Automation Tests groen.
+- Speeltest in Play in Editor: het personage draait naar de pop en eindigt op 90,0 cm ervan. Video en schermafbeelding staan in `Saved/Fase1/` (niet in git).
+- Twee reviews (`ue-cpp-reviewer` en een algemene code review): geen kritieke bevindingen. Verwerkt: de aanval is voorbij zodra de montage begint uit te faden en kan niet meer blijven hangen, oude meldingen van een vorige aanval tellen niet, `CanBeTargetedBy` op de interface, een grens op het hoogteverschil, geen aanval in de lucht en geen sprong tijdens een aanval, `EditDefaultsOnly` op de asset-referenties, drie extra tests, een veiliger asset-script en een robuuster testscript. De Android-plugin staat uit, zodat de editor geen token meer in `DefaultEngine.ini` schrijft.
+- Eindstand: build geslaagd, 7 van 7 Automation Tests groen, speeltest opnieuw gedaan met de definitieve code.
+
+### Bewust niet in fase 1
+
+- Het warp-punt volgt een bewegend doelwit nog niet (fase 4).
+- Geen zichtlijncheck bij de doelkeuze (fase 3).
+- De belichting staat nog op Lumen; baked lighting volgt bij de eerste arena (fase 6).
+- `claude-code-setup` (de automation-recommender) is nog niet opnieuw gedraaid nu er C++ in de repo staat.
+
+## 15 dec 2026 – hulpmiddelenoverzicht (UE 5.9)
+
+- Jonas' overzicht "Hulpmiddelen voor de robot-roguelite (UE 5.9)" nagekeken tegen Epic's aankondiging, de GitHub-pagina van Epic's plugin en de GASP-blog. Resultaat in `docs/hulpmiddelen.md`.
+- Epic's plugin `unreal-engine-skills-for-claude-code@claude-plugins-official` in `enabledPlugins` gezet, zoals de README voor teams voorschrijft.
+- Nieuwe hooks: `.claude/hooks/test-gate.mjs` (Stop) en `.claude/hooks/test-check.mjs` (PostToolUse), met negen gesimuleerde gevallen getest.
+- Roadmap in `docs/projectomschrijving.md` uitgebreid met een tabel "Hulpmiddelen per fase"; CLAUDE.md bijgewerkt.
+- Vault: nieuwe notitie `Techniek/Hulpmiddelen`, een regel per fase, hub, Unreal-tooling, Logboek en Beslissingen. Lint: 0 problemen.
+- Niet gedaan: niets gekocht of gedownload, geen community-MCP of extra skills.
+
+## 15 dec 2026 – patronen uit Tom Looman's Action Roguelike
+
+- Repo gelezen (commit `42a9f05`). De README staat hergebruik van code en content toe voor een eigen Unreal-game; alleen de Paragon-assets zijn beperkt. Daarmee is de eerdere regel "lezen, niet kopiëren" in `docs/hulpmiddelen.md` rechtgezet.
+- Eerst de tests, daarna de code: `URRHealthComponent` (levenspunten met meldingen), `RRHitReaction::ClassifyHitDirection` (kant van de slag) en levenspunten op `ARRTrainingDummy`, die als uitgeschakelde pop geen doelwit meer is.
+- Twee reviews (`ue-cpp-reviewer` en een algemene code review), geen kritieke bevindingen. Verwerkt: meldingen als dynamic delegates (bindbaar vanuit Blueprint), `SetMaxHealth` bruikbaar vanuit Blueprint en met melding, de nederlaag precies één keer bij geneste aanpassingen, NaN-bescherming, de rechterkant afgeleid uit de kijkrichting, `GetHealthComponent` op de pop en extra randtests.
+- Build geslaagd, 13 van 13 Automation Tests groen. Headless gecontroleerd dat `BP_TrainingDummy` en de pop in `Lvl_ThirdPerson` het component krijgen (100 levenspunten).
+- Overzicht van wat over is en wat per fase volgt: `docs/referenties/action-roguelike.md`.
