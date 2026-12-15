@@ -1,30 +1,19 @@
-# Plan: UAF-proef met AM_Attack_01
+# Plan: roadmapfase 2, Combo
 
-Doel: een duidelijk antwoord op de vraag of de combat op Unreal Animation Framework (UAF, experimenteel in UE 5.9) kan draaien. Concreet: speelt de bestaande aanval `AM_Attack_01`, met zijn Motion Warping-venster, op een personage dat UAF gebruikt in plaats van de Animation Blueprint? De AnimBP-route blijft bestaan naast de proef. Spec: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md).
+Doel: drie slagen na elkaar via montages, een input buffer en hitdetectie, zodat de trainingspop op een slag reageert. Spec: [`docs/specs/fase-2-combo.md`](docs/specs/fase-2-combo.md). Werkwijze: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md), dus de hoofdsessie schrijft de spec en controleert, de builders bouwen, de reviewer keurt elke ronde.
 
-Het vorige plan (roadmapfase 1) is afgerond; zie de git-geschiedenis van dit bestand.
-
-## Vragen die de proef beantwoordt
-
-1. Werken montages op een UAF-personage?
-2. Werkt Motion Warping (het warp-venster van `AM_Attack_01`)?
-3. Werkt de bestaande C++-combatlogica (`URRCombatComponent`) zonder aanpassing?
-4. Blijven de 13 bestaande Automation Tests groen, en slagen dezelfde combat-tests op het UAF-personage?
-5. Wat ontbreekt er in UAF voor wat de roadmap nodig heeft?
-6. Wat kost het op de laptop (CPU per personage; VRAM)?
-7. Advies: vanaf fase 2 of 3 overstappen of niet?
+Het vorige plan (UAF-proef) is afgerond; zie de git-geschiedenis van dit bestand.
 
 ## Stappen
 
-1. [x] **Lezen** – CLAUDE.md, projectomschrijving, UE 5.9-notes, Fab-catalogus, bestaande code en tests.
-2. [x] **UAF-bron onderzoeken** – montages, warping, root motion, Python-API in `Engine/Plugins/Experimental/UAF`.
-3. [x] **Proef-assets** – eigen map `/Game/UAFProef`: UAF-systeem, anim tree met montageslot, kopie van het spelerspersonage met een UAF-component. Herhaalbaar script in `Tools/EditorScripts/uaf_proef_assets.py`.
-4. [x] **Tests** – de bestaande combat-tests ook tegen het UAF-personage, plus tests die bewijzen dat UAF de pose levert.
-5. [x] **Bekijken in de editor** – Play in Editor met het UAF-personage, schermafbeelding.
-6. [x] **Performance** – meting met veel personages, AnimBP tegenover UAF.
-7. [x] **Build en alle tests** – `Tools/build-and-test.ps1`.
-8. [x] **Review** – `ue-cpp-reviewer` en een code review.
-9. [x] **PR** – naar `main`.
-10. [x] **Docs en vault** – projectomschrijving, UE 5.9-notes, hulpmiddelen, vault (Logboek, Beslissingen, hub, UE 5.9).
+1. [x] **Lezen** – CLAUDE.md, projectomschrijving, werkwijze, Fab-catalogus, UE 5.9-notes, de combat-code en de tests, de vault.
+2. [x] **Spec** – `docs/specs/fase-2-combo.md`, met de grens C++ en Blueprint en vier taken.
+3. [ ] **Taak 1, C++** – moveset als data, combo en input buffer (`ue-cpp-builder`), daarna review (`ue-qa-reviewer`) en commit.
+4. [ ] **Taak 2, C++** – hitdetectie en de pop die reageert, daarna review en commit.
+5. [ ] **Taak 3, editor** – montages, notifies, moveset-asset, Animation Blueprint en reacties van de pop (`ue-blueprint-builder`), daarna review, nakijken in Play in Editor en commit.
+6. [ ] **Taak 4, C++** – tests op de echte assets op beide runtimes, `AttackMontage` weg, daarna review en commit.
+7. [ ] **Build en alle tests** – `Tools/build-and-test.ps1`, ook de UAF-proeftests.
+8. [ ] **PR** – naar `main`, met de testoutput.
+9. [ ] **Docs en vault** – projectomschrijving, hulpmiddelen, werkwijze (wat de rondes lieten zien), vault (Logboek, hub, fase 2, Combatlogica).
 
 Voortgang staat in [`progress.md`](progress.md), bevindingen in [`findings.md`](findings.md).

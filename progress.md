@@ -56,3 +56,10 @@
 - Advies in `docs/specs/uaf-proef.md`: niet overstappen in fase 2 of 3, proefpersonage en tests laten meelopen, tweede proef bij fase 7.
 - Opgeleverd als PR 10 (`claude/project-thread-2rlpd0`). Vault bijgewerkt: nieuwe notities `Techniek/UAF-proef` en `Open vragen/UAF of Animation Blueprint`, plus Logboek, hub, UE 5.9, Hulpmiddelen, Animatie en fase 7. Lint: 0 problemen.
 - Jonas heeft beslist (15 dec 2026): nu nog niet overstappen op UAF, later wel. Het moment ligt nog niet vast. Vastgelegd in de spec, de projectomschrijving, de UE 5.9-notes, de hulpmiddelen, `CLAUDE.md` en de vault.
+
+## 15 dec 2026 – fase 2, Combo
+
+- Gelezen: projectomschrijving, werkwijze, Fab-catalogus, UE 5.9-notes, de combat-code, de tests en de vault. In het geheugen stond nog geen werk aan fase 2.
+- In de engine-bron nagekeken voor de spec: `ACharacter::Landed` komt voor de bewegingsmodus op lopen staat, een `ACharacter`-mesh staat op `AlwaysTickPose`, een notify kent zijn montage-instantie (`FAnimNotifyMontageInstanceContext`), en `UE_VLOG_WORLDTEXT` bestaat.
+- Spec geschreven: `docs/specs/fase-2-combo.md`, vier taken (twee keer C++, de assets, en tests op de echte assets met het opruimen van `AttackMontage`).
+- Fab: geen pack toegevoegd. De drie slagen en de reacties komen uit de template; Flexible Combat System staat als open vraag voor Jonas in de spec.
