@@ -17,7 +17,8 @@ Speelt de bestaande aanval `AM_Attack_01`, met zijn Motion Warping-venster, op e
 | Werken notifies in montages? | Ja: een notify gaat één keer af, een notify-venster begint en eindigt één keer. |
 | Wat ontbreekt? | Voet-IK, springen en vallen, overslaan van wie niet in beeld is, en alles waarvoor we UAF eigenlijk willen (lagen per robotniveau, Motion Matching). Zie [Wat ontbreekt](#wat-ontbreekt). |
 | Performance? | Geen verschil in framerate: de laptop zit met de belichting van de template aan zijn GPU-grens. Op de CPU is UAF ongeveer even duur als een Animation Blueprint die hetzelfde doet, en ruim twee keer zo duur voor personages buiten beeld. Het videogeheugen is gelijk. |
-| Advies | Niet overstappen in fase 2 of 3. De combat blijft op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en de keuze valt opnieuw bij fase 7. |
+| Advies | Niet overstappen in fase 2 of 3. De combat blijft op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef bij fase 7 bereidt de overstap voor. |
+| Beslissing | Jonas, 15 dec 2026: nu nog niet overstappen, later wel. |
 
 ![Het UAF-proefpersonage slaat naar de trainingspop in Play in Editor](uaf-proef-aanval.png)
 
@@ -157,4 +158,6 @@ Wat hieruit volgt:
 2. `URRCombatComponent` blijft vrij van alles wat alleen een Animation Blueprint kan. De proef laat zien dat dat nu zo is.
 3. Bij fase 7 (robotprogressie) een tweede proef, want daar zit het voordeel van UAF: een laag per robotniveau en Motion Matching. Die proef moet ook de voet-IK, het springen en het overslaan buiten beeld bevatten. Valt ze goed uit, dan stapt het hele personage over.
 
-De keuze is aan Jonas. Wil hij UAF toch eerder in de vingers krijgen, dan is fase 3 het vroegste zinnige moment: na de combo van fase 2, en met de lijst hierboven als eerste werk.
+## Beslissing
+
+Jonas heeft op 15 dec 2026 beslist: we stappen nu nog niet over, later wel. De combat groeit dus verder op de Animation Blueprint, het proefpersonage en zijn tests lopen mee, en de overstap komt later. Het moment ligt nog niet vast. De tweede proef bij fase 7 is het voorbereidende werk: wat ontbreekt (voet-IK, springen en vallen, overslaan buiten beeld) moet er zijn voor het personage overstapt.

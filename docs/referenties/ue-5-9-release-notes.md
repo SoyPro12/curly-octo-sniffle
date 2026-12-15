@@ -78,7 +78,7 @@ UE 5.9 draait vooral om werken in de editor met AI-agents en Python. Daarnaast k
 | 6 | UI-toolsets voor Unreal Assistant en MCP | Experimenteel | Claude kan het upgradescherm opbouwen en focusproblemen in een draaiende game vinden | Proberen |
 | 6 | PerfToolset, Insights MCP, Memory Insights per actor | Experimenteel (Memory Insights stabiel) | Claude kan zelf een profiel maken met veel vijanden op de laptop met 4 GB en wijzen naar de asset die het probleem geeft | Gebruiken voor de performancecheck van de eerste echte arena |
 | 7 | Mutable (uit beta) | Stabiel | De robotmens als één Customizable Object: per onderdeel een parameter (mens, kapot, robot v1, v2), samengevoegd tot één mesh (minder draw calls dan losse onderdelen), menselijke delen onder pantser wegknippen, en via Anim Class-nodes een andere animatieset per niveau | De belangrijkste vondst voor dit project. Kandidaat naast de gewone aanpak met losse meshes (Leader Pose). Vraagt een proef in fase 7. |
-| 2–7 | UAF | Experimenteel | De volgende animatieruntime van Unreal, met Motion Matching, Chooser, StateTree en montages. Root motion is er een kernfunctie en bijna alle animatiekosten draaien buiten de game thread | Proef gedaan en geslaagd; de combat blijft voorlopig op de Animation Blueprint. Zie [UAF voor Robot Roguelite](#uaf-voor-robot-roguelite) |
+| 2–7 | UAF | Experimenteel | De volgende animatieruntime van Unreal, met Motion Matching, Chooser, StateTree en montages. Root motion is er een kernfunctie en bijna alle animatiekosten draaien buiten de game thread | Proef gedaan en geslaagd. Beslist: nu nog niet overstappen, later wel. Zie [UAF voor Robot Roguelite](#uaf-voor-robot-roguelite) |
 | 7 | Quads behouden, modeling tools | Stabiel | Placeholder-robotonderdelen in de editor aanpassen | Handig, geen keuze nodig |
 | 8 | GAS-fixes | Stabiel | Minder fouten bij stapelbare effecten en cues | Niets te doen |
 | 4–10 | Markerless Motion Capture | Beta, gratis | Zelf een counter, takedown of baasbeweging opnemen met één camera en naar Manny retargeten, in plaats van een pack te kopen | Proberen zodra we een eigen counter of takedown nodig hebben. Nog niet nagekeken of het resultaat schoon genoeg is voor root motion. |
@@ -113,7 +113,9 @@ De eerste vraag was: speelt `AM_Attack_01` met zijn warp-venster op een UAF-pers
 - Performance met 50 personages: geen verschil in framerate (de GPU is de grens). Op de CPU is UAF ongeveer even duur als een Animation Blueprint die hetzelfde doet, en ruim twee keer zo duur voor personages buiten beeld, omdat het UAF-systeem daar gewoon doorrekent. Het videogeheugen is gelijk.
 - Valkuil: een invoervariabele bereikt de anim tree alleen als het Shared Variables-asset ook aan het systeem gekoppeld is. Zonder die koppeling gaat het stil mis.
 
-Advies: niet overstappen in fase 2 of 3. De combat blijft tot en met fase 5 op de Animation Blueprint, het proefpersonage en zijn tests lopen mee bij elke fase en elke engine-update, en een tweede proef in fase 7 beslist over de overstap. De keuze is aan Jonas.
+Advies: niet overstappen in fase 2 of 3. De combat blijft tot en met fase 5 op de Animation Blueprint, het proefpersonage en zijn tests lopen mee bij elke fase en elke engine-update, en een tweede proef in fase 7 bereidt de overstap voor.
+
+Beslissing van Jonas (15 dec 2026): we stappen nu nog niet over op UAF, later wel. Het moment ligt nog niet vast.
 
 ## Niet relevant voor dit project
 

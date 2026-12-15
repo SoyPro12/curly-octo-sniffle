@@ -156,7 +156,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Motion Warping** zorgt dat root-motion-aanvallen precies bij het gekozen doelwit uitkomen. Dit is de belangrijkste tool voor freeflow.
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
-- **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de anim notifies en de C++-combatlogica ongewijzigd werken op een UAF-personage. Het advies is om de combat tot en met fase 5 op de Animation Blueprint te houden, het UAF-proefpersonage en zijn tests te laten meelopen, en in fase 7 met een tweede proef over de overstap te beslissen. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
+- **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
@@ -255,4 +255,4 @@ Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin sta
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
-- [ ] Stapt het personage over op UAF, en wanneer? De proef van 15 dec 2026 slaagde. Het advies is: niet in fase 2 of 3, opnieuw beslissen bij fase 7 (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#advies)).
+- [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).
