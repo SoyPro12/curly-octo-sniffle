@@ -1,4 +1,4 @@
-// Stop: Claude mag pas afronden als gewijzigde C++ gebouwd en getest is.
+// Stop en SubagentStop (ue-cpp-builder): Claude en de C++-builder mogen pas afronden als gewijzigde C++ gebouwd en getest is.
 // Draait zelf geen build (dat duurt minuten en botst met een open editor). Hij kijkt alleen
 // of er niet-gecommitte wijzigingen in Source/ of het .uproject zijn die nieuwer zijn dan het
 // laatste testrapport, of of dat rapport niet groen was. Zo ja, dan moet Claude verder.
