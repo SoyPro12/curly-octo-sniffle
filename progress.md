@@ -36,3 +36,11 @@
 - Twee reviews (`ue-cpp-reviewer` en een algemene code review), geen kritieke bevindingen. Verwerkt: meldingen als dynamic delegates (bindbaar vanuit Blueprint), `SetMaxHealth` bruikbaar vanuit Blueprint en met melding, de nederlaag precies één keer bij geneste aanpassingen, NaN-bescherming, de rechterkant afgeleid uit de kijkrichting, `GetHealthComponent` op de pop en extra randtests.
 - Build geslaagd, 13 van 13 Automation Tests groen. Headless gecontroleerd dat `BP_TrainingDummy` en de pop in `Lvl_ThirdPerson` het component krijgen (100 levenspunten).
 - Overzicht van wat over is en wat per fase volgt: `docs/referenties/action-roguelike.md`.
+
+## 15 dec 2026 – UE 5.9-plugins aangezet
+
+- Jonas: experimentele en AI-functies van 5.9 tellen mee, en hij wil UAF gebruiken. Pluginnamen opgezocht in `Engine\Plugins` van de UE 5.9-installatie.
+- In `RobotRoguelite.uproject` aangezet: UAF, UAFAnimGraph, UAFAnimNode, UAFLayering, UAFWarping, UAFChooser, UAFPoseSearch, UAFStateTree en Mutable; DebugDraw en Doodle alleen voor de editor. PerfToolset en MutableAgentSkills stonden al aan via AllToolsets, FabToolset via de Fab-plugin.
+- Build geslaagd, 13 van 13 Automation Tests groen; de testrun laadt alle nieuwe plugins. De twee meldingen "Condition failed" bij het opstarten stonden er ook al zonder deze plugins.
+- Lijst en keuzes in `docs/referenties/ue-5-9-release-notes.md` ("Aangezet in het project"). Vault bijgewerkt (Logboek, Beslissingen, UE 5.9, Hulpmiddelen, hub), lint 0 problemen.
+- Open: de editor herstarten zodat hij de plugins laadt; Insights MCP (`UnrealInsightsMCP.exe`) in `.mcp.json` bij fase 6; de UAF-proef met `AM_Attack_01`.
