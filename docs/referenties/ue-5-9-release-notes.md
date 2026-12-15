@@ -114,6 +114,31 @@ Hoe we het gebruiken:
 - MetaHuman Animator, OpenXR, nDisplay, Movie Render Graph, Composure: niet voor deze game.
 - Contextual Animation: geen wijzigingen gevonden in de notes van 5.9.
 
+## Aangezet in het project (15 dec 2026)
+
+Pluginnamen zoals ze in de engine staan (`Engine\Plugins`). Alles hieronder is experimenteel, behalve Mutable.
+
+| Plugin | Pad | In het `.uproject` |
+|---|---|---|
+| `UAF` (Unreal Animation Framework, vroeger AnimNext) | `Experimental/UAF/UAF` | aan |
+| `UAFAnimGraph` | `Experimental/UAF/UAFAnimGraph` | aan (zonder deze crasht het maken van een module) |
+| `UAFAnimNode` | `Experimental/UAF/UAFAnimNode` | aan |
+| `UAFLayering` | `Experimental/UAF/UAFLayering` | aan, voor een laag per robotniveau |
+| `UAFWarping` | `Experimental/UAF/UAFWarping` | aan, warping binnen UAF, nodig voor de combat-proef |
+| `UAFChooser` | `Experimental/UAF/UAFChooser` | aan |
+| `UAFPoseSearch` (Motion Matching) | `Experimental/UAF/UAFPoseSearch` | aan |
+| `UAFStateTree` | `Experimental/UAF/UAFStateTree` | aan |
+| `UAFMirroring`, `UAFDefaultNotifies` | `Experimental/UAF/...` | komen mee als afhankelijkheid |
+| `Mutable` | `Mutable` | aan (stabiel sinds 5.9) |
+| `DebugDraw` | `Experimental/DebugDraw` | aan, alleen editor |
+| `Doodle` | `Experimental/Doodle` | aan, alleen editor |
+| `PerfToolset`, `MutableAgentSkills` | `Experimental/Toolsets/...` | stonden al aan via `AllToolsets` |
+| `FabToolset` | module in `Fab` | staat al aan: de Fab-plugin is standaard aan |
+
+Niet aangezet: `UAFControlRig`, `UAFMass`, `UAFACLPlugin`, `UAFAnimGen`, `UAFSharedAssets` en `MoverAnimNext` (we gebruiken geen Mass of Mover; de rest volgt als de UAF-proef erom vraagt). Unreal Insights MCP is geen editorplugin maar een los programma, `Engine/Binaries/Win64/UnrealInsightsMCP.exe`. Het staat nog niet in `.mcp.json`; dat komt bij de performancecheck van fase 6.
+
+Build geslaagd en 13 van 13 Automation Tests groen met deze plugins aan. De testrun laadt alle plugins zonder fouten. De open editor laadt ze pas na een herstart.
+
 ## Controles op het project
 
 - Python 3.13 en VS 2022 17.14 als minimum: fase 1 is al op 5.9 gebouwd en `fase1_assets.py` liep, dus de laptop voldoet.
