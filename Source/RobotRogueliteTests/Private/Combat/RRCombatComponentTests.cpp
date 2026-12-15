@@ -3,6 +3,7 @@
 #include "Character/RRPlayerCharacter.h"
 #include "Combat/RRCombatComponent.h"
 #include "Combat/RRCombatTargeting.h"
+#include "Combat/RRHealthComponent.h"
 #include "Combat/RRTrainingDummy.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -345,6 +346,41 @@ bool FRRAttackGroundOnlyTest::RunTest(const FString& Parameters)
 		Scene.TestWorld.Tick(1, FrameTime);
 	}
 	TestTrue(TEXT("Na de landing start de aanval weer"), Combat->TryAttack());
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRAttackSkipsDefeatedTargetTest, "RobotRoguelite.Combat.Attack.SkipsDefeatedTarget", RRCombatTestFlags)
+bool FRRAttackSkipsDefeatedTargetTest::RunTest(const FString& Parameters)
+{
+	FCombatTestScene Scene;
+	if (!Scene.Setup(*this))
+	{
+		return false;
+	}
+
+	ARRTrainingDummy* FarDummy = Scene.SpawnAt(FVector2D(450.0, 0.0));
+	ARRTrainingDummy* NearDummy = Scene.SpawnAt(FVector2D(250.0, 0.0));
+	if (!TestNotNull(TEXT("De verste pop spawnt"), FarDummy) || !TestNotNull(TEXT("De dichtste pop spawnt"), NearDummy))
+	{
+		return false;
+	}
+
+	URRHealthComponent* NearHealth = NearDummy->GetHealthComponent();
+	if (!TestNotNull(TEXT("De pop heeft levenspunten"), NearHealth))
+	{
+		return false;
+	}
+	// Zonder nederlaag zou de dichtste pop gekozen worden (zie Attack.PicksNearestTarget).
+	TestTrue(TEXT("Een pop met levenspunten is een doelwit"), NearDummy->CanBeTargetedBy(*Scene.Player));
+	NearHealth->ApplyHealthChange(Scene.Player, -NearHealth->GetMaxHealth());
+	TestTrue(TEXT("De dichtste pop is verslagen"), NearHealth->IsDefeated());
+	TestFalse(TEXT("Een verslagen pop is geen doelwit"), NearDummy->CanBeTargetedBy(*Scene.Player));
+
+	if (TestTrue(TEXT("De aanval start"), Scene.Combat->TryAttack()))
+	{
+		TestTrue(TEXT("Een verslagen pop is geen doelwit meer"), Scene.Combat->GetCurrentTarget() == FarDummy);
+	}
 
 	return true;
 }

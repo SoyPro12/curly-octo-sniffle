@@ -57,3 +57,9 @@ Wat we onderweg geleerd hebben en bij een volgende fase opnieuw nodig hebben.
 - Zijn SessionStart-hook is een bash-script; op Windows werkt het via Git Bash.
 - De editor die Jonas via de launcher opent (zonder project of met een ander project), houdt poort 8000 bezet. De MCP-toolset ziet dan de tests van dat project, niet die van RobotRoguelite. Headless testen met `Tools/build-and-test.ps1` werkt wel zolang RobotRoguelite zelf niet open is.
 - Toolnamen via MCP: `call_tool` met `toolset_name` `AutomationTestToolset.AutomationTestToolset` en een korte `tool_name` (`DiscoverTests`, `RunTestsByFilter`).
+
+## Tom Looman's Action Roguelike (15 dec 2026)
+
+- Geen licentiebestand, maar de README zegt dat de code en content bruikbaar zijn voor je eigen Unreal-game. Alleen de Paragon-assets vallen onder Epic's voorwaarden.
+- Zijn hit-reactie (`FHitReactConfig::GetAnimFromAngle`) werkt met dot products tegen forward en right en een drempel van 0,5. Wij laten de grootste as winnen, zodat er geen dode zone is.
+- Zijn melee-notify doet een sphere overlap per tick; de minion-aanval doet één schadebeurt per slag en heeft "één keer per actor" als todo.

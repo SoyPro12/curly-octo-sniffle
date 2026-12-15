@@ -154,6 +154,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Hitdetectie**: tijdens het raakvenster een sphere trace tussen sockets op het wapen of de vuist, met een lijst van al geraakte vijanden om dubbele schade te vermijden.
 - **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code.
 - **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
+- **Levenspunten**: `URRHealthComponent` houdt de levenspunten bij van alles wat geraakt kan worden. Elke wijziging loopt via één functie en wordt gemeld (ook vanuit Blueprint), zodat UI, hit-reacties en de GameMode luisteren in plaats van zelf te rekenen. Het patroon komt uit Tom Looman's Action Roguelike (zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md)).
 - **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
 
 ### Game- en levelstructuur
@@ -192,6 +193,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Aanvallen kan alleen op de grond, en tijdens een aanval kan het personage niet springen.
 - De pop reageert nog niet op een slag: hitdetectie komt in fase 2.
 - Zeven Automation Tests bewaken dit gedrag.
+- Voorwerk voor fase 2, overgenomen uit Tom Looman's Action Roguelike: de trainingspop heeft levenspunten (`URRHealthComponent`), een uitgeschakelde pop is geen doelwit meer, en `RRHitReaction::ClassifyHitDirection` bepaalt aan welke kant een slag binnenkomt. Samen met de tests van fase 1 zijn er nu dertien Automation Tests.
 - Bouwen en testen: `Tools/build-and-test.ps1`. De assets van fase 1 zijn gemaakt met `Tools/EditorScripts/fase1_assets.py`.
 - De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
 
@@ -203,11 +205,11 @@ Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin sta
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
-| 2 Combo | Motion Warping, Anim Notifies, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
+| 2 Combo | Motion Warping, Anim Notifies, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
 | 3 Doelselectie | Pose Warping | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
-| 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin | De devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree; een betaald counterpack (Counter Attack of Rapa Motion) |
+| 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree; een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
-| 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting | Tom Looman's Action Roguelike (structuur, pooling) | |
+| 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
 | 7 Robotprogressie | Pose Search (Motion Matching) en Chooser | Game Animation Sample (download na akkoord) | Modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |

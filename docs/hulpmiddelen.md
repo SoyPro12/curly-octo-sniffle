@@ -30,7 +30,7 @@ Let op bij de Epic-plugin en de MCP-server: Claude krijgt daarmee brede toegang 
 
 | Repo | Wat erin zit | Licentie | Fase |
 |---|---|---|---|
-| [Tom Looman, Action Roguelike](https://tomlooman.com/unreal-engine-sample-game-action-roguelike/) | C++-roguelike: abilities, buffs, melee-AI, pooling, significance manager | Geen standaard open-sourcelicentie; de README verbiedt hergebruik van zijn IP. Lezen, niet kopiëren. | 4, 6, 8 |
+| [Tom Looman, Action Roguelike](https://tomlooman.com/unreal-engine-sample-game-action-roguelike/) | C++-roguelike: abilities, buffs, melee-AI, pooling, significance manager | Geen licentiebestand. Volgens de README mag je de code en content gebruiken voor je eigen Unreal-game; alleen de Paragon-assets zijn beperkt. We nemen patronen over in eigen code, met bronvermelding. Zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md). | 2, 4, 6 |
 | [Lyra Starter Game](https://dev.epicgames.com/documentation/unreal-engine/lyra-sample-game-in-unreal-engine) | Epic's GAS-voorbeeld, modulaire game features | Gratis | 8, als referentie, niet als basis |
 | [tranek/GASDocumentation](https://deepwiki.com/tranek/GASDocumentation) | Standaarduitleg van GAS in C++ | Gratis | Lezen voor GAS komt (7–8) |
 | [EveeGomes/slash-cpp-ue5](https://github.com/EveeGomes/slash-cpp-ue5) | Motion Warping naar een doelwit vanuit C++, montages, notifies (UE 5.2) | Geen licentie gezien | 2–3, lezen |
@@ -108,7 +108,7 @@ Leesvoer over het ontwerp van freeflow: [Batman Arkham-combat analyse](https://g
 
 - Klopt: UE 5.9 is uit en heeft een ingebouwde MCP-server en Unreal Assistant ([Epic](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available)). Epic's plugin is MIT, staat in de officiële marketplace en vraagt `ModelContextProtocol` en `AllToolsets` ([GitHub](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)). GASP kreeg in augustus 2026 een update voor UE 5.8.
 - Bijgesteld: de Epic-plugin installeer je voor het hele project via `enabledPlugins` in `.claude/settings.json`, niet met een losse installatie per machine. De plugin levert zelf geen `.mcp.json`; die van ons wijst al naar poort 8000.
-- Bijgesteld: Action Roguelike heeft geen gewone open-sourcelicentie. Lezen mag, code overnemen niet zonder de licentie op GitHub na te kijken.
+- Rechtgezet na het lezen van de README: Action Roguelike heeft geen licentiebestand, maar Looman staat toe dat je de code en content gebruikt voor je eigen Unreal-game. Alleen de Paragon-assets vallen onder Epic's beperkingen. De eerste versie van dit overzicht zei "lezen, niet kopiëren" en was dus te streng.
 - Bijgesteld: een Stop-hook die bij elke beurt bouwt en test, zou minuten duren en botsen met een open editor. De testpoort controleert daarom alleen of er getest is na de laatste C++-wijziging.
 - Niet nagekeken: Fab-prijzen, sterrenaantallen en de nieuwe EULA-drempel ($10 miljoen voor seats, royalty blijft 5% boven $1 miljoen). Voor dit project verandert de EULA nu niets.
 - UE 5.9 is vijf dagen oud. Veel packs en tools vermelden 5.6–5.8. Animaties werken meestal; code-plugins eerst testen.

@@ -6,6 +6,7 @@
 #include "RRTrainingDummy.generated.h"
 
 class UCapsuleComponent;
+class URRHealthComponent;
 class USkeletalMeshComponent;
 
 /**
@@ -22,10 +23,13 @@ public:
 
 	//~ Begin IRRCombatTarget
 	virtual FVector GetCombatTargetLocation() const override;
+	/** Een uitgeschakelde pop is geen doelwit meer, zodat de volgende aanval naar een andere warpt. */
+	virtual bool CanBeTargetedBy(const AActor& Attacker) const override;
 	//~ End IRRCombatTarget
 
 	UCapsuleComponent* GetCapsule() const { return Capsule; }
 	USkeletalMeshComponent* GetMesh() const { return Mesh; }
+	URRHealthComponent* GetHealthComponent() const { return Health; }
 
 private:
 	/** Botst als pawn, zodat het combat-component de pop als doelwit vindt en de speler er niet doorheen loopt. */
@@ -34,4 +38,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USkeletalMeshComponent> Mesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<URRHealthComponent> Health;
 };

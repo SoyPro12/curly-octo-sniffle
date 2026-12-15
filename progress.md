@@ -28,3 +28,11 @@
 - Roadmap in `docs/projectomschrijving.md` uitgebreid met een tabel "Hulpmiddelen per fase"; CLAUDE.md bijgewerkt.
 - Vault: nieuwe notitie `Techniek/Hulpmiddelen`, een regel per fase, hub, Unreal-tooling, Logboek en Beslissingen. Lint: 0 problemen.
 - Niet gedaan: niets gekocht of gedownload, geen community-MCP of extra skills.
+
+## 15 dec 2026 – patronen uit Tom Looman's Action Roguelike
+
+- Repo gelezen (commit `42a9f05`). De README staat hergebruik van code en content toe voor een eigen Unreal-game; alleen de Paragon-assets zijn beperkt. Daarmee is de eerdere regel "lezen, niet kopiëren" in `docs/hulpmiddelen.md` rechtgezet.
+- Eerst de tests, daarna de code: `URRHealthComponent` (levenspunten met meldingen), `RRHitReaction::ClassifyHitDirection` (kant van de slag) en levenspunten op `ARRTrainingDummy`, die als uitgeschakelde pop geen doelwit meer is.
+- Twee reviews (`ue-cpp-reviewer` en een algemene code review), geen kritieke bevindingen. Verwerkt: meldingen als dynamic delegates (bindbaar vanuit Blueprint), `SetMaxHealth` bruikbaar vanuit Blueprint en met melding, de nederlaag precies één keer bij geneste aanpassingen, NaN-bescherming, de rechterkant afgeleid uit de kijkrichting, `GetHealthComponent` op de pop en extra randtests.
+- Build geslaagd, 13 van 13 Automation Tests groen. Headless gecontroleerd dat `BP_TrainingDummy` en de pop in `Lvl_ThirdPerson` het component krijgen (100 levenspunten).
+- Overzicht van wat over is en wat per fase volgt: `docs/referenties/action-roguelike.md`.
