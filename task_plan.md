@@ -24,7 +24,7 @@ Het vorige plan (roadmapfase 1) is afgerond; zie de git-geschiedenis van dit bes
 6. [x] **Performance** – meting met veel personages, AnimBP tegenover UAF.
 7. [x] **Build en alle tests** – `Tools/build-and-test.ps1`.
 8. [x] **Review** – `ue-cpp-reviewer` en een code review.
-9. [ ] **PR** – naar `main`.
-10. [ ] **Docs en vault** – projectomschrijving, UE 5.9-notes, hulpmiddelen, vault (Logboek, Beslissingen, hub, UE 5.9).
+9. [x] **PR** – naar `main`.
+10. [x] **Docs en vault** – projectomschrijving, UE 5.9-notes, hulpmiddelen, vault (Logboek, Beslissingen, hub, UE 5.9).
 
 Voortgang staat in [`progress.md`](progress.md), bevindingen in [`findings.md`](findings.md).
