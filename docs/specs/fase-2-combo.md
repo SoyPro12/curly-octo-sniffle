@@ -159,8 +159,8 @@ Nieuw, elk met tests eerst:
 
 Waar het mis kan gaan:
 
-- Een nieuwe montage starten stopt de vorige. De melding dat de vorige uitfaadt komt dan binnen `Montage_Play`, dus voor de code erna. In fase 1 verhoogt `TryAttack` het volgnummer pas na `Montage_Play`; bij een vervolgslag zou de melding van de oude montage de nieuwe aanval dan afsluiten en het warp target weghalen. De test "de vervolgslag heeft een warp target en warpt naar de pop" bewaakt dit.
-- Een oude montage blijft notifies afvuren terwijl ze uitfaadt. Een notify weet bij welke montage-instantie hij hoort (`UE::Anim::FAnimNotifyMontageInstanceContext` in `Animation/ActiveMontageInstanceScope.h`, naast `FAnimMontageInstance::GetInstanceID()`). Kijk dat na in de engine-bron en gebruik het om oude vensters te negeren, ook bij dezelfde montage in twee stappen.
+- Een nieuwe montage starten stopt de vorige. De melding dat de vorige uitfaadt komt dan binnen `Montage_Play`, dus voor de code erna, als de aanroep buiten de animatie-update valt (een druk op de knop). Start de vervolgslag vanuit een notify, dan wacht de melding tot na de notifies. Het component moet beide volgordes aankunnen. In fase 1 verhoogt `TryAttack` het volgnummer pas na `Montage_Play`; bij een vervolgslag zou de melding van de oude montage de nieuwe aanval dan afsluiten en het warp target weghalen. De test "de vervolgslag heeft een warp target en warpt naar de pop" bewaakt dit.
+- Een montage die vanzelf uitfaadt, blijft notifies afvuren. Een onderbroken montage doet dat in 5.9 niet meer: een venster dat nog open stond, krijgt alleen nog zijn einde (nagekeken bij de review van taak 1, `FAnimMontageInstance::HandleEvents`). Een notify weet bij welke montage-instantie hij hoort (`UE::Anim::FAnimNotifyMontageInstanceContext` in `Animation/ActiveMontageInstanceScope.h`, naast `FAnimMontageInstance::GetInstanceID()`). Kijk dat na in de engine-bron en gebruik het om oude vensters te negeren, ook bij dezelfde montage in twee stappen.
 - De buffer legen bij de landing: `ACharacter::LandedDelegate` komt voor de bewegingsmodus terug op lopen staat (`ProcessLanded` roept `Landed` aan voor `SetPostLandedPhysics`), dus `TryAttack` faalt daar nog op de grondcontrole. `MovementModeChangedDelegate` komt erna.
 - Geen logica in `Tick`. De buffer wordt gebruikt op drie momenten: het combovenster opent, het personage wordt vrij, het personage landt. Of een druk vervallen is, blijkt uit zijn tijdstip op dat moment.
 
@@ -190,7 +190,7 @@ Waar het mis kan gaan:
 - Een `ACharacter` zet zijn mesh op `AlwaysTickPose`: buiten beeld en headless worden de botten dan niet bijgewerkt en staat de vuist stil. Daarom de instelling tijdens een aanval.
 - De eerste sweep van een venster heeft nog geen vorige plek. Begin op de plek van het bot bij het openen; een sweep van lengte nul moet een doelwit dat al in de bol staat wel vinden (kijk na hoe de engine daarmee omgaat).
 - Een notify van een root-motion-montage kan twee keer per frame tikken op de Animation Blueprint en één keer op UAF (zie de opmerking in `UAFProef.Montage.NotifiesFire`). Het resultaat mag daar niet van afhangen.
-- Het raakvenster van een oude, uitfadende montage telt niet, zoals bij het combovenster.
+- Het raakvenster van een oudere montage-instantie telt niet, zoals bij het combovenster. Een onderbroken montage geeft haar raakvenster geen tick meer, alleen nog het einde; dat einde mag het venster van de nieuwe slag niet sluiten. Een notify state met tick type Branching Point krijgt geen montage-context mee: vang dat op zoals het combovenster dat doet.
 
 Tests:
 
@@ -215,7 +215,7 @@ Nakijken in de editor: drie keer tikken geeft drie verschillende slagen die elk 
 ### Taak 4: tests op de echte assets en opruimen
 
 - Scenario's op het echte personage met zijn eigen moveset, op beide runtimes: de moveset heeft drie stappen; elke montage heeft precies één warp-venster, een raakvenster dat sluit voor de montage uitfaadt en een combovenster; drie keer drukken tegen een `BP_TrainingDummy` geeft drie treffers en kost haar samen de schade van de drie aanvallen (uit de moveset gelezen, niet als getal in de test); de pop speelt na een treffer een reactiemontage.
-- `AttackMontage`, `GetAttackMontage()` en de tijdelijke terugval verdwijnen. De bestaande scenario's halen hun montage uit de moveset.
+- `AttackMontage`, `GetAttackMontage()` en de tijdelijke terugval verdwijnen. De tests lezen hun montage sinds de review van taak 1 al uit de moveset, zodat ze groen blijven wanneer taak 3 `AttackMontage` leegmaakt.
 
 ## Tests
 
