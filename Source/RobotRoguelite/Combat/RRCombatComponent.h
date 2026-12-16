@@ -73,14 +73,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsComboWindowOpen() const { return bComboWindowOpen; }
 
-	/** Zet een andere moveset en begint de combo opnieuw. Null: de terugval op AttackMontage, als die er is. */
+	/** Zet een andere moveset en begint de combo opnieuw. Null: er start geen aanval meer. */
 	void SetMoveset(URRMoveset* NewMoveset);
 
-	/** De moveset die het component gebruikt: Moveset, of de terugval op AttackMontage als Moveset leeg is. Kan null zijn. */
-	URRMoveset* GetMoveset() const;
-
-	/** Tijdelijk tot fase 2 taak 4: de montage van de terugval als Moveset leeg is. */
-	UAnimMontage* GetAttackMontage() const { return AttackMontage; }
+	/** De moveset die het component gebruikt. Kan null zijn. */
+	URRMoveset* GetMoveset() const { return Moveset; }
 
 	/** Naam van het warp target dat de Motion Warping-notify in de aanvalsmontage moet gebruiken. */
 	FName GetAttackWarpTargetName() const { return AttackWarpTargetName; }
@@ -121,13 +118,6 @@ protected:
 	/** De aanvallen van dit personage. Elke stap heeft een montage met root motion en een Motion Warping-venster met AttackWarpTargetName. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Attack")
 	TObjectPtr<URRMoveset> Moveset;
-
-	/**
-	 * Tijdelijk tot fase 2 taak 4, dan verdwijnt dit veld: is Moveset leeg, dan gedraagt het component zich als een moveset
-	 * met één stap die deze montage speelt, met schade 0.
-	 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Attack")
-	TObjectPtr<UAnimMontage> AttackMontage;
 
 	/** Naam van het warp target, gelijk aan de naam in de Motion Warping-notify van de montage. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Attack")
@@ -211,10 +201,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMotionWarpingComponent> MotionWarping;
-
-	/** De moveset met één stap die AttackMontage speelt, zolang Moveset leeg is. */
-	UPROPERTY(Transient)
-	TObjectPtr<URRMoveset> FallbackMoveset;
 
 	/** Montage van de lopende aanval. */
 	UPROPERTY(Transient)

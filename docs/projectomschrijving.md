@@ -179,11 +179,11 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 
 ### Combatlogica
 
-- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget`.
+- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget` en verwerken een treffer zelf (`ReceiveHit`), zodat een vijand met een schild later zelf beslist wat een slag doet.
 - **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
-- **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt.
-- **Hitdetectie**: tijdens het raakvenster een sphere trace tussen sockets op het wapen of de vuist, met een lijst van al geraakte vijanden om dubbele schade te vermijden.
-- **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code.
+- **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt. Sinds fase 2: een druk blijft 0,4 s geldig en wordt gebruikt wanneer het combovenster opent, de aanval afloopt of het personage landt.
+- **Hitdetectie**: tijdens het raakvenster een sphere sweep langs een bot of socket op het wapen, de vuist of de voet, van de vorige naar de huidige plek, met een lijst van al geraakte doelwitten om dubbele schade te vermijden. Het raakvenster is een notify state in de montage (sinds fase 2).
+- **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code. Sinds fase 2 is dat `URRMoveset`: een combo is een lijst stappen, en elke stap een lijst aanvallen met montage, schade en voorwaarden.
 - **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
 - **Levenspunten**: `URRHealthComponent` houdt de levenspunten bij van alles wat geraakt kan worden. Elke wijziging loopt via één functie en wordt gemeld (ook vanuit Blueprint), zodat UI, hit-reacties en de GameMode luisteren in plaats van zelf te rekenen. Het patroon komt uit Tom Looman's Action Roguelike (zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md)).
 - **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
@@ -207,7 +207,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | Fase | Naam | Inhoud | Status |
 |---|---|---|---|
 | 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
-| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Gepland |
+| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Klaar (16 dec 2026), zie [spec](specs/fase-2-combo.md) |
 | 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Gepland |
 | 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
 | 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
@@ -228,6 +228,16 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Bouwen en testen: `Tools/build-and-test.ps1`. De assets van fase 1 zijn gemaakt met `Tools/EditorScripts/fase1_assets.py`.
 - UAF-proef (15 dec 2026): `BP_UAFProefCharacter` in `/Game/UAFProef` is hetzelfde personage op Unreal Animation Framework. De zes combat-tests draaien op beide personages, plus vier tests voor de proef zelf: 23 Automation Tests in totaal. Verslag en advies: [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
+
+### Wat er staat na fase 2
+
+- Drie keer tikken op de aanvalsknop geeft drie verschillende slagen na elkaar: een rechtse hoek, een linkse stoot, en een hoge trap gevolgd door een uitval met een stoot. Elke slag kiest opnieuw een doelwit en warpt ernaartoe. Na de derde begint de reeks opnieuw.
+- Wie te vroeg drukt, verliest zijn input niet: de volgende slag start zodra het combovenster van de lopende slag opent, of wanneer het personage vrij wordt of landt.
+- Een slag die de trainingspop raakt, kost haar levenspunten (10, 10 en 20 van de 100). De pop speelt een reactie, zakt in bij nul en staat na 3 seconden weer recht.
+- De aanvallen staan als data in `DA_Moveset_Unarmed`. Elke aanvalsmontage heeft een warp-venster, een of meer raakvensters, een combovenster en de curve `DisableFootIK`, die de voet-IK tijdens de aanval uitzet. De assets zijn gemaakt met `Tools/EditorScripts/fase2_assets.py`.
+- Sweeps, treffers, de buffer en de combostap staan in de Visual Logger (categorie `LogRRCombat`).
+- De combat-tests draaien op het personage met de Animation Blueprint en op het UAF-proefpersonage. Het aantal Automation Tests in totaal staat in de [spec](specs/fase-2-combo.md#tests).
+- Bekende grenzen: de animaties komen uit de template. De pop zakt voorover in maar ligt niet neer, haar reacties hebben een geweerhouding, en de eerste slag raakt van ver pas laat. Dat zijn de eerste kandidaten voor eigen animaties (zie [Animatie](#animatie)).
 
 ### Hulpmiddelen per fase
 

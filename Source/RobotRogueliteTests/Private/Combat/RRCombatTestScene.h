@@ -26,6 +26,12 @@ namespace RRCombatTest
 	/** Proefpersonage met een Animation Blueprint die precies doet wat de anim tree van de UAF-proef doet, zonder voet-IK. */
 	extern const TCHAR* const UAFComparisonCharacterClassPath;
 
+	/** De trainingspop van de game, met ABP_TrainingDummy, reactie- en nederlaagmontages en RecoverDelay. */
+	extern const TCHAR* const TrainingDummyClassPath;
+
+	/** Curve in de aanvalsmontages die de voet-IK van ABP_Unarmed uitzet. */
+	extern const FName DisableFootIKCurveName;
+
 	constexpr float FrameTime = 1.f / 60.f;
 	constexpr int32 MaxAttackFrames = 600;
 
@@ -48,6 +54,9 @@ namespace RRCombatTest
 		{
 			return TestWorld.SpawnActor<ActorType>(ActorType::StaticClass(), FVector(Location2D.X, Location2D.Y, GetPlayerHeight()));
 		}
+
+		/** Spawnt de echte BP_TrainingDummy, kijkend naar Yaw (graden). Null, met een testfout, als de Blueprint niet laadt. */
+		ARRTrainingDummy* SpawnTrainingDummyAt(FAutomationTestBase& Test, const FVector2D& Location2D, double Yaw);
 
 		UAnimInstance* GetAnimInstance() const;
 
@@ -139,6 +148,18 @@ namespace RRCombatTest
 	/** Een onderbroken aanval sluit het combovenster en maakt de buffer leeg. */
 	bool ComboInterruptionClosesWindowAndBuffer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
+	/**
+	 * Zonder moveset (ook na SetMoveset(nullptr)), met een stap zonder montage of een stap zonder aanvallen start geen
+	 * aanval. Een personage dat zo begint, meldt het bij BeginPlay met een waarschuwing.
+	 */
+	bool MovesetMissingStartsNothing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een stap met twee aanvallen: die voor dichtbij (met een bovengrens op de afstand) en daaronder de algemene. Een pop
+	 * dichtbij krijgt de eerste, een pop verder en een aanval zonder doelwit krijgen de algemene.
+	 */
+	bool AttackChoiceByTargetDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
 	// Fase 2: hitdetectie. De scenario's zetten zelf een raakvenster in een kopie van de aanvalsmontage.
 
 	/**
@@ -167,4 +188,32 @@ namespace RRCombatTest
 
 	/** Breekt een treffer de aanval af, dan krijgt een tweede doelwit in dezelfde sweep niets meer. */
 	bool HitSweepStopsWhenAttackEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 2: de echte assets. Deze scenario's spelen de moveset van het personage zelf, tegen BP_TrainingDummy.
+	// Tijden, schade en botten komen uit de assets; geen enkel getal uit de spec staat als verwachting in de test.
+
+	/**
+	 * De moveset heeft drie stappen. Elke montage heeft één warp-venster voor het aanvalsdoelwit, raakvensters op botten
+	 * van de mesh die sluiten voor het uitfaden, een combovenster na het laatste raakvenster en de curve DisableFootIK.
+	 * Ontregelde kopieën van een echte montage bewijzen dat de controle elk gebrek ziet.
+	 */
+	bool RealMovesetIsComplete(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Drie keer drukken, telkens voor het combovenster opent, geeft drie slagen en drie treffers op een BP_TrainingDummy,
+	 * samen de schade van de drie aanvallen. Na elke treffer speelt de pop de reactie voor de kant van de slag.
+	 */
+	bool RealComboHitsDummy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een BP_TrainingDummy die de echte slag verslaat, speelt de nederlaag voor de kant van de slag, blijft in die houding,
+	 * en staat na RecoverDelay weer recht op haar plek, met volle levenspunten en weer als doelwit.
+	 */
+	bool RealDummyDefeatedAndRecovers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Slag 3 raakt van dichtbij met de trap (foot_r) en van verder dan 200 cm met de stoot (hand_l). */
+	bool RealThirdStrikeBoneByDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Slag 1 op een pop vlak binnen MaxWarpDistance warpt tot bij de pop en raakt. */
+	bool RealFirstStrikeHitsNearMaxWarpDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

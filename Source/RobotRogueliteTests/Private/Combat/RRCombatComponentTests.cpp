@@ -89,6 +89,18 @@ bool FRRComboInterruptionTest::RunTest(const FString& Parameters)
 	return RRCombatTest::ComboInterruptionClosesWindowAndBuffer(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRMovesetMissingTest, "RobotRoguelite.Combat.Attack.MovesetMissingStartsNothing", RRCombatTestFlags)
+bool FRRMovesetMissingTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::MovesetMissingStartsNothing(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRAttackChoiceByTargetDistanceTest, "RobotRoguelite.Combat.Attack.AttackChoiceByTargetDistance", RRCombatTestFlags)
+bool FRRAttackChoiceByTargetDistanceTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackChoiceByTargetDistance(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHitDamagesTargetOnceTest, "RobotRoguelite.Combat.Attack.HitDamagesTargetOnce", RRCombatTestFlags)
 bool FRRHitDamagesTargetOnceTest::RunTest(const FString& Parameters)
 {
@@ -135,6 +147,36 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHitSweepStopsWhenAttackEndsTest, "RobotRogue
 bool FRRHitSweepStopsWhenAttackEndsTest::RunTest(const FString& Parameters)
 {
 	return RRCombatTest::HitSweepStopsWhenAttackEnds(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealMovesetIsCompleteTest, "RobotRoguelite.Combat.Attack.RealMovesetIsComplete", RRCombatTestFlags)
+bool FRRRealMovesetIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealMovesetIsComplete(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealComboHitsDummyTest, "RobotRoguelite.Combat.Attack.RealComboHitsDummy", RRCombatTestFlags)
+bool FRRRealComboHitsDummyTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealComboHitsDummy(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealDummyDefeatedAndRecoversTest, "RobotRoguelite.Combat.Attack.RealDummyDefeatedAndRecovers", RRCombatTestFlags)
+bool FRRRealDummyDefeatedAndRecoversTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealDummyDefeatedAndRecovers(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealThirdStrikeBoneByDistanceTest, "RobotRoguelite.Combat.Attack.RealThirdStrikeBoneByDistance", RRCombatTestFlags)
+bool FRRRealThirdStrikeBoneByDistanceTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealThirdStrikeBoneByDistance(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealFirstStrikeNearMaxWarpDistanceTest, "RobotRoguelite.Combat.Attack.RealFirstStrikeHitsNearMaxWarpDistance", RRCombatTestFlags)
+bool FRRRealFirstStrikeNearMaxWarpDistanceTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealFirstStrikeHitsNearMaxWarpDistance(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

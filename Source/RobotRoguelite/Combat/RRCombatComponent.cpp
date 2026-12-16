@@ -36,15 +36,6 @@ void URRCombatComponent::BeginPlay()
 		UE_LOG(LogRobotRoguelite, Warning, TEXT("%s heeft geen MotionWarpingComponent: aanvallen spelen zonder warp."), *GetNameSafe(GetOwner()));
 	}
 
-	// Tijdelijk tot fase 2 taak 4: zonder moveset speelt AttackMontage als enige stap.
-	if (AttackMontage)
-	{
-		FallbackMoveset = NewObject<URRMoveset>(this, NAME_None, RF_Transient);
-		FRRAttackDefinition& Attack = FallbackMoveset->ComboSteps.AddDefaulted_GetRef().Attacks.AddDefaulted_GetRef();
-		Attack.Montage = AttackMontage;
-		Attack.Damage = 0.f;
-	}
-
 	WarnAboutMovesetProblems();
 
 	// Wie in de lucht drukt, slaat bij de landing. LandedDelegate komt te vroeg: ProcessLanded roept Landed aan voor
@@ -190,11 +181,6 @@ void URRCombatComponent::SetMoveset(URRMoveset* NewMoveset)
 {
 	Moveset = NewMoveset;
 	ComboStep = INDEX_NONE;
-}
-
-URRMoveset* URRCombatComponent::GetMoveset() const
-{
-	return Moveset ? Moveset.Get() : FallbackMoveset.Get();
 }
 
 void URRCombatComponent::OpenComboWindow(int32 MontageInstanceID)
@@ -529,9 +515,16 @@ void URRCombatComponent::WarnAboutMovesetProblems() const
 		return;
 	}
 
+	if (ActiveMoveset->GetNumSteps() == 0)
+	{
+		UE_LOG(LogRRCombat, Warning, TEXT("%s heeft een moveset zonder stappen (%s): aanvallen kunnen niet starten."), *GetNameSafe(GetOwner()), *GetNameSafe(ActiveMoveset));
+		return;
+	}
+
+	// Een stap zonder aanvallen, of een gekozen aanval zonder montage, start niets.
 	for (const FText& Problem : ActiveMoveset->FindProblems())
 	{
-		UE_LOG(LogRRCombat, Warning, TEXT("%s, moveset %s: %s Die aanvallen starten niet."), *GetNameSafe(GetOwner()), *GetNameSafe(ActiveMoveset), *Problem.ToString());
+		UE_LOG(LogRRCombat, Warning, TEXT("%s, moveset %s: %s Daar start geen aanval."), *GetNameSafe(GetOwner()), *GetNameSafe(ActiveMoveset), *Problem.ToString());
 	}
 }
 

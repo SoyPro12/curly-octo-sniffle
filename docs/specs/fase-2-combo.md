@@ -256,6 +256,8 @@ Alle tests draaien met `Tools/build-and-test.ps1`. Na fase 2:
 - `RobotRoguelite.Combat.Dummy.*`: de pop.
 - De 24 tests van voor fase 2 blijven groen.
 
+Stand op 16 dec 2026: 78 Automation Tests in totaal, allemaal groen. Dat zijn de 24 van voor fase 2 en 54 nieuwe: 6 voor het rekenwerk, 4 voor de pop, en 22 scenario's die elk op beide personages draaien. Zeven daarvan spelen de echte assets (`Real*` en `PoseMatchesAnimBlueprint`); de andere bouwen hun eigen moveset, zodat ze niet afhangen van de afstelling.
+
 In de editor bekeken: zie taak 3.
 
 ## Ontwerpkeuzes en bekende grenzen
@@ -278,8 +280,13 @@ Bekende grenzen:
 - Slag 3 speelt in een combo altijd vanaf de aanvalsafstand: de uitval van 216 cm gebeurt dan ter plaatse, en de volgende druk telt pas na 1,38 s.
 - De pop heeft geen healthbar en geen hitflits. Hoeveel levenspunten ze nog heeft, zie je in de Visual Logger.
 - Het warp-punt wordt nog bij de start van elke slag berekend (zie fase 1).
+- Tijdens een aanval staat de voet-IK volledig uit. De voeten volgen dan geen helling of trede, en in rust staat het bekken 3 cm lager dan tijdens een aanval, dus het lichaam komt bij elke slag een paar centimeter omhoog. Op de vlakke testvloer valt dat niet op; in een arena met hoogteverschillen moet het opnieuw bekeken worden.
+- Slag 3 heeft twee raakvensters maar geeft één treffer per doelwit. In een combo telt de trap op 0,28 s, en de zichtbare stoot een seconde later doet dezelfde pop niets meer. Beide delen doen de schade van de aanval (20). Een aanval die twee keer raakt, met een eigen schade per raakvenster, bestaat nog niet.
+- Per bot is er één raakvenster tegelijk in een montage, en een raakvenster telt maar tot de montage begint uit te faden.
+- Na een onderbroken aanval loopt de combo nog `ComboResetDelay` door. Of een treffer op de speler de combo breekt, beslist fase 4.
 
 ## Open vragen
 
 - [x] Volstaan de drie slagen uit de template, of komt er een Fab-pack bij? Voor fase 2 volstaan ze. Packs en template-animaties mogen van Jonas, en daarnaast wil hij zelf animaties maken met Guided Animation (Kimodo), MetaHuman Markerless Motion Capture, later QuickMagic, en Cascadeur om bij te werken (15 dec 2026).
+- [ ] Moet een aanval met twee delen, zoals de trap en de stoot van slag 3, twee keer kunnen raken? Dat vraagt een eigen lijst geraakte doelwitten en een eigen schade per raakvenster. Te bekijken in fase 3, samen met de contextuele aanvalskeuze.
 - [ ] Draait Guided Animation op de laptop, en levert het een aanval met bruikbare root motion op? Een proef na fase 2 moet dat tonen. Jonas gaf zijn ja voor de download van ruim 16 GB (15 dec 2026); hij zet zelf het Hugging Face-token.

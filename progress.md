@@ -84,3 +84,11 @@
 - Eigen headless run van de hoofdsessie op de definitieve assets: 64 van 64 groen. Taak 3 gecommit.
 - Bekende grenzen, in de spec: de pop zakt in maar ligt niet, de reacties hebben een geweerhouding, slag 1 raakt van ver pas laat.
 - **Hervatten na een onderbreking:** taak 4 (tests op de echte assets, `AttackMontage` weg) bij `ue-cpp-builder`; de editor moet dicht zijn.
+
+## 16 dec 2026 – fase 2, taak 4 en afronding
+
+- Taak 4 door `ue-cpp-builder`: `AttackMontage` en de terugval uit de C++, vijf scenario's op de echte assets op beide personages, en `PoseMatchesAnimBlueprint` uitgebreid (tijdens een aanval 0,00 cm verschil in bekken en voet, in rust staat het bekken met `ABP_Unarmed` 3 cm lager).
+- De hoofdsessie las de 18,0 en 23,7 cm uit de tests van slag 3 als krappe marges. Dat was fout: het is de afstand in de frame van de eerste treffer, en die ligt altijd net onder de straal. De Blueprint-builder mat na (de voet komt 22 cm binnen de capsule) en veranderde geen straal. Het assetscript eist nu wel 8 cm marge.
+- Review van taak 4 en van de fase als geheel: "Akkoord na kleine punten", niets kritieks. Zeven kleine punten verwerkt door dezelfde builder: tests voor een ontbrekende moveset en voor de aanvalskeuze met twee opties in één stap, een juistere logmelding, en scherpere controles.
+- Eindrun van de hoofdsessie, headless: 78 van 78 groen.
+- Open na fase 2: de proef met Guided Animation (Kimodo). Jonas zet het Hugging Face-token.

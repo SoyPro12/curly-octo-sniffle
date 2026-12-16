@@ -35,8 +35,9 @@ Wat het doet:
   1. Root motion aan op de nederlaaganimaties, zodat de pop op haar plek valt (de pop past geen root motion toe).
   2. AM_Attack_01 tot _03: warp-venster voor "AttackTarget", raakvenster (bot, straal), combovenster en de curve
      DisableFootIK. Het script meet per raakvenster of de bol de capsule van de pop raakt, voor startafstanden van
-     dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, of een treffer die minder dan
-     HIT_MARGIN voor het einde van zijn raakvenster valt. De maten (AttackStandOffDistance, MaxWarpDistance, de
+     dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, een treffer die minder dan
+     HIT_MARGIN voor het einde van zijn raakvenster valt, of een bot dat niet minstens REACH_MARGIN binnen de straal
+     van zijn raakvenster komt. De maten (AttackStandOffDistance, MaxWarpDistance, de
      capsule van de pop) leest het uit de standaardobjecten van BP_ThirdPersonCharacter en BP_TrainingDummy.
   3. De voet-IK in ABP_Unarmed volgt de curve DisableFootIK, zodat een trap niet naar de vloer getrokken wordt.
   4. Reactiemontages AM_HitReact_Front/_Back en nederlaagmontages AM_Death_Front/_Back/_Left/_Right.
@@ -101,6 +102,12 @@ DECIMALS = 3
 #     niet hoger dan 39 cm en raakte niet. Daarom de curve DISABLE_FOOT_IK_CURVE in elke aanvalsmontage (zie
 #     setup_player_foot_ik).
 # Raakvensters sluiten voor het uitfaden; het combovenster begint na het laatste raakvenster en loopt tot het uitfaden.
+# Dichtste nadering van het bot dat raakt tot de capsule van de pop (meting van dit script, 90/150/250/300/400/600 cm):
+#   AM_Attack_01 hand_r: -38,2 / 0,5 / 15,7 / 15,7 / 15,7 / 15,7 cm (straal 30, eis hoogstens 22).
+#   AM_Attack_02 hand_l: -39,8 / -39,9 / -39,4 / -39,4 / -39,4 / -39,4 cm (straal 20, eis hoogstens 12).
+#   AM_Attack_03 foot_r van dichtbij: -22,4 / -21,8 cm (straal 20); hand_l van ver: 16,1 / 16,3 / 16,4 / 16,4 cm
+#     (straal 25, eis hoogstens 17: de krapste). Negatief: binnen de capsule.
+# De tests op de echte assets melden de afstand in de frame van de eerste treffer; die ligt altijd net onder de straal.
 ATTACKS = [
     {
         "montage": "AM_Attack_01",
@@ -143,10 +150,13 @@ DEFEAT_BLEND_IN = 0.15
 DEFEAT_BLEND_OUT = 0.5
 
 # Meting van de raakvensters. De maten zelf leest measurements() uit de standaardobjecten.
-MEASURE_START_DISTANCES = [90.0, 150.0, 250.0, 400.0]  # plus MaxWarpDistance
+MEASURE_START_DISTANCES = [90.0, 150.0, 250.0, 300.0, 400.0]  # plus MaxWarpDistance
 MEASURE_STEP = 1.0 / 120.0
 # De eerste treffer moet zoveel (s) voor het einde van zijn raakvenster vallen; anders is het venster te krap.
 HIT_MARGIN = 0.05
+# Het bot dat raakt, moet zoveel (cm) binnen de straal van zijn raakvenster komen: zijn dichtste afstand tot de capsule
+# van de pop is hoogstens straal min dit. Anders laat een kleine afwijking (warp, framestap, voet-IK) de slag missen.
+REACH_MARGIN = 8.0
 
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 asset_library = unreal.EditorAssetLibrary
@@ -415,32 +425,54 @@ def distance_to_dummy_capsule(forward, side, height, dummy_forward, sizes):
     return math.sqrt((forward - dummy_forward) ** 2 + side**2 + (height - nearest_height) ** 2) - radius
 
 
-def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes):
-    """Eerste treffer als (tijdstip, bot, einde van zijn raakvenster), of None.
-
-    De pop staat recht voor de aanvaller, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
-    aanvaller op AttackStandOffDistance van de pop eindigt (Skew Warp, benaderd als een rechte lijn)."""
+def bone_track(animation, bone, start, end):
+    """Per stap in [start, end]: (tijdstip, root, bot), in de ruimte van de mesh, zonder warp."""
     evaluation = unreal.AnimPoseEvaluationOptions()
     evaluation.set_editor_property("evaluation_type", unreal.AnimDataEvalType.RAW)
     evaluation.set_editor_property("extract_root_motion", False)
     space = unreal.AnimPoseSpaces.WORLD
-    total = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation.y
-    scale = (start_distance - sizes["stand_off"]) / total if total > 1.0 else 0.0
+    track = []
+    time = start
+    while time <= end + 1e-6:
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(animation, time, evaluation)
+        root = unreal.AnimPoseExtensions.get_bone_pose(pose, "root", space).translation
+        point = unreal.AnimPoseExtensions.get_bone_pose(pose, bone, space).translation
+        track.append((time, root, point))
+        time += MEASURE_STEP
+    return track
 
-    hits = []
-    for bone, start, end, radius in hit_windows:
-        time = start
-        while time <= end + 1e-6:
-            pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(animation, time, evaluation)
-            root = unreal.AnimPoseExtensions.get_bone_pose(pose, "root", space).translation
-            point = unreal.AnimPoseExtensions.get_bone_pose(pose, bone, space).translation
-            # De mesh van de mannequin kijkt langs +Y. De root draagt de root motion van de animatie.
-            forward = root.y * scale + (point.y - root.y)
-            if distance_to_dummy_capsule(forward, point.x, point.z, start_distance, sizes) < radius:
-                hits.append((time, bone, end))
-                break
-            time += MEASURE_STEP
-    return min(hits) if hits else None
+
+def window_distances(track, warp_scale, start_distance, sizes):
+    """Per stap: (tijdstip, afstand van het bot tot de capsule van de pop)."""
+    distances = []
+    for time, root, point in track:
+        # De mesh van de mannequin kijkt langs +Y. De root draagt de root motion van de animatie.
+        forward = root.y * warp_scale + (point.y - root.y)
+        distances.append((time, distance_to_dummy_capsule(forward, point.x, point.z, start_distance, sizes)))
+    return distances
+
+
+def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, tracks=None):
+    """De eerste treffer als dict (time, bone, end, radius, closest), of None. closest is de dichtste afstand (cm) van
+    het bot dat raakt tot de capsule, over zijn hele raakvenster.
+
+    De pop staat recht voor de aanvaller, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
+    aanvaller op AttackStandOffDistance van de pop eindigt (Skew Warp, benaderd als een rechte lijn). tracks: een
+    cache van bone_track per raakvenster, want de pose hangt niet af van de startafstand."""
+    total = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation.y
+    warp_scale = (start_distance - sizes["stand_off"]) / total if total > 1.0 else 0.0
+    tracks = {} if tracks is None else tracks
+    # De raakvensters overlappen niet: het eerste dat raakt, in volgorde van tijd, geeft de eerste treffer.
+    for bone, start, end, radius in sorted(hit_windows, key=lambda window: window[1]):
+        key = (bone, start, end)
+        if key not in tracks:
+            tracks[key] = bone_track(animation, bone, start, end)
+        distances = window_distances(tracks[key], warp_scale, start_distance, sizes)
+        hit = next((time for time, distance in distances if distance < radius), None)
+        if hit is not None:
+            closest = min(distance for _, distance in distances)
+            return {"time": hit, "bone": bone, "end": end, "radius": radius, "closest": closest}
+    return None
 
 
 def attack_montage_state(montage):
@@ -513,19 +545,29 @@ def setup_attack_montage(attack, sizes):
     # van het venster? Alleen lezen, en voor er iets gewijzigd wordt: de meting hangt alleen af van de animatie en
     # van ATTACKS.
     report = []
+    tracks = {}
     for start_distance in MEASURE_START_DISTANCES + [sizes["max_warp"]]:
-        hit = measure_first_hit(animation, attack["hit_windows"], warp_end, start_distance, sizes)
+        hit = measure_first_hit(animation, attack["hit_windows"], warp_end, start_distance, sizes, tracks)
         if hit is None:
             raise RuntimeError(
                 f"{attack['montage']} raakt de pop niet vanaf {start_distance:.0f} cm: pas de raakvensters aan"
             )
-        time, bone, window_end = hit
-        if window_end - time < HIT_MARGIN - 1e-6:
+        if hit["end"] - hit["time"] < HIT_MARGIN - 1e-6:
             raise RuntimeError(
-                f"{attack['montage']} raakt de pop vanaf {start_distance:.0f} cm pas op {time:.3f} s met {bone}, minder "
-                f"dan {HIT_MARGIN:.2f} s voor het raakvenster sluit ({window_end:.2f} s): pas de raakvensters aan"
+                f"{attack['montage']} raakt de pop vanaf {start_distance:.0f} cm pas op {hit['time']:.3f} s met "
+                f"{hit['bone']}, minder dan {HIT_MARGIN:.2f} s voor het raakvenster sluit ({hit['end']:.2f} s): pas "
+                "de raakvensters aan"
             )
-        report.append(f"{start_distance:.0f} cm: {bone} op {time:.3f} s (venster tot {window_end:.2f} s)")
+        if hit["closest"] > hit["radius"] - REACH_MARGIN + 1e-6:
+            raise RuntimeError(
+                f"{attack['montage']}: {hit['bone']} komt vanaf {start_distance:.0f} cm hoogstens {hit['closest']:.1f} "
+                f"cm van de capsule van de pop, bij straal {hit['radius']:.0f}. Dat is minder dan {REACH_MARGIN:.0f} cm "
+                "binnen de straal: pas de raakvensters aan"
+            )
+        report.append(
+            f"{start_distance:.0f} cm: {hit['bone']} op {hit['time']:.3f} s (venster tot {hit['end']:.2f} s), "
+            f"dichtst {hit['closest']:.1f} cm bij straal {hit['radius']:.0f}"
+        )
 
     desired = {
         "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", WARP_MODIFIER_CLASS, WARP_TARGET_NAME)],
@@ -758,8 +800,6 @@ def player_combat_state(blueprint):
 
 
 def setup_player(moveset):
-    # AttackMontage (de ene montage van fase 1) laat het script ongemoeid: ze staat leeg in de Blueprint en taak 4
-    # haalt de property uit de C++.
     blueprint = load(PLAYER_BLUEPRINT)
     desired = {"moveset": moveset.get_path_name()}
     if report_difference(PLAYER_BLUEPRINT, player_combat_state(blueprint), desired):

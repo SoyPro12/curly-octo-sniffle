@@ -114,9 +114,26 @@ Wat de ronde liet zien:
 - De reviewer vond iets wat de builder en de spec misten: `ClampMin` begrenst alleen het invoerveld in de editor, dus een default van nul is mogelijk.
 - De asset-guard is met acht gesimuleerde aanroepen getest (elke builder aan de verkeerde kant wordt tegengehouden, de hoofdsessie niet).
 
-Wat nog niet getest is:
+Wat toen nog niet getest was, is in fase 2 wel aan bod gekomen (zie hieronder). Alleen de testpoort op `SubagentStop` heeft nog nooit hoeven ingrijpen: de C++-builder testte telkens uit zichzelf.
 
-- De Blueprint-builder heeft nog geen asset gemaakt of gewijzigd. Er lag geen Blueprint-werk klaar, dus zijn eerste echte bouwtaak komt in fase 2.
-- De C++-builder liep in een losse sessie (`claude -p`), omdat de lopende sessie de nieuwe agentbestanden toen nog niet zag. De reviewer en de Blueprint-builder zijn wel vanuit de hoofdsessie gestart.
-- Het terugsturen van reviewpunten naar dezelfde builder met een vervolgbericht, en een builder die vastloopt en teruggeeft aan de hoofdsessie.
-- De testpoort op `SubagentStop` heeft in deze ronde niet hoeven ingrijpen: de builder testte uit zichzelf.
+## Fase 2: de eerste volledige feature
+
+Op 15 en 16 dec 2026 is roadmapfase 2 zo gebouwd ([`specs/fase-2-combo.md`](specs/fase-2-combo.md)): vier taken, elk met een review, en na elke review gingen de punten met een vervolgbericht terug naar dezelfde builder.
+
+| Taak | Wie | Uitkomst van de review | Wat de review opleverde |
+|---|---|---|---|
+| 1, combo en input buffer | `ue-cpp-builder` | Akkoord na kleine punten | Drie tests slaagden ook zonder de logica die ze moesten bewaken; een combovenster als Branching Point opende stil nooit |
+| 2, hitdetectie en de pop | `ue-cpp-builder` | Akkoord na kleine punten | Geen fout in de code; vier stukken gedrag zonder test die bijt, waaronder de sweep zelf |
+| 3, assets | `ue-blueprint-builder` | Akkoord na kleine punten | De cijfers van de builder klopten met de assets; `ABP_Unarmed` was bij een wijziging helemaal herschreven en moest voor en na vergeleken worden |
+| 4, tests op de echte assets | `ue-cpp-builder` | Akkoord na kleine punten | Niets kritieks; twee rijen van de gedragstabel hadden nog geen test, en één controle bewees haar eigen gebrek niet |
+
+Wat de rondes lieten zien:
+
+- **Reviewpunten terugsturen naar dezelfde builder werkt.** De builder houdt zijn context en verwerkt de punten in één beurt. Dat is bij elke taak gedaan.
+- **De reviewer vindt wat de builder mist, en bijna altijd in de tests.** Groene tests zeggen weinig als ze ook zonder de logica slagen. De builders schakelen sindsdien voor elke nieuwe test de logica tijdelijk uit en kijken of de test faalt, en melden welke ze zo nakeken. Dat staat nu in het agentbestand van de C++-builder.
+- **Niet elke meting is een marge.** De hoofdsessie las twee getallen uit een testrapport als krappe marges en liet de Blueprint-builder de raakvensters verruimen. Hij mat na, legde uit waarom de getallen iets anders betekenden, en veranderde niets. Een builder die een opdracht tegenspreekt met een meting, doet zijn werk.
+- **De Blueprint-builder kan echte assets maken**, met een herhaalbaar script en de toolsets van de editor. Hij mat zelf uit de animaties welk bot wanneer raakt, en keek het na in Play in Editor.
+- **De editor is het zwakke punt.** Hij liep drie keer vast bij het bewaren van één montage. De hoofdsessie start de editor, en stopt alleen een editor die ze zelf startte; wat niet bewaard was, is dan weg. Een script bewaart daarom per stap en alleen wat verschilt.
+- **Een wijziging aan een bestaande Animation Blueprint vraagt een vergelijking voor en na.** De DSL-toolset herbouwt soms het hele graph. Een losse eigenschap zet je met `SetProperties` en `SetPinValue`.
+- **De builder veranderde een instelling van Jonas' editor** om Play in Editor te kunnen meten ("Use Less CPU when in Background") en kon ze eerst niet terugzetten. Wie een instelling buiten het project verandert, zet ze in dezelfde beurt terug en meldt het.
+- **De gebruikslimiet onderbrak het werk één keer.** Omdat de stand en de volgende stap in `progress.md` stonden en elke afgeronde taak gecommit was, ging er niets verloren. Een builder of reviewer verbruikt per beurt ruwweg 0,2 tot 0,35 miljoen tokens, de Blueprint-builder met al zijn editorwerk meer.

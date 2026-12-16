@@ -17,7 +17,7 @@
 
 // De pop van deze tests is de C++-klasse zonder mesh-asset en zonder Animation Blueprint: ze speelt dus geen montages.
 // Welke montage ze zou spelen, is daarom los te testen van het afspelen. Dat de montages echt spelen op BP_TrainingDummy,
-// testen de scenario's op de echte assets (fase 2, taak 4).
+// testen de scenario's op de echte assets in RRCombatTestScene.cpp (RealComboHitsDummy, RealDummyDefeatedAndRecovers).
 
 namespace
 {
