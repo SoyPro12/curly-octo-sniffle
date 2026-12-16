@@ -1,5 +1,5 @@
 // Tests van de UAF-proef: werkt de combat van fase 1 op een personage dat Unreal Animation Framework gebruikt
-// in plaats van de Animation Blueprint? De zes combat-scenario's zijn dezelfde functies als in RRCombatComponentTests.cpp.
+// in plaats van de Animation Blueprint? De combat-scenario's zijn dezelfde functies als in RRCombatComponentTests.cpp.
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -62,8 +62,15 @@ namespace
 		FVector Foot = FVector::ZeroVector;
 	};
 
+	/** Deel van de montage (s) waarin ze op vol gewicht speelt: na het infaden en voor het uitfaden. */
+	struct FFullWeightRange
+	{
+		float Start = 0.f;
+		float End = 0.f;
+	};
+
 	/** Speelt een aanval met warp naar een pop af en neemt elke frame op. */
-	bool RecordWarpedAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, TArray<FAttackFrame>& OutFrames)
+	bool RecordWarpedAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, TArray<FAttackFrame>& OutFrames, FFullWeightRange* OutFullWeight = nullptr)
 	{
 		FCombatTestScene Scene;
 		if (!Scene.Setup(Test, CharacterClassPath) || !Test.TestNotNull(TEXT("De trainingspop spawnt"), Scene.SpawnAt(FVector2D(350.0, 250.0))))
@@ -78,7 +85,17 @@ namespace
 			return false;
 		}
 
-		const UAnimMontage* Montage = Scene.Combat->GetAttackMontage();
+		const UAnimMontage* Montage = Scene.GetFirstAttackMontage(Test);
+		if (!Montage)
+		{
+			return false;
+		}
+		if (OutFullWeight)
+		{
+			// Een frame marge aan beide kanten.
+			OutFullWeight->Start = Montage->BlendIn.GetBlendTime() + FrameTime;
+			OutFullWeight->End = Montage->GetPlayLength() - Montage->GetDefaultBlendOutTime() - FrameTime;
+		}
 		for (int32 Frame = 0; Frame < MaxAttackFrames && Scene.Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
 		{
 			Scene.TestWorld.Tick(1, FrameTime);
@@ -111,11 +128,11 @@ namespace
 		int32 ComparedPoses = 0;
 	};
 
-	FPoseDifference ComparePoses(const TArray<FAttackFrame>& ExpectedFrames, const TArray<FAttackFrame>& ActualFrames)
+	/** Houdingen tellen alleen in FullWeight: daar bepaalt alleen de montage de houding, en staat de voet-IK van ABP_Unarmed uit. */
+	FPoseDifference ComparePoses(const TArray<FAttackFrame>& ExpectedFrames, const TArray<FAttackFrame>& ActualFrames, const FFullWeightRange& FullWeight)
 	{
-		// De montage faadt 0,25 s in en vanaf 0,85 s weer uit. Daartussen bepaalt alleen de montage de houding.
-		constexpr float FullWeightStart = 0.3f;
-		constexpr float FullWeightEnd = 0.8f;
+		const float FullWeightStart = FullWeight.Start;
+		const float FullWeightEnd = FullWeight.End;
 
 		FPoseDifference Difference;
 		const int32 FrameCount = FMath::Min(ExpectedFrames.Num(), ActualFrames.Num());
@@ -142,6 +159,20 @@ namespace
 		return Difference;
 	}
 
+	/** Bekken van het personage in rust, ten opzichte van de mesh-component, na een seconde stilstaan op de vloer. */
+	bool MeasurePelvisAtRest(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, FVector& OutPelvis)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		AlwaysRefreshBones(*Scene.Player);
+		Scene.TestWorld.Tick(60, FrameTime);
+		OutPelvis = BoneLocation(*Scene.Player, PelvisBone);
+		return true;
+	}
+
 	struct FNotifyCounts
 	{
 		int32 Notify = 0;
@@ -160,7 +191,12 @@ namespace
 		}
 
 		// De kopie en haar notifies hangen aan niets vast. De sterke verwijzing houdt ze in leven als de wereld tijdens het tikken opruimt.
-		const TStrongObjectPtr<UAnimMontage> MontageKeeper(DuplicateObject<UAnimMontage>(Scene.Combat->GetAttackMontage(), GetTransientPackage()));
+		const UAnimMontage* Source = Scene.GetFirstAttackMontage(Test);
+		if (!Source)
+		{
+			return false;
+		}
+		const TStrongObjectPtr<UAnimMontage> MontageKeeper(DuplicateObject<UAnimMontage>(Source, GetTransientPackage()));
 		UAnimMontage* Montage = MontageKeeper.Get();
 		if (!Test.TestNotNull(TEXT("De aanvalsmontage is te kopiëren"), Montage))
 		{
@@ -262,15 +298,150 @@ bool FRRUAFProefSkipsDefeatedTargetTest::RunTest(const FString& Parameters)
 	return AttackSkipsDefeatedTarget(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboChainsStepsTest, "RobotRoguelite.UAFProef.Attack.ComboChainsSteps", RRUAFProefTestFlags)
+bool FRRUAFProefComboChainsStepsTest::RunTest(const FString& Parameters)
+{
+	return ComboChainsSteps(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboBufferedPressWaitsForWindowTest, "RobotRoguelite.UAFProef.Attack.ComboBufferedPressWaitsForWindow", RRUAFProefTestFlags)
+bool FRRUAFProefComboBufferedPressWaitsForWindowTest::RunTest(const FString& Parameters)
+{
+	return ComboBufferedPressWaitsForWindow(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboStalePressExpiresTest, "RobotRoguelite.UAFProef.Attack.ComboStalePressExpires", RRUAFProefTestFlags)
+bool FRRUAFProefComboStalePressExpiresTest::RunTest(const FString& Parameters)
+{
+	return ComboStalePressExpires(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboContinuesAfterAttackEndsTest, "RobotRoguelite.UAFProef.Attack.ComboContinuesAfterAttackEnds", RRUAFProefTestFlags)
+bool FRRUAFProefComboContinuesAfterAttackEndsTest::RunTest(const FString& Parameters)
+{
+	return ComboContinuesAfterAttackEnds(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboBufferedInAirTest, "RobotRoguelite.UAFProef.Attack.ComboBufferedInAir", RRUAFProefTestFlags)
+bool FRRUAFProefComboBufferedInAirTest::RunTest(const FString& Parameters)
+{
+	return ComboBufferedInAir(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboSameMontageTwiceTest, "RobotRoguelite.UAFProef.Attack.ComboSameMontageTwice", RRUAFProefTestFlags)
+bool FRRUAFProefComboSameMontageTwiceTest::RunTest(const FString& Parameters)
+{
+	return ComboSameMontageTwice(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefComboInterruptionTest, "RobotRoguelite.UAFProef.Attack.ComboInterruptionClosesWindowAndBuffer", RRUAFProefTestFlags)
+bool FRRUAFProefComboInterruptionTest::RunTest(const FString& Parameters)
+{
+	return ComboInterruptionClosesWindowAndBuffer(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefMovesetMissingTest, "RobotRoguelite.UAFProef.Attack.MovesetMissingStartsNothing", RRUAFProefTestFlags)
+bool FRRUAFProefMovesetMissingTest::RunTest(const FString& Parameters)
+{
+	return MovesetMissingStartsNothing(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefAttackChoiceByTargetDistanceTest, "RobotRoguelite.UAFProef.Attack.AttackChoiceByTargetDistance", RRUAFProefTestFlags)
+bool FRRUAFProefAttackChoiceByTargetDistanceTest::RunTest(const FString& Parameters)
+{
+	return AttackChoiceByTargetDistance(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitDamagesTargetOnceTest, "RobotRoguelite.UAFProef.Attack.HitDamagesTargetOnce", RRUAFProefTestFlags)
+bool FRRUAFProefHitDamagesTargetOnceTest::RunTest(const FString& Parameters)
+{
+	return HitDamagesTargetOnce(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitTwoTargetsInPathTest, "RobotRoguelite.UAFProef.Attack.HitTwoTargetsInPath", RRUAFProefTestFlags)
+bool FRRUAFProefHitTwoTargetsInPathTest::RunTest(const FString& Parameters)
+{
+	return HitTwoTargetsInPath(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitNextSwingHitsAgainTest, "RobotRoguelite.UAFProef.Attack.HitNextSwingHitsAgain", RRUAFProefTestFlags)
+bool FRRUAFProefHitNextSwingHitsAgainTest::RunTest(const FString& Parameters)
+{
+	return HitNextSwingHitsAgain(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitStopsAfterInterruptionTest, "RobotRoguelite.UAFProef.Attack.HitStopsAfterInterruption", RRUAFProefTestFlags)
+bool FRRUAFProefHitStopsAfterInterruptionTest::RunTest(const FString& Parameters)
+{
+	return HitStopsAfterInterruption(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitMeshRefreshesBonesTest, "RobotRoguelite.UAFProef.Attack.HitMeshRefreshesBonesDuringAttack", RRUAFProefTestFlags)
+bool FRRUAFProefHitMeshRefreshesBonesTest::RunTest(const FString& Parameters)
+{
+	return HitMeshRefreshesBonesDuringAttack(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitSweepBridgesLargeStepTest, "RobotRoguelite.UAFProef.Attack.HitSweepBridgesLargeStep", RRUAFProefTestFlags)
+bool FRRUAFProefHitSweepBridgesLargeStepTest::RunTest(const FString& Parameters)
+{
+	return HitSweepBridgesLargeStep(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitWindowClosesAtItsEndTest, "RobotRoguelite.UAFProef.Attack.HitWindowClosesAtItsEnd", RRUAFProefTestFlags)
+bool FRRUAFProefHitWindowClosesAtItsEndTest::RunTest(const FString& Parameters)
+{
+	return HitWindowClosesAtItsEnd(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitSweepStopsWhenAttackEndsTest, "RobotRoguelite.UAFProef.Attack.HitSweepStopsWhenAttackEnds", RRUAFProefTestFlags)
+bool FRRUAFProefHitSweepStopsWhenAttackEndsTest::RunTest(const FString& Parameters)
+{
+	return HitSweepStopsWhenAttackEnds(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealMovesetIsCompleteTest, "RobotRoguelite.UAFProef.Attack.RealMovesetIsComplete", RRUAFProefTestFlags)
+bool FRRUAFProefRealMovesetIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RealMovesetIsComplete(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealComboHitsDummyTest, "RobotRoguelite.UAFProef.Attack.RealComboHitsDummy", RRUAFProefTestFlags)
+bool FRRUAFProefRealComboHitsDummyTest::RunTest(const FString& Parameters)
+{
+	return RealComboHitsDummy(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealDummyDefeatedAndRecoversTest, "RobotRoguelite.UAFProef.Attack.RealDummyDefeatedAndRecovers", RRUAFProefTestFlags)
+bool FRRUAFProefRealDummyDefeatedAndRecoversTest::RunTest(const FString& Parameters)
+{
+	return RealDummyDefeatedAndRecovers(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealThirdStrikeBoneByDistanceTest, "RobotRoguelite.UAFProef.Attack.RealThirdStrikeBoneByDistance", RRUAFProefTestFlags)
+bool FRRUAFProefRealThirdStrikeBoneByDistanceTest::RunTest(const FString& Parameters)
+{
+	// Het UAF-personage heeft geen voet-IK: de trap raakt hier ook zonder de curve DisableFootIK.
+	return RealThirdStrikeBoneByDistance(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealFirstStrikeNearMaxWarpDistanceTest, "RobotRoguelite.UAFProef.Attack.RealFirstStrikeHitsNearMaxWarpDistance", RRUAFProefTestFlags)
+bool FRRUAFProefRealFirstStrikeNearMaxWarpDistanceTest::RunTest(const FString& Parameters)
+{
+	return RealFirstStrikeHitsNearMaxWarpDistance(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {
 	// Drie keer dezelfde aanval: op UAF, op een Animation Blueprint die hetzelfde doet als de anim tree (blend space en
-	// montageslot), en op het personage van de game, dat daarbovenop een Control Rig voor voet-IK heeft.
+	// montageslot), en op het personage van de game, dat daarbovenop een Control Rig voor voet-IK heeft. Die voet-IK staat
+	// tijdens een aanval uit via de curve DisableFootIK in de montage, dus op vol gewicht moet ook dat personage gelijk zijn.
 	TArray<FAttackFrame> UAFFrames;
 	TArray<FAttackFrame> ComparisonFrames;
 	TArray<FAttackFrame> GameFrames;
-	if (!RecordWarpedAttack(*this, UAFCharacterClassPath, UAFFrames)
+	FFullWeightRange FullWeight;
+	if (!RecordWarpedAttack(*this, UAFCharacterClassPath, UAFFrames, &FullWeight)
 		|| !RecordWarpedAttack(*this, UAFComparisonCharacterClassPath, ComparisonFrames)
 		|| !RecordWarpedAttack(*this, PlayerCharacterClassPath, GameFrames))
 	{
@@ -280,8 +451,8 @@ bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("De aanval duurt op UAF even lang als met de vergelijkbare Animation Blueprint"), UAFFrames.Num(), ComparisonFrames.Num());
 	TestEqual(TEXT("De aanval duurt op UAF even lang als op het personage van de game"), UAFFrames.Num(), GameFrames.Num());
 
-	const FPoseDifference Comparison = ComparePoses(ComparisonFrames, UAFFrames);
-	const FPoseDifference Game = ComparePoses(GameFrames, UAFFrames);
+	const FPoseDifference Comparison = ComparePoses(ComparisonFrames, UAFFrames, FullWeight);
+	const FPoseDifference Game = ComparePoses(GameFrames, UAFFrames, FullWeight);
 
 	double MaxRootOffset = 0.0;
 	double MaxHandTravel = 0.0;
@@ -291,10 +462,11 @@ bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 		MaxHandTravel = FMath::Max(MaxHandTravel, FVector::Dist(Frame.Hand, UAFFrames[0].Hand));
 	}
 
+	AddInfo(FString::Printf(TEXT("Houdingen vergeleken van %.3f tot %.3f s in de montage."), FullWeight.Start, FullWeight.End));
 	AddInfo(FString::Printf(TEXT("UAF tegenover de vergelijkbare Animation Blueprint: plaats %.2f cm, draaiing %.2f graden, montage %.3f s. Houding over %d frames: hand %.2f, hoofd %.2f, bekken %.2f, voet %.2f cm."),
 		Comparison.Location, Comparison.Yaw, Comparison.MontagePosition, Comparison.ComparedPoses, Comparison.Hand, Comparison.Head, Comparison.Pelvis, Comparison.Foot));
-	AddInfo(FString::Printf(TEXT("UAF tegenover het personage van de game (met voet-IK): plaats %.2f cm, draaiing %.2f graden. Houding: hand %.2f en hoofd %.2f cm ten opzichte van het bekken, bekken %.2f, voet %.2f cm."),
-		Game.Location, Game.Yaw, Game.HandFromPelvis, Game.HeadFromPelvis, Game.Pelvis, Game.Foot));
+	AddInfo(FString::Printf(TEXT("UAF tegenover het personage van de game (voet-IK uit tijdens de aanval): plaats %.2f cm, draaiing %.2f graden. Houding over %d frames: hand %.2f en hoofd %.2f cm ten opzichte van het bekken, bekken %.2f, voet %.2f cm."),
+		Game.Location, Game.Yaw, Game.ComparedPoses, Game.HandFromPelvis, Game.HeadFromPelvis, Game.Pelvis, Game.Foot));
 
 	// De root motion verplaatst de capsule. Zou UAF ze ook in de pose laten zitten, dan liep de mesh voor de capsule uit.
 	TestTrue(TEXT("Het root-bot van het UAF-personage blijft onder de capsule"), MaxRootOffset < 1.0);
@@ -310,10 +482,26 @@ bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Het bekken staat op dezelfde plek"), Comparison.Pelvis < 1.0);
 	TestTrue(TEXT("De voet staat op dezelfde plek"), Comparison.Foot < 1.0);
 
-	// Het personage van de game zet met voet-IK de voeten op de grond en laat daarvoor het bekken zakken. Het pad en het
-	// bovenlichaam ten opzichte van het bekken moeten gelijk zijn; het verschil in bekken en voeten wordt alleen gemeld.
+	// Tijdens de aanval zet de curve DisableFootIK de voet-IK van het personage van de game uit. Op vol gewicht staat het
+	// dan net zo als het UAF-personage, ook bekken en voeten.
+	TestTrue(TEXT("Er zijn houdingen op vol gewicht vergeleken met het personage van de game"), Game.ComparedPoses > 10);
 	TestTrue(TEXT("Het UAF-personage volgt hetzelfde pad als het personage van de game"), Game.Location < 1.0 && Game.Yaw < 1.0);
 	TestTrue(TEXT("Hand en hoofd staan ten opzichte van het bekken waar ze bij het personage van de game staan"), Game.HandFromPelvis < 1.0 && Game.HeadFromPelvis < 1.0);
+	TestTrue(TEXT("Tijdens de aanval staat het bekken waar het bij het personage van de game staat"), Game.Pelvis < 1.0);
+	TestTrue(TEXT("Tijdens de aanval staat de voet waar hij bij het personage van de game staat"), Game.Foot < 1.0);
+
+	// Buiten een aanval werkt de voet-IK wel: ze zet de voeten op de grond en laat daarvoor het bekken zakken. Het
+	// vergelijkingspersonage doet hetzelfde zonder voet-IK.
+	FVector GamePelvisAtRest;
+	FVector ComparisonPelvisAtRest;
+	if (!MeasurePelvisAtRest(*this, PlayerCharacterClassPath, GamePelvisAtRest) || !MeasurePelvisAtRest(*this, UAFComparisonCharacterClassPath, ComparisonPelvisAtRest))
+	{
+		return false;
+	}
+	const double PelvisDropAtRest = ComparisonPelvisAtRest.Z - GamePelvisAtRest.Z;
+	AddInfo(FString::Printf(TEXT("In rust staat het bekken met ABP_Unarmed %.2f cm lager dan bij het vergelijkingspersonage (%.2f tegenover %.2f cm)."),
+		PelvisDropAtRest, GamePelvisAtRest.Z, ComparisonPelvisAtRest.Z));
+	TestTrue(TEXT("In rust laat de voet-IK van ABP_Unarmed het bekken minstens 2 cm zakken"), PelvisDropAtRest >= 2.0);
 
 	return true;
 }

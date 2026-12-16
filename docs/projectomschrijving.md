@@ -157,7 +157,8 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
-- **Animaties uit bestaande bronnen** om te beginnen: Mixamo, gratis assets op Fab en Epic's Game Animation Sample Project.
+- **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt.
+- **Bestaande animaties** blijven bruikbaar: de aanvallen en reacties uit de Third Person-template (fase 2 begint ermee), packs uit Jonas' Fab-bibliotheek, Mixamo en Epic's Game Animation Sample Project. Een animatie vervangen is één regel in de moveset, dus de code wacht niet op de keuze.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
 
@@ -178,11 +179,11 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 
 ### Combatlogica
 
-- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget`.
+- **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget` en verwerken een treffer zelf (`ReceiveHit`), zodat een vijand met een schild later zelf beslist wat een slag doet.
 - **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
-- **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt.
-- **Hitdetectie**: tijdens het raakvenster een sphere trace tussen sockets op het wapen of de vuist, met een lijst van al geraakte vijanden om dubbele schade te vermijden.
-- **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code.
+- **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt. Sinds fase 2: een druk blijft 0,4 s geldig en wordt gebruikt wanneer het combovenster opent, de aanval afloopt of het personage landt.
+- **Hitdetectie**: tijdens het raakvenster een sphere sweep langs een bot of socket op het wapen, de vuist of de voet, van de vorige naar de huidige plek, met een lijst van al geraakte doelwitten om dubbele schade te vermijden. Het raakvenster is een notify state in de montage (sinds fase 2).
+- **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code. Sinds fase 2 is dat `URRMoveset`: een combo is een lijst stappen, en elke stap een lijst aanvallen met montage, schade en voorwaarden.
 - **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
 - **Levenspunten**: `URRHealthComponent` houdt de levenspunten bij van alles wat geraakt kan worden. Elke wijziging loopt via één functie en wordt gemeld (ook vanuit Blueprint), zodat UI, hit-reacties en de GameMode luisteren in plaats van zelf te rekenen. Het patroon komt uit Tom Looman's Action Roguelike (zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md)).
 - **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
@@ -206,7 +207,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | Fase | Naam | Inhoud | Status |
 |---|---|---|---|
 | 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
-| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Gepland |
+| 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Klaar (16 dec 2026), zie [spec](specs/fase-2-combo.md) |
 | 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Gepland |
 | 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
 | 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
@@ -228,6 +229,16 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - UAF-proef (15 dec 2026): `BP_UAFProefCharacter` in `/Game/UAFProef` is hetzelfde personage op Unreal Animation Framework. De zes combat-tests draaien op beide personages, plus vier tests voor de proef zelf: 23 Automation Tests in totaal. Verslag en advies: [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - De belichting staat nog op de standaard van de template (Lumen). Het omschakelen naar baked lighting gebeurt wanneer de eerste echte arena komt.
 
+### Wat er staat na fase 2
+
+- Drie keer tikken op de aanvalsknop geeft drie verschillende slagen na elkaar: een rechtse hoek, een linkse stoot, en een hoge trap gevolgd door een uitval met een stoot. Elke slag kiest opnieuw een doelwit en warpt ernaartoe. Na de derde begint de reeks opnieuw.
+- Wie te vroeg drukt, verliest zijn input niet: de volgende slag start zodra het combovenster van de lopende slag opent, of wanneer het personage vrij wordt of landt.
+- Een slag die de trainingspop raakt, kost haar levenspunten (10, 10 en 20 van de 100). De pop speelt een reactie, zakt in bij nul en staat na 3 seconden weer recht.
+- De aanvallen staan als data in `DA_Moveset_Unarmed`. Elke aanvalsmontage heeft een warp-venster, een of meer raakvensters, een combovenster en de curve `DisableFootIK`, die de voet-IK tijdens de aanval uitzet. De assets zijn gemaakt met `Tools/EditorScripts/fase2_assets.py`.
+- Sweeps, treffers, de buffer en de combostap staan in de Visual Logger (categorie `LogRRCombat`).
+- De combat-tests draaien op het personage met de Animation Blueprint en op het UAF-proefpersonage. Het aantal Automation Tests in totaal staat in de [spec](specs/fase-2-combo.md#tests).
+- Bekende grenzen: de animaties komen uit de template. De pop zakt voorover in maar ligt niet neer, haar reacties hebben een geweerhouding, en de eerste slag raakt van ver pas laat. Dat zijn de eerste kandidaten voor eigen animaties (zie [Animatie](#animatie)).
+
 ### Hulpmiddelen per fase
 
 Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen).
@@ -238,7 +249,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
-| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | XM3 Combat Animations Pack #01 of Mixamo als de drie slagen uit de template niet volstaan |
+| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting. De drie slagen uit de template als eerste animaties | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | Een proef met Guided Animation (Kimodo) na deze fase: één eigen aanval in de combo. Een Fab-pack blijft een optie |
 | 3 Doelselectie | Pose Warping, socket als warp-punt (5.9) | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
@@ -246,7 +257,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 | 7 Robotprogressie | Pose Search (Motion Matching) en Chooser. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
-| 10 Eindbaas | Guided Animation (5.9, experimenteel) voor eigen baasanimaties | | Markerless Motion Capture (beta, gratis) om eigen bewegingen op te nemen |
+| 10 Eindbaas | Guided Animation en Markerless Motion Capture voor eigen baasanimaties, als de proef na fase 2 goed uitvalt | | |
 
 ## Open vragen
 

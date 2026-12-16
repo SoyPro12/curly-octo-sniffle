@@ -56,3 +56,40 @@
 - Advies in `docs/specs/uaf-proef.md`: niet overstappen in fase 2 of 3, proefpersonage en tests laten meelopen, tweede proef bij fase 7.
 - Opgeleverd als PR 10 (`claude/project-thread-2rlpd0`). Vault bijgewerkt: nieuwe notities `Techniek/UAF-proef` en `Open vragen/UAF of Animation Blueprint`, plus Logboek, hub, UE 5.9, Hulpmiddelen, Animatie en fase 7. Lint: 0 problemen.
 - Jonas heeft beslist (15 dec 2026): nu nog niet overstappen op UAF, later wel. Het moment ligt nog niet vast. Vastgelegd in de spec, de projectomschrijving, de UE 5.9-notes, de hulpmiddelen, `CLAUDE.md` en de vault.
+
+## 15 dec 2026 – fase 2, Combo
+
+- Gelezen: projectomschrijving, werkwijze, Fab-catalogus, UE 5.9-notes, de combat-code, de tests en de vault. In het geheugen stond nog geen werk aan fase 2.
+- In de engine-bron nagekeken voor de spec: `ACharacter::Landed` komt voor de bewegingsmodus op lopen staat, een `ACharacter`-mesh staat op `AlwaysTickPose`, een notify kent zijn montage-instantie (`FAnimNotifyMontageInstanceContext`), en `UE_VLOG_WORLDTEXT` bestaat.
+- Spec geschreven: `docs/specs/fase-2-combo.md`, vier taken (twee keer C++, de assets, en tests op de echte assets met het opruimen van `AttackMontage`).
+- Fab: geen pack toegevoegd. De drie slagen en de reacties komen uit de template; Flexible Combat System staat als open vraag voor Jonas in de spec.
+- Taak 1 (moveset, combo, input buffer) is gebouwd door `ue-cpp-builder`: build geslaagd, 44 van 44 tests groen volgens zijn rapport (24 bestaande, 20 nieuwe). De C++ staat ongecommit in de werkmap, in afwachting van de review.
+- Review van taak 1 door `ue-qa-reviewer` gestart. De hoofdsessie las de diff: geen bezwaren. Punt voor later: een onderbroken aanval laat de combo nu nog 0,4 s doorlopen; fase 4 beslist of een treffer de combo breekt.
+- Jonas over animaties (15 dec 2026): packs en template-animaties mogen, en daarnaast maken we zelf animaties met Guided Animation (Kimodo), Markerless Motion Capture, later QuickMagic, en Cascadeur. Hij gaf zijn ja voor een proef met Kimodo na fase 2 (plugins aanzetten, ruim 16 GB downloaden); het Hugging Face-token zet hij zelf. Vastgelegd in de docs, de vault en het geheugen.
+- **Hervatten na een onderbreking:** kijk of het rapport van de reviewer er is. Zo niet: draai `Tools/build-and-test.ps1` (verwacht 44 groen) en start `ue-qa-reviewer` opnieuw voor taak 1 (ongecommitte wijzigingen in `Source/` tegen HEAD). Na akkoord: commit taak 1, dan taak 2 uit de spec naar `ue-cpp-builder`.
+- Review taak 1: "Akkoord na kleine punten" (eigen run van de reviewer: 44 van 44). De punten gingen met een vervolgbericht terug naar dezelfde builder: drie tests aangescherpt (hij toonde met tijdelijke mutaties dat ze nu falen zonder de logica), het combovenster werkt ook als Branching Point, en de tests lezen hun montage uit de moveset. Eigen run van de hoofdsessie daarna: 44 van 44 groen. Taak 1 gecommit.
+- Rechtgezet in de spec na de review: een onderbroken montage vuurt in 5.9 geen notifies meer af (alleen nog het einde van een open venster), en de melding dat de vorige montage uitfaadt komt alleen binnen `Montage_Play` buiten de animatie-update.
+- **Hervatten na een onderbreking:** taak 2 uit de spec (hitdetectie en de pop) loopt bij `ue-cpp-builder` of moet opnieuw gestart worden; kijk naar `git status --short Source`.
+- Taak 2 (hitdetectie en de pop) gebouwd door `ue-cpp-builder`: 57 van 57 groen. Review: "Akkoord na kleine punten", geen fout in de code, wel vier stukken gedrag zonder test die bijt (de sweep tussen twee updates, het gewone sluiten van een raakvenster, montages op de pop, het afbreken van een sweep). Terug naar dezelfde builder; hij toonde met acht mutaties dat de nieuwe tests falen zonder de logica. Eigen run van de hoofdsessie: 64 van 64 groen. Taak 2 gecommit.
+- Meting voor taak 3: in `AM_Attack_01` komt de vuist (`hand_r`) pas rond 0,8 s bij de pop; de standaardstraal van 20 cm is krap. In de spec gezet.
+- **Hervatten na een onderbreking:** taak 3 (assets in de editor) vraagt een open editor met RobotRoguelite. Start hem zonder `-log`, wacht op poort 8000, en start dan één `ue-blueprint-builder`.
+
+## 16 dec 2026 – fase 2, taak 3 (assets)
+
+- `ue-blueprint-builder` maakte zijn eerste echte assets: `AM_Attack_02` en `_03`, raak- en combovensters in de drie aanvalsmontages, `DA_Moveset_Unarmed`, `ABP_TrainingDummy`, twee reactie- en vier nederlaagmontages, en `BP_TrainingDummy` en `BP_ThirdPersonCharacter` bijgewerkt. Script: `Tools/EditorScripts/fase2_assets.py`.
+- De editor liep drie keer vast bij het bewaren van `AM_HitReact_Back`. De hoofdsessie stopte en herstartte hem telkens (ze had hem zelf gestart). Omweg: het script vergelijkt eerst en bewaart alleen wat verschilt. Oorzaak onbekend, zie `findings.md`.
+- In Play in Editor gezien door de builder en nog eens door de reviewer: drie tikken geven drie slagen die elk raken (100, 90, 80, 60), een te vroege druk geeft toch de volgende slag, de pop reageert, zakt in en staat na 3 s weer recht op haar plek.
+- De voet-IK van `ABP_Unarmed` hield de trap van slag 3 tegen. Opgelost met data: een curve `DisableFootIK` in de aanvalsmontages en de alpha van de Control Rig-node uit die curve. Voor en na naast elkaar gelegd met de DSL: alleen die node verschilt. Lopen, rennen, springen, vallen en landen nagekeken in Play in Editor.
+- Review: "Akkoord na kleine punten", alle cijfers van de builder kloppen met de assets. Punten verwerkt: `ABP_Unarmed` bewezen ongewijzigd buiten de voet-IK, raakvenster van slag 1 naar straal 30 met een marge in de meting, het script robuuster, `fase1_assets.py` herhaalbaar.
+- Eigen headless run van de hoofdsessie op de definitieve assets: 64 van 64 groen. Taak 3 gecommit.
+- Bekende grenzen, in de spec: de pop zakt in maar ligt niet, de reacties hebben een geweerhouding, slag 1 raakt van ver pas laat.
+- **Hervatten na een onderbreking:** taak 4 (tests op de echte assets, `AttackMontage` weg) bij `ue-cpp-builder`; de editor moet dicht zijn.
+
+## 16 dec 2026 – fase 2, taak 4 en afronding
+
+- Taak 4 door `ue-cpp-builder`: `AttackMontage` en de terugval uit de C++, vijf scenario's op de echte assets op beide personages, en `PoseMatchesAnimBlueprint` uitgebreid (tijdens een aanval 0,00 cm verschil in bekken en voet, in rust staat het bekken met `ABP_Unarmed` 3 cm lager).
+- De hoofdsessie las de 18,0 en 23,7 cm uit de tests van slag 3 als krappe marges. Dat was fout: het is de afstand in de frame van de eerste treffer, en die ligt altijd net onder de straal. De Blueprint-builder mat na (de voet komt 22 cm binnen de capsule) en veranderde geen straal. Het assetscript eist nu wel 8 cm marge.
+- Review van taak 4 en van de fase als geheel: "Akkoord na kleine punten", niets kritieks. Zeven kleine punten verwerkt door dezelfde builder: tests voor een ontbrekende moveset en voor de aanvalskeuze met twee opties in één stap, een juistere logmelding, en scherpere controles.
+- Eindrun van de hoofdsessie, headless: 78 van 78 groen.
+- Open na fase 2: de proef met Guided Animation (Kimodo). Jonas zet het Hugging Face-token.
+- Opgeleverd als PR 12 (`claude/project-thread-5ttu7x`). Vault bijgewerkt: Logboek, hub, fase 2 (status klaar), Combatlogica, Subagents, Architectuur en Animatie. Lint: 0 problemen op 56 pagina's.

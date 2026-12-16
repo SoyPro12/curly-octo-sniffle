@@ -4,6 +4,22 @@
 #include "UObject/Interface.h"
 #include "RRCombatTarget.generated.h"
 
+/** Eén treffer van een slag op een doelwit. Het doelwit beslist zelf wat de slag doet (zie IRRCombatTarget::ReceiveHit). */
+struct FRRHitInfo
+{
+	/** Wie slaat. Komt als instigator in de meldingen van de levenspunten. */
+	TWeakObjectPtr<AActor> Instigator;
+
+	/** Schade van de aanval, uit de moveset. */
+	float Damage = 0.f;
+
+	/** Horizontale richting waarin de slag beweegt, van de aanvaller naar het doelwit, met lengte 1. */
+	FVector StrikeDirection = FVector::ForwardVector;
+
+	/** Plek in de wereld waar de slag het doelwit raakt. */
+	FVector HitLocation = FVector::ZeroVector;
+};
+
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
 class URRCombatTarget : public UInterface
 {
@@ -27,4 +43,11 @@ public:
 	 * Vijanden en klonen gebruiken hetzelfde combat-component als de speler, dus het doelwit beslist wie het mag aanvallen.
 	 */
 	virtual bool CanBeTargetedBy(const AActor& Attacker) const { return true; }
+
+	/**
+	 * Een slag raakt dit doelwit. Het doelwit verwerkt hem zelf: schade, een reactie, of later een blok met een schild.
+	 * De aanvaller weet daar niets van; hij roept dit één keer per slag op elk doelwit dat hij raakt.
+	 * @return true als de slag aankwam.
+	 */
+	virtual bool ReceiveHit(const FRRHitInfo& Hit) = 0;
 };

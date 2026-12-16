@@ -116,5 +116,5 @@ void ARRPlayerCharacter::DoJumpEnd()
 
 void ARRPlayerCharacter::DoAttack()
 {
-	Combat->TryAttack();
+	Combat->RequestAttack();
 }

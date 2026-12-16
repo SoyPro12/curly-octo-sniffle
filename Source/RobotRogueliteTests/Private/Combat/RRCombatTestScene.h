@@ -1,14 +1,19 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Animation/AnimTypes.h"
 #include "Combat/RRTrainingDummy.h"
 #include "RRTestWorld.h"
+#include "Templates/Function.h"
+#include "UObject/StrongObjectPtr.h"
 
 class ARRPlayerCharacter;
 class FAutomationTestBase;
 class UAnimInstance;
+class UAnimMontage;
 class UMotionWarpingComponent;
 class URRCombatComponent;
+class URRMoveset;
 
 namespace RRCombatTest
 {
@@ -21,12 +26,21 @@ namespace RRCombatTest
 	/** Proefpersonage met een Animation Blueprint die precies doet wat de anim tree van de UAF-proef doet, zonder voet-IK. */
 	extern const TCHAR* const UAFComparisonCharacterClassPath;
 
+	/** De trainingspop van de game, met ABP_TrainingDummy, reactie- en nederlaagmontages en RecoverDelay. */
+	extern const TCHAR* const TrainingDummyClassPath;
+
+	/** Curve in de aanvalsmontages die de voet-IK van ABP_Unarmed uitzet. */
+	extern const FName DisableFootIKCurveName;
+
 	constexpr float FrameTime = 1.f / 60.f;
 	constexpr int32 MaxAttackFrames = 600;
 
 	/** Wereld met een vloer en een spelerspersonage op de oorsprong, kijkend langs +X en klaar om aan te vallen. */
 	struct FCombatTestScene
 	{
+		/** Montages en movesets die de test zelf maakt. Ze hangen aan niets vast; dit houdt ze in leven zolang de scène bestaat. */
+		TArray<TStrongObjectPtr<UObject>> TestObjects;
+
 		FRRTestWorld TestWorld;
 		ARRPlayerCharacter* Player = nullptr;
 		URRCombatComponent* Combat = nullptr;
@@ -41,10 +55,41 @@ namespace RRCombatTest
 			return TestWorld.SpawnActor<ActorType>(ActorType::StaticClass(), FVector(Location2D.X, Location2D.Y, GetPlayerHeight()));
 		}
 
+		/** Spawnt de echte BP_TrainingDummy, kijkend naar Yaw (graden). Null, met een testfout, als de Blueprint niet laadt. */
+		ARRTrainingDummy* SpawnTrainingDummyAt(FAutomationTestBase& Test, const FVector2D& Location2D, double Yaw);
+
 		UAnimInstance* GetAnimInstance() const;
 
 		/** Tikt tot het personage weer vrij is. @return false als de aanval niet binnen de limiet afloopt. */
 		bool TickUntilFree();
+
+		/** Tikt frame per frame tot Condition klopt. @return false als dat niet binnen MaxFrames gebeurt. */
+		bool TickUntil(TFunctionRef<bool()> Condition, int32 MaxFrames = MaxAttackFrames);
+
+		/** Tikt zo veel frames als nodig om Seconds te laten verstrijken. */
+		void TickSeconds(float Seconds);
+
+		/** De eerste aanvalsmontage uit de moveset van het personage (stap 0, eerste aanval), of null. */
+		UAnimMontage* FindFirstAttackMontage() const;
+
+		/** Zoals FindFirstAttackMontage, maar met een testfout als de montage ontbreekt. */
+		UAnimMontage* GetFirstAttackMontage(FAutomationTestBase& Test) const;
+
+		/**
+		 * Kopie van de eerste aanvalsmontage van het personage, zonder zijn eigen combo- en raakvensters.
+		 * Met een venster krijgt de kopie één combovenster van WindowStart tot WindowEnd (s), met het gegeven tick type.
+		 */
+		UAnimMontage* MakeAttackMontage();
+		UAnimMontage* MakeAttackMontage(float WindowStart, float WindowEnd, EMontageNotifyTickType::Type TickType = EMontageNotifyTickType::Queued);
+
+		/** Voegt aan Montage een raakvenster toe van WindowStart tot WindowEnd (s), dat SocketName volgt met een bol van Radius cm. */
+		void AddHitWindow(UAnimMontage& Montage, float WindowStart, float WindowEnd, FName SocketName, float Radius, EMontageNotifyTickType::Type TickType = EMontageNotifyTickType::Queued);
+
+		/** Zet een moveset met één stap per montage, zonder voorwaarden, op het combat-component. */
+		URRMoveset* UseMoveset(const TArray<UAnimMontage*>& StepMontages);
+
+		/** Zoals hierboven, met de schade van elke stap. Damages heeft evenveel waarden als StepMontages. */
+		URRMoveset* UseMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages);
 
 	private:
 		double GetPlayerHeight() const;
@@ -79,4 +124,96 @@ namespace RRCombatTest
 
 	/** Een verslagen pop is geen doelwit meer. */
 	bool AttackSkipsDefeatedTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 2: combo en input buffer. De scenario's bouwen hun eigen moveset met combovensters op gekende tijdstippen.
+
+	/** Drie keer drukken in het combovenster geeft stap 0, 1, 2 en weer 0, elk met de montage van die stap. */
+	bool ComboChainsSteps(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een druk voor het venster start de volgende stap pas als het venster opent; die vervolgslag warpt opnieuw naar de pop. */
+	bool ComboBufferedPressWaitsForWindow(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een druk die ouder is dan InputBufferDuration wanneer het venster opent, start niets. */
+	bool ComboStalePressExpires(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Zonder combovenster: een gebufferde druk start de volgende stap als de aanval afloopt; binnen ComboResetDelay gaat de combo verder, daarna niet. */
+	bool ComboContinuesAfterAttackEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een druk in de lucht start de aanval bij de landing, en niet als de landing te laat komt. */
+	bool ComboBufferedInAir(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Dezelfde montage in twee opeenvolgende stappen: de tweede keer gelden haar eigen vensters, niet die van de eerste. */
+	bool ComboSameMontageTwice(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een onderbroken aanval sluit het combovenster en maakt de buffer leeg. */
+	bool ComboInterruptionClosesWindowAndBuffer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Zonder moveset (ook na SetMoveset(nullptr)), met een stap zonder montage of een stap zonder aanvallen start geen
+	 * aanval. Een personage dat zo begint, meldt het bij BeginPlay met een waarschuwing.
+	 */
+	bool MovesetMissingStartsNothing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een stap met twee aanvallen: die voor dichtbij (met een bovengrens op de afstand) en daaronder de algemene. Een pop
+	 * dichtbij krijgt de eerste, een pop verder en een aanval zonder doelwit krijgen de algemene.
+	 */
+	bool AttackChoiceByTargetDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 2: hitdetectie. De scenario's zetten zelf een raakvenster in een kopie van de aanvalsmontage.
+
+	/**
+	 * Een slag op een pop binnen bereik kost haar één keer de schade van die aanval, met de aanvaller als instigator; een pop
+	 * buiten bereik van de vuist verliest niets. Een venster dat opent als de vuist al in de pop zit, raakt ook.
+	 */
+	bool HitDamagesTargetOnce(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Twee poppen in de baan van de vuist krijgen elk één treffer, ook met een raakvenster als Branching Point. */
+	bool HitTwoTargetsInPath(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De vervolgslag raakt dezelfde pop opnieuw; vensters van de vorige montage-instantie openen of sluiten niets. */
+	bool HitNextSwingHitsAgain(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Na een onderbreking in het raakvenster is het venster dicht en volgt geen schade meer. */
+	bool HitStopsAfterInterruption(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Tijdens een aanval werkt de mesh zijn botten elke frame bij; daarna staat de instelling terug, ook na vervolgslagen en een onderbreking. */
+	bool HitMeshRefreshesBonesDuringAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Eén update na een grote sprong van de vuist raakt een doelwit dat tussen de vorige en de huidige plek staat (lage framerate). */
+	bool HitSweepBridgesLargeStep(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een raakvenster dat sluit voor de aanval afloopt, is dicht na zijn einde en raakt daarna niets meer, ook als Branching Point. */
+	bool HitWindowClosesAtItsEnd(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Breekt een treffer de aanval af, dan krijgt een tweede doelwit in dezelfde sweep niets meer. */
+	bool HitSweepStopsWhenAttackEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 2: de echte assets. Deze scenario's spelen de moveset van het personage zelf, tegen BP_TrainingDummy.
+	// Tijden, schade en botten komen uit de assets; geen enkel getal uit de spec staat als verwachting in de test.
+
+	/**
+	 * De moveset heeft drie stappen. Elke montage heeft één warp-venster voor het aanvalsdoelwit, raakvensters op botten
+	 * van de mesh die sluiten voor het uitfaden, een combovenster na het laatste raakvenster en de curve DisableFootIK.
+	 * Ontregelde kopieën van een echte montage bewijzen dat de controle elk gebrek ziet.
+	 */
+	bool RealMovesetIsComplete(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Drie keer drukken, telkens voor het combovenster opent, geeft drie slagen en drie treffers op een BP_TrainingDummy,
+	 * samen de schade van de drie aanvallen. Na elke treffer speelt de pop de reactie voor de kant van de slag.
+	 */
+	bool RealComboHitsDummy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een BP_TrainingDummy die de echte slag verslaat, speelt de nederlaag voor de kant van de slag, blijft in die houding,
+	 * en staat na RecoverDelay weer recht op haar plek, met volle levenspunten en weer als doelwit.
+	 */
+	bool RealDummyDefeatedAndRecovers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Slag 3 raakt van dichtbij met de trap (foot_r) en van verder dan 200 cm met de stoot (hand_l). */
+	bool RealThirdStrikeBoneByDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Slag 1 op een pop vlak binnen MaxWarpDistance warpt tot bij de pop en raakt. */
+	bool RealFirstStrikeHitsNearMaxWarpDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

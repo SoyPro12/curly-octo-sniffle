@@ -25,6 +25,7 @@ Is de taak onduidelijk of klopt de spec niet met de code, stop dan en meld dat. 
 ## Hoe je bouwt
 
 - Test eerst: schrijf de Automation Test in `Source/RobotRogueliteTests` voor de logica, zie hem falen, schrijf dan de code. Combat-tests horen als scenario bij de bestaande combat-testscène (zie `CLAUDE.md`), zodat ze op elk personage meelopen.
+- Een test telt pas als hij faalt zonder de logica. Schakel voor elke nieuwe test de regel die hij bewaakt tijdelijk uit, bouw, zie de test falen en zet de regel terug. Meld in je rapport welke tests je zo nakeek en welk gedrag je niet kon vastpinnen.
 - Hou logica testbaar: rekenwerk als pure functies zonder wereld of actors, gedrag in componenten, presentatie apart.
 - Waarden om aan te draaien (schade, afstanden, timings) zijn `UPROPERTY(EditDefaultsOnly)` of data in een Data Asset, geen getallen in de code.
 - Maak precies de haken die de spec voor Blueprint vraagt (`BlueprintCallable`, `BlueprintPure`, `BlueprintAssignable`, `BlueprintImplementableEvent`, `EditDefaultsOnly`) en geen andere.
