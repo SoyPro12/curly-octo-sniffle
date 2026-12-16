@@ -156,6 +156,6 @@
 
 ## 16 dec 2026 – Fab aangemeld en de C++ geformatteerd
 
-- Jonas meldde zich aan bij Fab; `SearchFabMyLibrary` leest zijn bibliotheek. De drie nieuwste packs staan nog niet in de catalogus.
+- Jonas meldde zich aan bij Fab; `SearchFabMyLibrary` leest zijn bibliotheek. De bibliotheek telt 205 packs; de drie die in de catalogus ontbraken, zijn toegevoegd.
 - `.clang-format` afgesteld op de bestaande code (zeven varianten op een kopie). Alle C++ in `Source/` één keer geformatteerd: 3 bestanden, alleen witruimte, idempotent.
 - Build geslaagd, 78 van 78 groen. Review door `ue-qa-reviewer`: `ue-qa-reviewer` gaf akkoord. Hij vergeleek alle 49 bestanden token per token met de vorige versie (0 verschillen), bevestigde dat de wijziging idempotent is, haalde Unreal-macro's door de nieuwe stijl zonder dat er iets brak, en draaide de tests zelf: 78 van 78 groen. Zijn ene punt buiten de commit is verwerkt: de hook formatteerde ook C++ buiten de repo, en dan in LLVM-stijl; met `--fallback-style=none` blijft zo'n bestand nu ongemoeid.
