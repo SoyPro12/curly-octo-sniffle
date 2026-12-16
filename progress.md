@@ -151,5 +151,5 @@
 - [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) gemerged als `08997b7`; PR 13 is daarmee ook gemerged. `main` heeft nu Kimodo en AnimGenOffline.
 - `obsidian`, `claude-obsidian` en `skill-creator` geïnstalleerd voor dit project.
 - `uv` stond er al; de audit zat daar fout. Het vectorzoeken van claude-mem faalt op de Python van uv in de afgeschermde `AppData` van de app. Niet hersteld.
-- clang-format: het installeren is tegengehouden; het commando voor Jonas staat in het auditverslag.
+- clang-format 23.1.5 geïnstalleerd als uv-tool in `~/.local/bin`; de hook werkt. 15 van de 49 C++-bestanden zouden wijzigen; een formatteercommit is nog niet gedaan.
 - Beslist door Jonas: de oude branches blijven tot alles in orde is, en threads die niet op Fable draaien hoeven niet op effort high.
