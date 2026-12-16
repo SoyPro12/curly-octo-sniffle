@@ -1,0 +1,178 @@
+# Spec: proef met Guided Animation (Kimodo)
+
+De proef die na roadmapfase 2 gepland stond in [`projectomschrijving.md`](../projectomschrijving.md#animatie) en in [`fase-2-combo.md`](fase-2-combo.md#open-vragen): één eigen aanval genereren met Guided Animation en ze in de combo zetten. Gebouwd volgens [`werkwijze-agents.md`](../werkwijze-agents.md).
+
+> Stand op 16 dec 2026: de voorbereiding is klaar, de generatie wacht op toegang tot Llama 3. Zie [Stand](#stand).
+
+## Doel
+
+De tweede slag van de combo speelt een animatie die we zelf gegenereerd hebben met Kimodo, in plaats van `MM_Attack_02` uit de template. De speler merkt verder geen verschil: de slag kiest een doelwit, warpt ernaartoe en raakt.
+
+De proef moet drie vragen beantwoorden, ook als het antwoord nee is:
+
+1. Draait Guided Animation op de laptop (16 GB werkgeheugen, 4 GB videogeheugen)?
+2. Houdt een geëxporteerde animatie haar root motion, zodat Motion Warping ermee werkt?
+3. Is het resultaat goed genoeg om in de game te staan, en hoeveel werk kost één aanval?
+
+## Wat erin zit en wat niet
+
+Erin:
+
+- De eerste generatie op de laptop, met metingen van werkgeheugen, videogeheugen en tijd.
+- Een herhaalbaar script dat de aanval genereert, meet, bijknipt en exporteert als Anim Sequence op het skelet van het personage.
+- De gegenereerde aanval als tweede stap van `DA_Moveset_Unarmed`, met warp-venster, raakvenster, combovenster en de curve `DisableFootIK`, zoals elke aanval sinds fase 2.
+- Een test die bewaakt dat elke slag van de combo een doelwit op afstand bereikt. Dat is de eis die een animatie zonder root motion niet haalt.
+- Een verslag met advies: waarvoor is Guided Animation bruikbaar in de volgende fases?
+
+Niet erin:
+
+- Meer dan één gegenereerde animatie. Reacties van de pop, de gang per robotniveau en baasanimaties volgen pas als de proef goed uitvalt.
+- Animaties bijwerken in Cascadeur of met Control Rig. Sleutelposes en eindeffectoren van Kimodo zelf mogen wel, als een beschrijving alleen niet volstaat.
+- Een omweg rond de afscherming van Llama 3. Krijgt Jonas geen toegang van Meta, dan stopt de proef daar en gaat het advies over de alternatieven.
+- Het Kimodo-model of de tekstencoder in de repo. Alleen de geëxporteerde animatie komt in git.
+
+## Gedrag
+
+De combo zelf verandert niet; de regels van [`fase-2-combo.md`](fase-2-combo.md#gedrag) blijven gelden. Wat verandert, is de animatie van stap 1 (de tweede slag).
+
+| Situatie | Resultaat |
+|---|---|
+| Tweede druk in de combo | `AM_Attack_Kimodo_01` speelt in plaats van `AM_Attack_02` |
+| De tweede slag is de eerste op een doelwit tot `MaxWarpDistance` ver | Het personage warpt ernaartoe en raakt, zoals bij de slagen uit de template |
+| De plugins `Kimodo` en `AnimGenOffline` staan uit | De game werkt ongewijzigd: de geëxporteerde animatie is een gewone Anim Sequence en hangt niet van de plugins af |
+| De gegenereerde slag bevalt niet | Eén regel in `fase2_assets.py` zet `AM_Attack_02` terug; die montage blijft bestaan en bijgehouden |
+
+Een gegenereerde animatie wordt pas een aanval als ze dit haalt. Het script meet het; niemand schat het op het oog.
+
+| Eis | Maat |
+|---|---|
+| Root motion vooruit | De root beweegt in dezelfde richting als bij `MM_Attack_02`, minstens de helft van diens afstand, met een zijwaartse afwijking van hoogstens een vijfde van de afstand vooruit. Een animatie die ter plaatse blijft, valt af |
+| Eén hand slaat | De meting van `fase2_assets.py` slaagt ongewijzigd: voor elke startafstand van 90 cm tot `MaxWarpDistance` komt de hand minstens `REACH_MARGIN` (8 cm) binnen de straal van haar raakvenster, en minstens `HIT_MARGIN` (0,05 s) voor het venster sluit |
+| Lengte | Bijgeknipt tussen 0,8 en 1,6 s, zoals de slagen uit de template (1,0 tot 1,67 s) |
+| Begin en einde | Het bekken staat in de eerste en de laatste frame binnen 10 cm van zijn hoogte in `MM_Idle`, zodat het in- en uitfaden geen sprong geeft |
+| Geen verwijzing naar de plugin | `AS_Attack_Kimodo_01` en `AM_Attack_Kimodo_01` laden met de plugins uit |
+
+## Grens C++ en Blueprint
+
+Elke builder werkt alleen aan zijn eigen kolom. Wat hier niet staat, wordt niet gebouwd.
+
+| Onderdeel | C++ (`ue-cpp-builder`) | Blueprint en assets (`ue-blueprint-builder`) |
+|---|---|---|
+| Logica en regels | Geen nieuwe spellogica. Eén nieuw testscenario in `RRCombatTestScene.cpp` | Geen |
+| Haken | Geen nieuwe. De bestaande volstaan: `URRMoveset`, `URRAnimNotifyState_HitWindow`, `URRAnimNotifyState_ComboWindow` | `AM_Attack_Kimodo_01` gebruikt de bestaande notify states |
+| Data en afstelling | Geen | `AS_Attack_Kimodo_01` (de geëxporteerde animatie), `AM_Attack_Kimodo_01`, en stap 1 van `DA_Moveset_Unarmed` |
+| Input en UI | Geen | Geen |
+
+Er wordt geen naam hernoemd of verwijderd, dus er is geen CoreRedirect nodig.
+
+Waar de assets komen: `/Game/Combat/Animations/AS_Attack_Kimodo_01` en `/Game/Combat/Animations/AM_Attack_Kimodo_01`. De level sequence waarin gegenereerd wordt, staat onder `/Temp` en wordt nooit bewaard: ze verwijst naar klassen van een editorplugin, en zo'n asset hoort niet in de content van de game. Het recept (beschrijving, seed, duur, kwaliteit, het bijgeknipte bereik) staat in het script.
+
+## Bronnen
+
+- Fab-catalogus ([`../fab-catalogus.md`](../fab-catalogus.md)): Flexible Combat System - Basic heeft 50 combat-animaties. Dat is het alternatief als de proef mislukt; een pack toevoegen vraagt Jonas' ja. Voor de proef zelf is geen pack nodig.
+- UE 5.9 ([`../referenties/ue-5-9-release-notes.md`](../referenties/ue-5-9-release-notes.md)): Guided Animation is experimenteel. De terugweg staat in de tabel hierboven: de plugins zijn alleen voor de editor, het resultaat is een gewone animatie, en de templateslag blijft één regel ver.
+- De gidsen van de plugins zelf, in de engine: `Engine/Plugins/Experimental/Animation/Kimodo/Content/Python/kimodo_toolset/KimodoPythonGuide.md` en `.../AnimGenOffline/Content/Python/animgenoffline_toolset/AnimGenOfflinePythonGuide.md`. Ze beschrijven elke functie met een werkend voorbeeld. De builder leest de secties die hij nodig heeft met `animgenoffline_agent.guide("<sectie>")` en `animgenoffline_agent.guide("<sectie>", "Kimodo")`.
+- Licenties, zoals de bronnen ze zelf vermelden: het model `nvidia/Kimodo-SOMA-RP-v1.1` valt onder de NVIDIA Open Model License en noemt zichzelf klaar voor commercieel gebruik, met games als voorbeeld. De tekstencoder valt onder de Meta Llama 3 Community License. Wat dat betekent voor een uitgebrachte game, kijken we na voor een release; voor de proef volstaat dat Jonas de licentie zelf aanvaardt.
+
+## Wat we al weten
+
+Gemeten of gelezen op 16 dec 2026, op Jonas' laptop.
+
+- **Toegang.** Het token staat in de editor (`hugging_face_token_set` is waar), maar Kimodo weigert te laden: het token heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. Het account SoyPro staat niet op de lijst van dat model. Kimodo controleert de toegang voor elke download (`auth_check` in `kimodo_generate.py`), dus er is niets gedownload.
+- **Het personage van de game werkt als doel.** Het spelerspersonage gebruikt `SKM_Quinn_Simple` op het skelet `SK_Mannequin`. Een Kimodo-personage op die mesh krijgt vanzelf retargeters, zonder fout, en `can_generate` is waar. De eindeffectoren komen uit op `hand_l`, `hand_r`, `foot_l`, `foot_r` en `pelvis`, de root is `root`. De export staat standaard op "begin in de oorsprong".
+- **Een nieuw personage staat op de bewegingsbron Sequencer.** Zonder pad blijft de animatie dan ter plaatse, wat de beschrijving ook zegt. Dat kan de forummelding uit de preview verklaren (een export die ter plaatse loopt), maar nagekeken is dat niet. Voor een aanval moet de bron `GeneratedAnimation` zijn.
+- **Geheugen.** De standaard past op papier: het bewegingsmodel op de GPU (1,2 GB videogeheugen) en de tekstencoder in 4 bit op de CPU (ongeveer 6 GB werkgeheugen). De eerste keer laden zet de volle gewichten om en piekt rond 14 GB werkgeheugen; daarna staat er een cache van 4 tot 5 GB onder `Intermediate/`. Beide getallen komen uit de plugin zelf en zijn hier nog niet gemeten.
+- **De laptop zat aan zijn grens.** Met de editor, Chrome, de Epic Games Launcher en Steam open was 32,5 van de 33,2 GB toewijsbaar geheugen in gebruik en 1 GB werkgeheugen vrij. De editor zelf hield 1,7 GB videogeheugen vast, alle programma's samen 2,9 van de 4 GB.
+- **Download.** 17,5 GB voor de tekstencoder en 1,1 GB voor het model, naar `%USERPROFILE%\.cache\huggingface`. Er is 115 GB vrij.
+
+## Taken
+
+Eén taak is één beurt van één builder. Na elke taak volgt een review door `ue-qa-reviewer`; pas daarna begint de volgende. Taak 1 hangt niet van Kimodo af en kan eerst.
+
+| Nr | Wie | Taak | Klaar als |
+|---|---|---|---|
+| 1 | `ue-cpp-builder` | Het scenario "elke slag bereikt een ver doelwit". Zie [Taak 1](#taak-1-elke-slag-bereikt-een-ver-doelwit) | Volledige build geslaagd, alle tests groen, het nieuwe scenario op beide personages |
+| 2 | Hoofdsessie | De eerste generatie op de laptop. Zie [Taak 2](#taak-2-de-eerste-generatie) | Eén animatie gegenereerd, of vastgesteld waarom het niet lukt, met de metingen |
+| 3 | `ue-blueprint-builder` | Het script `kimodo_aanval.py` en de geëxporteerde animatie. Zie [Taak 3](#taak-3-genereren-en-exporteren) | `AS_Attack_Kimodo_01` bestaat, haalt de eisen uit de tabel, en het script meldt de metingen |
+| 4 | `ue-blueprint-builder` | De aanval in de combo. Zie [Taak 4](#taak-4-de-aanval-in-de-combo) | `fase2_assets.py` slaagt met de nieuwe aanval, in Play in Editor bekeken, een korte opname voor Jonas |
+| 5 | Hoofdsessie | Build, alle tests, verslag, docs en vault | `Tools/build-and-test.ps1` groen, het verslag in deze spec |
+
+### Taak 1: elke slag bereikt een ver doelwit
+
+`RealFirstStrikeHitsNearMaxWarpDistance` bewaakt dit al voor slag 1. Slag 2 en 3 spelen in de bestaande tests altijd vanaf de aanvalsafstand, waar een animatie zonder root motion ook raakt. Fase 3 laat elke slag een nieuw doelwit kiezen, dus elke slag moet de afstand kunnen overbruggen.
+
+- Een nieuw scenario in `RRCombatTestScene.cpp`, geregistreerd in `RRCombatComponentTests.cpp` en `RRUAFProefTests.cpp`: voor elke stap van de moveset van het personage staat het doelwit van die slag vlak binnen `MaxWarpDistance`. De slag warpt tot bij de pop en raakt. Aantal stappen, schade en afstanden komen uit de assets, geen getal uit deze spec.
+- Hoe de test bij stap 1 of 2 komt met een ver doelwit, kiest de builder: de eerdere slagen op een pop dichtbij die daarna geen doelwit meer is, of een andere weg die het component niet omzeilt. `RealFirstStrikeHitsNearMaxWarpDistance` mag opgaan in het nieuwe scenario als dat geen dekking kost.
+- De builder schakelt voor de nieuwe test de logica tijdelijk uit (bijvoorbeeld een montage zonder root motion in stap 1) en kijkt of de test faalt.
+
+De editor moet dicht zijn voor de build.
+
+### Taak 2: de eerste generatie
+
+De hoofdsessie doet dit zelf: het zijn weinig aanroepen, en het gaat om de machine, niet om bouwen.
+
+1. Toegang opnieuw nakijken met `kimodo.load_model()`. Die controleert eerst de toegang en downloadt daarna.
+2. Voor het laden: Jonas sluit de zware programma's. De hoofdsessie sluit niets van hem. Geheugen meten vooraf.
+3. Laden en de fases volgen met `kimodo.get_model_status()`: downloaden, de tekstencoder omzetten, de cache bewaren. Werkgeheugen en videogeheugen noteren op hun piek.
+4. Eén generatie op lage kwaliteit met het voorbeeld uit de gids ("A person walks forward."), om te zien dat de hele keten werkt. `generator_facts` zegt op welk toestel het model echt draait; `settings_match` onwaar betekent dat het teruggevallen is op de CPU.
+5. Past het bewegingsmodel niet in het videogeheugen, dan `ModelPlacement` op `Cpu` en opnieuw meten. Die instelling is van Jonas: melden wat er veranderd is.
+
+### Taak 3: genereren en exporteren
+
+`Tools/EditorScripts/kimodo_aanval.py`, herhaalbaar en met een proefrun, naar het voorbeeld van `fase2_assets.py`.
+
+- Een level sequence onder `/Temp`, een personage op de mesh van `BP_ThirdPersonCharacter` met Kimodo als generator, zonder spline en zonder Control Rig, bewegingsbron `GeneratedAnimation`.
+- De beschrijving is één korte Engelse zin over één persoon in de tegenwoordige tijd, zoals de gids aanraadt. Begin met "A person steps forward and throws a straight punch with the left hand." Zoek op lage kwaliteit, maak het resultaat op hoge. Een andere seed is de tweede poging, niet de eerste: eerst de beschrijving of de duur bijstellen.
+- Genereer ruimer dan nodig (2,5 tot 3 s) en knip bij met `export_animation_range`: van net voor de aanzet tot na het terugkeren. Het script vindt de slag in de data (de hand met de grootste snelheid vooruit, zoals in fase 2) en meldt welk bereik het koos.
+- Na de export: root motion aan op de Anim Sequence, en de eisen uit de tabel meten. Het script stopt met een melding als een eis niet gehaald is, en bewaart dan niets.
+- Bewaar alleen `AS_Attack_Kimodo_01`. Lees na of het pakket naar niets van `/Kimodo` of `/AnimGenOffline` verwijst.
+
+Waar het mis kan gaan:
+
+- De eerste generatie na een start van de editor duurt lang: het model laden kost tijd en werkgeheugen. Laad eerst met `kimodo.load_model()` en hou de wachttijd van één aanroep onder de time-out van de MCP-client; een langere taak pik je daarna weer op.
+- Een beschrijving stuurt geen exacte houding. Raakt de hand niet ver genoeg, gebruik dan een eindeffector op de hand in de frame van de slag in plaats van een langere zin.
+- De gegenereerde animatie staat op 30 frames per seconde. De montage en haar vensters rekenen in seconden, dus dat is geen probleem, maar het bijknippen gebeurt op hele frames.
+- De editor kan vastlopen bij het bewaren (zie `findings.md`). Bewaar één pakket, en alleen als het verschilt.
+
+### Taak 4: de aanval in de combo
+
+- `fase2_assets.py`: de tweede ingang van `ATTACKS` wordt `AM_Attack_Kimodo_01` op `AS_Attack_Kimodo_01`, met het bot en het raakvenster uit de meting. `AM_Attack_02` blijft een montage die het script bijhoudt, in een aparte lijst, zodat teruggaan één regel is.
+- De test `RealMovesetIsComplete` en het scenario van taak 1 moeten slagen zonder dat er een test aangepast wordt. Faalt er een, dan ligt het aan de animatie of aan haar vensters.
+- In Play in Editor: drie keer tikken, van dichtbij en van ver. Een korte opname met `SceneCaptureToolset` voor Jonas, want of de slag er goed uitziet, beoordeelt hij.
+- `Combat.Dummy.PlaysMontages` en de UAF-benchmark laden `AM_Attack_01` op naam; die blijft ongemoeid.
+
+## Tests
+
+- Het nieuwe scenario van taak 1, op het personage met de Animation Blueprint en op het UAF-proefpersonage.
+- De bestaande tests op de echte assets (`Real*`) lezen de moveset en bewaken de nieuwe aanval vanzelf: één warp-venster, raakvensters die sluiten voor het uitfaden, een combovenster daarna, de curve `DisableFootIK`, en drie treffers op drie keer drukken.
+- De meting in `fase2_assets.py` is de tweede poort: zonder treffer op elke startafstand stopt het script.
+- Alle tests draaien met `Tools/build-and-test.ps1`. De generatie zelf zit in geen enkele test: ze vraagt het model, een token en minuten tijd. De tests bewaken het resultaat, niet de generator.
+
+In de editor bekeken: zie taak 4.
+
+## Ontwerpkeuzes en bekende grenzen
+
+- **Slag 2 en niet slag 1 of 3.** Slag 2 is één hand met één raakvenster, en geen test verwijst naar haar animatie. Slag 1 en 3 hebben tests die aan hun templateanimatie hangen (de late treffer van ver, de trap en de stoot). Een rechte stoot met een stap is ook de beweging waar een model dat op opnames van mensen getraind is het meeste kans mee heeft.
+- **De animatie in git, de generator niet.** Het model, de tekstencoder en de level sequence blijven lokaal. Wie de repo uitcheckt zonder Kimodo, heeft een werkende game.
+- **Het recept in een script.** Dezelfde seed en instellingen geven bijna dezelfde animatie, dus het script is de bron en de asset het resultaat. Een nieuwe aanval is later een nieuwe ingang in dat script.
+- **Een test voor de eis, niet voor de asset.** "Elke slag bereikt een ver doelwit" geldt even goed voor een animatie uit een pack of een opname. De test blijft dus nuttig als de proef mislukt.
+- **De hoofdsessie doet de eerste generatie zelf.** Geheugen vrijmaken vraagt overleg met Jonas, en een builder kan niet met hem praten.
+
+Bekende grenzen:
+
+- Kimodo genereert op zijn eigen skelet (SOMA, een dertigtal botten, geen vingers) en retarget naar de mannequin. Vingers en gezicht bewegen niet mee.
+- Een beschrijving kent geen afstanden, tijden of doelwitten. Hoe ver de stap is en wanneer de hand aankomt, volgt uit de meting achteraf.
+- De eerste keer laden kan op deze laptop alleen met de andere zware programma's dicht.
+
+## Stand
+
+- [x] Lezen en nakijken wat zonder model kan (16 dec 2026).
+- [ ] Toegang tot Llama 3: Jonas vraagt ze aan op de pagina van het model.
+- [ ] Taak 1 tot 5.
+
+## Open vragen
+
+- [ ] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Jonas vraagt ze aan; Meta beslist.
+- [ ] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU?
+- [ ] Is een rechte stoot uit één zin bruikbaar, of vraagt een aanval altijd sleutelposes?
+- [ ] Mag een uitgebrachte game animaties bevatten die met deze modellen gemaakt zijn? Na te kijken in de twee licenties voor een release.

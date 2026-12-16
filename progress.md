@@ -100,3 +100,15 @@
 - De projectkiezer van de launcher meldde "gemaakt met een andere versie": UE 5.9 stond niet in `LauncherInstalled.dat`. De editor had `EngineAssociation` door een GUID vervangen; teruggezet. Met Jonas' ja UE 5.9 aan dat bestand toegevoegd, en een snelkoppeling op zijn bureaublad gemaakt. Zie `findings.md`.
 - Jonas vond de Kimodo-instellingen niet: de plugin stond nog uit. `Kimodo` en `AnimGenOffline` aangezet in het `.uproject` (alleen editor). De eerste headless start installeerde de Python-pakketten (PyTorch en de rest, ongeveer 9 minuten), Kimodo laadt zonder fouten, en de tests blijven groen: 78 van 78.
 - Open: Jonas herstart zijn editor, aanvaardt de licentie van Llama 3 en plakt zijn leestoken in Edit, Editor Preferences, Plugins, Kimodo. Daarna de proef: één eigen aanval genereren en in de combo zetten.
+
+## 16 dec 2026 – proef met Guided Animation (Kimodo): start
+
+- Nieuwe branch `claude/project-thread-e1hmwv`, vertrokken van de branch van PR 13 (nog niet gemerged).
+- Jonas' editor stond open met het project. `kimodo.get_settings()`: `hugging_face_token_set` is waar, de instellingen staan op de standaard (model op de GPU, tekstencoder in 4 bit op de CPU).
+- `kimodo.load_model()` faalt op de toegangscontrole: het token heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. De Hugging Face-koppeling van de sessie (account SoyPro) zegt hetzelfde. Er is niets gedownload. Het werkproces dat daarbij startte, is weer gestopt met `kimodo.unload_model()`.
+- Geheugen gemeten: 32,5 van 33,2 GB toegewezen, 1 GB werkgeheugen vrij, de editor 6,7 GB, Chrome 4,8 GB. De eerste keer laden vraagt volgens de plugin rond 14 GB.
+- Zonder model nagekeken: een Kimodo-personage op `SKM_Quinn_Simple` (de mesh van `BP_ThirdPersonCharacter`) krijgt vanzelf retargeters en kan genereren. Level sequence onder `/Temp`, personage weer verwijderd, geen enkel pakket vuil.
+- Spec geschreven: `docs/specs/kimodo-proef.md`. De tweede slag wordt vervangen; de animatie komt in git, de generator niet.
+- Aan Jonas gemeld wat hij moet doen: toegang aanvragen op de pagina van het model, en voor de eerste keer laden Chrome, de launcher en Steam sluiten.
+- **Hervatten na een onderbreking:** kijk eerst of de toegang er is (`kimodo.load_model()` in de open editor, of de Hugging Face-koppeling). Taak 1 (C++) kan zonder toegang, maar vraagt dat de editor dicht is; sluit geen editor die Jonas zelf opende.
+

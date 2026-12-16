@@ -1,21 +1,22 @@
-# Plan: roadmapfase 2, Combo
+# Plan: proef met Guided Animation (Kimodo)
 
-Doel: drie slagen na elkaar via montages, een input buffer en hitdetectie, zodat de trainingspop op een slag reageert. Spec: [`docs/specs/fase-2-combo.md`](docs/specs/fase-2-combo.md). Werkwijze: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md), dus de hoofdsessie schrijft de spec en controleert, de builders bouwen, de reviewer keurt elke ronde.
+Doel: één eigen aanval genereren met Kimodo en ze als tweede slag in de combo zetten, en vaststellen of Guided Animation op de laptop draait en root motion behoudt. Spec: [`docs/specs/kimodo-proef.md`](docs/specs/kimodo-proef.md). Werkwijze: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md).
 
-Het vorige plan (UAF-proef) is afgerond; zie de git-geschiedenis van dit bestand.
+Het vorige plan (roadmapfase 2, Combo) is afgerond met PR 12; zie de git-geschiedenis van dit bestand.
 
 ## Stappen
 
-1. [x] **Lezen** – CLAUDE.md, projectomschrijving, werkwijze, Fab-catalogus, UE 5.9-notes, de combat-code en de tests, de vault.
-2. [x] **Spec** – `docs/specs/fase-2-combo.md`, met de grens C++ en Blueprint en vier taken.
-3. [x] **Taak 1, C++** – moveset als data, combo en input buffer (`ue-cpp-builder`), daarna review (`ue-qa-reviewer`) en commit.
-4. [x] **Taak 2, C++** – hitdetectie en de pop die reageert, daarna review en commit.
-5. [x] **Taak 3, editor** – montages, notifies, moveset-asset, Animation Blueprint en reacties van de pop (`ue-blueprint-builder`), daarna review, nakijken in Play in Editor en commit.
-6. [x] **Taak 4, C++** – tests op de echte assets op beide runtimes, `AttackMontage` weg, daarna review en commit.
-7. [x] **Build en alle tests** – `Tools/build-and-test.ps1`, ook de UAF-proeftests.
-8. [x] **PR** – naar `main`, met de testoutput.
-9. [x] **Docs en vault** – projectomschrijving, hulpmiddelen, werkwijze (wat de rondes lieten zien), vault (Logboek, hub, fase 2, Combatlogica).
+1. [x] **Lezen** – CLAUDE.md, projectomschrijving, fase 2-spec, Fab-catalogus, UE 5.9-notes, de gidsen van Kimodo en AnimGenOffline in de engine, de vault.
+2. [x] **Toegang nakijken** – het token staat in de editor, maar heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. Niets gedownload. Aan Jonas gemeld.
+3. [x] **Nakijken wat zonder model kan** – een Kimodo-personage op de mesh van het spelerspersonage krijgt vanzelf retargeters; geheugen van de laptop gemeten.
+4. [x] **Spec** – `docs/specs/kimodo-proef.md`, met de grens C++ en Blueprint en vijf taken.
+5. [ ] **Wachten op Jonas** – toegang aanvragen bij Meta (hij), de editor en de zware programma's dicht voor de build en voor de eerste keer laden.
+6. [ ] **Taak 1, C++** – het scenario "elke slag bereikt een ver doelwit" (`ue-cpp-builder`), review, commit. Kan zodra de editor dicht is, ook zonder toegang.
+7. [ ] **Taak 2, hoofdsessie** – de eerste generatie: download, eerste keer laden, metingen van werkgeheugen, videogeheugen en tijd.
+8. [ ] **Taak 3, editor** – `kimodo_aanval.py` en `AS_Attack_Kimodo_01` (`ue-blueprint-builder`), review, commit.
+9. [ ] **Taak 4, editor** – de aanval in de combo via `fase2_assets.py`, Play in Editor, een opname voor Jonas, review, commit.
+10. [ ] **Taak 5** – `Tools/build-and-test.ps1`, het verslag in de spec, docs en vault, PR als Jonas erom vraagt.
 
-Opgeleverd als [PR 12](https://github.com/SoyPro12/curly-octo-sniffle/pull/12). Open na deze fase: een proef met Guided Animation (Kimodo), zodra Jonas het Hugging Face-token gezet heeft.
+Branch: `claude/project-thread-e1hmwv`, vertrokken van `claude/project-thread-5ttu7x` (PR 13, de plugins aan), omdat PR 13 nog niet in `main` zit.
 
 Voortgang staat in [`progress.md`](progress.md), bevindingen in [`findings.md`](findings.md).

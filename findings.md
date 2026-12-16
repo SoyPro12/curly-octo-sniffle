@@ -120,3 +120,17 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 
 - De instellingen van Kimodo (Edit, Editor Preferences, Plugins, Kimodo) bestaan pas als de plugin `Kimodo` in het `.uproject` aan staat en de editor herstart is. `AnimGenOffline` staat er uitdrukkelijk bij; de andere afhankelijkheden zet de engine zelf aan.
 - `Kimodo` trekt `PythonMLPackages` mee: bij de eerste start installeert de editor PyTorch 2.7.1 (CUDA 12.8) en de pakketten uit `Kimodo.uplugin` met pip.
+
+## Proef met Guided Animation: wat de editor en de laptop lieten zien (16 dec 2026)
+
+- **De toegang nakijken zonder iets te downloaden**: `kimodo.load_model()` (of de tool `Kimodo.KimodoScriptingSubsystem.LoadModel`) controleert eerst de toegang tot `meta-llama/Meta-Llama-3-8B-Instruct` met `auth_check` en downloadt pas daarna. Zonder toegang faalt de aanroep na ongeveer een minuut met een duidelijke melding, en er is niets gedownload. Het werkproces blijft daarna draaien zonder model (ongeveer 0,6 GB); `kimodo.unload_model()` stopt het.
+- `kimodo.get_settings()` zegt alleen of er een token staat (`hugging_face_token_set`), niet of het toegang heeft. Scripts zien het token nooit en kunnen het niet zetten; dat is zo bedoeld.
+- De Hugging Face-koppeling van Claude (account SoyPro) kan dezelfde vraag beantwoorden: een bestand van het model lezen geeft "not in the authorized list" zolang Meta de aanvraag niet aanvaard heeft. Het model `nvidia/Kimodo-SOMA-RP-v1.1` zelf is niet afgeschermd.
+- **Er is geen favoriet voor de mannequin**: de enige favoriet is SOMA, het eigen personage van Kimodo. Voor ons personage geef je de mesh mee aan `add_character`. `BP_ThirdPersonCharacter` gebruikt `SKM_Quinn_Simple` op het skelet `SK_Mannequin`; daarop bouwt de plugin vanzelf retargeters (`needs_retargeting` waar, geen fout). Eindeffectoren: `hand_l`, `hand_r`, `foot_l`, `foot_r`, `pelvis`; root: `root`.
+- **Een nieuw personage staat op de bewegingsbron Sequencer** en blijft dan zonder pad ter plaatse (waarschuwing `AnimGenOffline.NoPathInSequencerMode`). Voor een aanval: `set_movement_source(section, GENERATED_ANIMATION)`. `create_animation` uit `animgenoffline_agent` doet dat zelf.
+- Een level sequence onder `/Temp` mag en wordt nooit bewaard. Na `add_character`, `describe_section` en `remove_character` was geen enkel pakket vuil.
+- **De eerste keer laden piekt rond 14 GB werkgeheugen** (commentaar in `kimodo_generate.py`: de volle gewichten in bf16 plus het samenvoegen van de adapters), daarna ongeveer 6 GB. Het bewegingsmodel vraagt 1,2 GB videogeheugen. De gids van de plugin mat alleen op een NVIDIA L4 met 23 GB; op 4 GB is het nog niet gedraaid.
+- **De laptop met alles open**: 15,3 GB werkgeheugen waarvan 1 GB vrij, 32,5 van 33,2 GB toegewezen (wisselbestand 18,4 GB, door Windows beheerd). De editor houdt 6,7 GB toegewezen en 1,7 GB videogeheugen; `nvidia-smi` telde 2,9 van 4 GB in gebruik. `Get-Counter` werkt niet op deze Windows (Nederlandse tellernamen); gebruik `Get-CimInstance Win32_PerfRawData_PerfOS_Memory`.
+- **Bouwen kan niet terwijl de editor van Jonas open staat** met het project: de modules zijn geladen. Een editor die hij zelf opende, sluit Claude niet.
+- Aanroepen van unreal-mcp komen in deze sessie terug als achtergrondtaak met een melding. Wacht op de melding voor de volgende aanroep (één schrijver in de editor).
+
