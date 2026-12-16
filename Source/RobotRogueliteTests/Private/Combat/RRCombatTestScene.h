@@ -214,6 +214,10 @@ namespace RRCombatTest
 	/** Slag 3 raakt van dichtbij met de trap (foot_r) en van verder dan 200 cm met de stoot (hand_l). */
 	bool RealThirdStrikeBoneByDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
-	/** Slag 1 op een pop vlak binnen MaxWarpDistance warpt tot bij de pop en raakt. */
-	bool RealFirstStrikeHitsNearMaxWarpDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+	/**
+	 * Elke slag van de combo bereikt een ver doelwit: voor elke stap van de moveset staat een nieuwe BP_TrainingDummy vlak
+	 * binnen MaxWarpDistance, en de slag warpt tot op de aanvalsafstand en raakt ze één keer met de schade van die aanval.
+	 * Een moveset met een vervolgslag zonder root motion of zonder warp-venster bewijst dat de controle dat gebrek ziet.
+	 */
+	bool RealEveryStrikeReachesFarTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

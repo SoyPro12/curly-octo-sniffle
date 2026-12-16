@@ -93,3 +93,46 @@
 - Eindrun van de hoofdsessie, headless: 78 van 78 groen.
 - Open na fase 2: de proef met Guided Animation (Kimodo). Jonas zet het Hugging Face-token.
 - Opgeleverd als PR 12 (`claude/project-thread-5ttu7x`). Vault bijgewerkt: Logboek, hub, fase 2 (status klaar), Combatlogica, Subagents, Architectuur en Animatie. Lint: 0 problemen op 56 pagina's.
+
+## 16 dec 2026 – na fase 2: het project openen en Kimodo aanzetten
+
+- PR 12 gemerged in `main` (`cbcece3`) op vraag van Jonas; op `main` 78 van 78 tests groen.
+- De projectkiezer van de launcher meldde "gemaakt met een andere versie": UE 5.9 stond niet in `LauncherInstalled.dat`. De editor had `EngineAssociation` door een GUID vervangen; teruggezet. Met Jonas' ja UE 5.9 aan dat bestand toegevoegd, en een snelkoppeling op zijn bureaublad gemaakt. Zie `findings.md`.
+- Jonas vond de Kimodo-instellingen niet: de plugin stond nog uit. `Kimodo` en `AnimGenOffline` aangezet in het `.uproject` (alleen editor). De eerste headless start installeerde de Python-pakketten (PyTorch en de rest, ongeveer 9 minuten), Kimodo laadt zonder fouten, en de tests blijven groen: 78 van 78.
+- Open: Jonas herstart zijn editor, aanvaardt de licentie van Llama 3 en plakt zijn leestoken in Edit, Editor Preferences, Plugins, Kimodo. Daarna de proef: één eigen aanval genereren en in de combo zetten.
+
+## 16 dec 2026 – proef met Guided Animation (Kimodo): start
+
+- Nieuwe branch `claude/project-thread-e1hmwv`, vertrokken van de branch van PR 13 (nog niet gemerged).
+- Jonas' editor stond open met het project. `kimodo.get_settings()`: `hugging_face_token_set` is waar, de instellingen staan op de standaard (model op de GPU, tekstencoder in 4 bit op de CPU).
+- `kimodo.load_model()` faalt op de toegangscontrole: het token heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. De Hugging Face-koppeling van de sessie (account SoyPro) zegt hetzelfde. Er is niets gedownload. Het werkproces dat daarbij startte, is weer gestopt met `kimodo.unload_model()`.
+- Geheugen gemeten: 32,5 van 33,2 GB toegewezen, 1 GB werkgeheugen vrij, de editor 6,7 GB, Chrome 4,8 GB. De eerste keer laden vraagt volgens de plugin rond 14 GB.
+- Zonder model nagekeken: een Kimodo-personage op `SKM_Quinn_Simple` (de mesh van `BP_ThirdPersonCharacter`) krijgt vanzelf retargeters en kan genereren. Level sequence onder `/Temp`, personage weer verwijderd, geen enkel pakket vuil.
+- Spec geschreven: `docs/specs/kimodo-proef.md`. De tweede slag wordt vervangen; de animatie komt in git, de generator niet.
+- Aan Jonas gemeld wat hij moet doen: toegang aanvragen op de pagina van het model, en voor de eerste keer laden Chrome, de launcher en Steam sluiten.
+- Jonas gaf zijn ja om de editor te sluiten voor de build (12:39). Netjes gesloten; er stond niets onbewaard.
+
+## 16 dec 2026 – Kimodo-proef, taak 1 en de toegang
+
+- Taak 1 door `ue-cpp-builder`: `RealEveryStrikeReachesFarTarget` speelt de echte moveset als één combo op poppen vlak binnen `MaxWarpDistance`. `RealFirstStrikeHitsNearMaxWarpDistance` ging erin op. Review: "Akkoord", 78 van 78 groen bij builder en reviewer. Gecommit als `d933804`.
+- De reviewer vond in de engine-bron dat Skew Warp het personage zelf naar het doelwit schuift als de root-translatie in het venster bijna nul is. Een animatie die ter plaatse blijft met root motion aan, slaagt dus in de nieuwe test. Vervolgronde bij dezelfde builder: `RealMovesetIsComplete` eist nu root motion aan, minstens één capsulestraal eigen afstand in het warp-venster, en een combovenster dat niet voor het warp-einde opent. Eigen run van de hoofdsessie: 78 van 78 groen.
+- Toegang: om 12:47 stond de aanvraag op "awaiting review", om 12:52 kon het account SoyPro het model lezen.
+- Jonas sloot Chrome, de launcher en Steam. Na het sluiten van de editor: 16,2 van 27,3 GB toegewezen, 6,6 GB vrij.
+
+## 16 dec 2026 – Kimodo-proef, taak 2: de eerste generatie
+
+- Editor zelf gestart (13:14). `LoadModel` slaagde op de toegangscontrole; download 13:15 tot 13:38.
+- Eerste keer laden 13:38 tot 13:50: piek van 24,7 GB in het werkproces, het wisselbestand groeide naar ruim 32 GB. Cache van 4,99 GB bewaard.
+- Werkproces gestopt en opnieuw geladen uit de cache: 27 s, 9,9 GB, model op de GPU, `settings_match` waar.
+- Eerste generatie: "A person walks forward." op `SKM_Quinn_Simple`, 3 s, lage kwaliteit, 38 s. 311 cm vooruit. Export naar `/Temp`: de root beweegt mee, root motion aan.
+- Antwoord op vraag 1 en 2 van de proef: het draait op de laptop, en de export houdt root motion. Metingen in de spec en in `findings.md`.
+
+## 16 dec 2026 – Kimodo-proef, taak 3 tot 5: de stoot in de combo
+
+- Taak 3 door `ue-blueprint-builder`, twee rondes en achttien generaties. Route A (sleutels op root en hand) haalde de cijfers maar oogde als reiken. Route B (de stoot ter plaatse genereren, de root-track in de export vervangen door een curve van 90 cm) gaf een echte stoot: hand 440 cm/s, reik 83 cm. `AS_Attack_Kimodo_01` bewaard, gecommit als `4a32ce8`.
+- Taak 4 door dezelfde builder: `AM_Attack_Kimodo_01` als stap 1 van `DA_Moveset_Unarmed`, `SECOND_STRIKE` in `fase2_assets.py`, drie nieuwe stopregels in het script. In Play in Editor raakt de slag; van ver glijdt het personage. Opname in `docs/specs/kimodo-proef-combo.mp4`.
+- Review van taak 3 en 4: "Akkoord na kleine punten", 78 van 78 groen, ook met de plugins uit. Belangrijkste punt: de spec zei meer dan de tests tonen over "ter plaatse blijven"; herschreven. Kleine punten verwerkt door de hoofdsessie (commentaren, een docstring, één testregel). Niet gedaan en in de spec genoteerd: het raakvenster laten sluiten op 0,55 s, en de capsulestraal in `kimodo_aanval.py` uit de Blueprint lezen.
+- Eindrun van de hoofdsessie, headless: 78 van 78 groen.
+- Editor gesloten (de hoofdsessie had hem zelf gestart). De modellen staan in `%USERPROFILE%\.cache\huggingface` (16 GB), de cache van de tekstencoder in `Intermediate/` (5 GB).
+- Jonas bekeek de opname (15:32): de stoot blijft voorlopig in de combo. Zijn bevinding: de eerste slag van ver raakt de vijand niet zichtbaar; hij stelt een openingsaanval voor lange afstand voor (superman punch, springende trap) of eerst een beweging naar de vijand toe. Genoteerd in de spec, de projectomschrijving en de vault; er wordt nu niet aan gewerkt.
+- [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) geopend voor `claude/project-thread-e1hmwv`, op vraag van de coördinator na Jonas' beslissing. Vault bijgewerkt: Beslissingen, Logboek, hub, de notitie Kimodo-proef, en de open vraag Openingsaanval van ver. PR 13 staat nog open; deze branch bevat zijn commit.

@@ -157,7 +157,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
-- **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt.
+- **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt. De proef met Guided Animation liep op 16 dec 2026 ([spec en verslag](specs/kimodo-proef.md)): het draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Kimodo maakt geloofwaardige bewegingen van mensen, maar geen aanvallen met de snelheid en de uitval van een freeflow-game: de stap vooruit voegt ons script toe. Het is daarom het meest geschikt voor reacties, vallen en de gang per robotniveau, en voor aanvallen een ruwe basis.
 - **Bestaande animaties** blijven bruikbaar: de aanvallen en reacties uit de Third Person-template (fase 2 begint ermee), packs uit Jonas' Fab-bibliotheek, Mixamo en Epic's Game Animation Sample Project. Een animatie vervangen is één regel in de moveset, dus de code wacht niet op de keuze.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
@@ -172,7 +172,7 @@ De game gebruikt veel animaties, maar welke animatie speelt, hangt af van de sit
 Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 
 - **Fase 2 (combo)**: de moveset-data krijgt al ruimte voor contextvoorwaarden, ook al gebruikt de combo ze nog niet.
-- **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek.
+- **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek. Daar hoort Jonas' bevinding van 16 dec 2026 bij: de eerste slag van ver "connect" niet: de pop reageert, maar je ziet de hand haar niet raken. Zijn voorstel is een openingsaanval die alleen van ver speelt (een superman punch of een springende trap), of eerst een beweging die het personage dichterbij brengt en dan de eerste stoot. Genoteerd, nog niet ingepland.
 - **Fase 4 (vijanden)**: gepaarde counteranimaties.
 - **Fase 5 (freeflow compleet)**: gepaarde takedowns, grondtakedowns en finishers op basis van de combo-teller.
 - **Fase 7 (robotprogressie)**: Motion Matching of Linked Anim Layers per robotniveau voor de locomotion.
@@ -237,6 +237,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - De aanvallen staan als data in `DA_Moveset_Unarmed`. Elke aanvalsmontage heeft een warp-venster, een of meer raakvensters, een combovenster en de curve `DisableFootIK`, die de voet-IK tijdens de aanval uitzet. De assets zijn gemaakt met `Tools/EditorScripts/fase2_assets.py`.
 - Sweeps, treffers, de buffer en de combostap staan in de Visual Logger (categorie `LogRRCombat`).
 - De combat-tests draaien op het personage met de Animation Blueprint en op het UAF-proefpersonage. Het aantal Automation Tests in totaal staat in de [spec](specs/fase-2-combo.md#tests).
+- Sinds de Kimodo-proef (16 dec 2026) is de tweede slag een gegenereerde linkse stoot (`AM_Attack_Kimodo_01`); de templateslag `AM_Attack_02` blijft als reserve, één regel ver in `fase2_assets.py`. Jonas heeft beslist dat ze voorlopig blijft (16 dec 2026). Een test speelt elke slag van de combo op een pop vlak binnen `MaxWarpDistance`.
 - Bekende grenzen: de animaties komen uit de template. De pop zakt voorover in maar ligt niet neer, haar reacties hebben een geweerhouding, en de eerste slag raakt van ver pas laat. Dat zijn de eerste kandidaten voor eigen animaties (zie [Animatie](#animatie)).
 
 ### Hulpmiddelen per fase
@@ -249,7 +250,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 
 | Fase | Gebruiken | Bestuderen | Later beslissen |
 |---|---|---|---|
-| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting. De drie slagen uit de template als eerste animaties | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | Een proef met Guided Animation (Kimodo) na deze fase: één eigen aanval in de combo. Een Fab-pack blijft een optie |
+| 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting. De drie slagen uit de template als eerste animaties | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | De proef met Guided Animation (Kimodo) is gedaan: één eigen aanval in de combo, zie [verslag](specs/kimodo-proef.md#verslag-en-advies). De slag blijft voorlopig (Jonas, 16 dec 2026). Een Fab-pack blijft een optie |
 | 3 Doelselectie | Pose Warping, socket als warp-punt (5.9) | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
@@ -257,7 +258,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 | 7 Robotprogressie | Pose Search (Motion Matching) en Chooser. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
-| 10 Eindbaas | Guided Animation en Markerless Motion Capture voor eigen baasanimaties, als de proef na fase 2 goed uitvalt | | |
+| 10 Eindbaas | Guided Animation als ruwe basis en Markerless Motion Capture voor eigen baasanimaties; de proef na fase 2 toonde dat een gegenereerde aanval nog bijwerken vraagt | | |
 
 ## Open vragen
 
@@ -268,4 +269,5 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
+- [ ] Hoe opent de speler een gevecht van ver? De eerste slag raakt van ver zonder dat de hand de vijand zichtbaar raakt (Jonas, 16 dec 2026). Zijn voorstel: een aparte openingsaanval voor lange afstand (superman punch of springende trap), of eerst een beweging naar de vijand toe en dan de eerste stoot. Te bekijken bij fase 3; nu wordt er niet aan gewerkt.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).

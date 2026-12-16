@@ -38,3 +38,7 @@ compile_commands.json
 # Diversen
 .DS_Store
 Thumbs.db
+
+# Door de editor gegenereerde projectbestanden
+.vsconfig
+*.slnx

@@ -33,15 +33,19 @@ blijft hij zoals hij is, anders stopt het script. De voet-IK in ABP_Unarmed blij
 
 Wat het doet:
   1. Root motion aan op de nederlaaganimaties, zodat de pop op haar plek valt (de pop past geen root motion toe).
-  2. AM_Attack_01 tot _03: warp-venster voor "AttackTarget", raakvenster (bot, straal), combovenster en de curve
-     DisableFootIK. Het script meet per raakvenster of de bol de capsule van de pop raakt, voor startafstanden van
-     dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, een treffer die minder dan
-     HIT_MARGIN voor het einde van zijn raakvenster valt, of een bot dat niet minstens REACH_MARGIN binnen de straal
-     van zijn raakvenster komt. De maten (AttackStandOffDistance, MaxWarpDistance, de
-     capsule van de pop) leest het uit de standaardobjecten van BP_ThirdPersonCharacter en BP_TrainingDummy.
+  2. De aanvalsmontages uit ATTACKS (de combo: AM_Attack_01, de slag in SECOND_STRIKE, AM_Attack_03) en SPARE_ATTACKS
+     (de andere kandidaat voor slag 2, klaar om terug te zetten): warp-venster voor "AttackTarget", raakvenster (bot,
+     straal), combovenster en de curve DisableFootIK. Het script meet per raakvenster of de bol de capsule van de pop
+     raakt, voor startafstanden van dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, een
+     treffer die minder dan HIT_MARGIN voor het einde van zijn raakvenster valt, of een bot dat niet minstens
+     REACH_MARGIN binnen de straal van zijn raakvenster komt. Het stopt ook bij de drie regels die RealMovesetIsComplete
+     oplegt: root motion uit op de animatie, minder dan één capsulestraal van de speler eigen afstand in het
+     warp-venster, of een combovenster dat opent voor het warp-venster eindigt. De maten (AttackStandOffDistance,
+     MaxWarpDistance, de capsules van de speler en de pop) leest het uit de standaardobjecten van
+     BP_ThirdPersonCharacter en BP_TrainingDummy.
   3. De voet-IK in ABP_Unarmed volgt de curve DisableFootIK, zodat een trap niet naar de vloer getrokken wordt.
   4. Reactiemontages AM_HitReact_Front/_Back en nederlaagmontages AM_Death_Front/_Back/_Left/_Right.
-  5. DA_Moveset_Unarmed: drie stappen met elk één aanval zonder voorwaarden.
+  5. DA_Moveset_Unarmed: drie stappen met elk één aanval zonder voorwaarden, in de volgorde van ATTACKS.
   6. BP_ThirdPersonCharacter: Moveset naar DA_Moveset_Unarmed.
   7. ABP_TrainingDummy: idle door de DefaultSlot naar de uitvoer.
   8. BP_TrainingDummy: ABP_TrainingDummy op de mesh, de reactie- en nederlaagmontages.
@@ -105,32 +109,52 @@ DECIMALS = 3
 # Dichtste nadering van het bot dat raakt tot de capsule van de pop (meting van dit script, 90/150/250/300/400/600 cm):
 #   AM_Attack_01 hand_r: -38,2 / 0,5 / 15,7 / 15,7 / 15,7 / 15,7 cm (straal 30, eis hoogstens 22).
 #   AM_Attack_02 hand_l: -39,8 / -39,9 / -39,4 / -39,4 / -39,4 / -39,4 cm (straal 20, eis hoogstens 12).
+#   AM_Attack_Kimodo_01 hand_l: -7,5 cm op elke afstand (straal 20, eis hoogstens 12).
 #   AM_Attack_03 foot_r van dichtbij: -22,4 / -21,8 cm (straal 20); hand_l van ver: 16,1 / 16,3 / 16,4 / 16,4 cm
 #     (straal 25, eis hoogstens 17: de krapste). Negatief: binnen de capsule.
 # De tests op de echte assets melden de afstand in de frame van de eerste treffer; die ligt altijd net onder de straal.
-ATTACKS = [
-    {
-        "montage": "AM_Attack_01",
-        "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_01",
-        "damage": 10.0,
-        # Van ver komt de vuist pas laat binnen bereik (met straal 25: 0,77-0,80 s). Straal 30 laat ze vroeger raken,
-        # zodat er marge blijft tot het venster sluit op 0,85 s. Later sluiten kan niet: het combovenster (0,85-0,90
-        # s) moet lang genoeg blijven om ook bij een trage frame niet weg te vallen.
-        "hit_windows": [("hand_r", 0.30, 0.85, 30.0)],
-    },
-    {
-        "montage": "AM_Attack_02",
-        "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_02",
-        "damage": 10.0,
-        "hit_windows": [("hand_l", 0.30, 0.55, 20.0)],
-    },
-    {
-        "montage": "AM_Attack_03",
-        "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_03",
-        "damage": 20.0,
-        "hit_windows": [("foot_r", 0.25, 0.70, 20.0), ("hand_l", 0.70, 1.38, 25.0)],
-    },
-]
+ATTACK_01 = {
+    "montage": "AM_Attack_01",
+    "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_01",
+    "damage": 10.0,
+    # Van ver komt de vuist pas laat binnen bereik (met straal 25: 0,77-0,80 s). Straal 30 laat ze vroeger raken,
+    # zodat er marge blijft tot het venster sluit op 0,85 s. Later sluiten kan niet: het combovenster (0,85-0,90
+    # s) moet lang genoeg blijven om ook bij een trage frame niet weg te vallen.
+    "hit_windows": [("hand_r", 0.30, 0.85, 30.0)],
+}
+ATTACK_02 = {
+    "montage": "AM_Attack_02",
+    "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_02",
+    "damage": 10.0,
+    "hit_windows": [("hand_l", 0.30, 0.55, 20.0)],
+}
+# De stoot die Kimodo genereerde (Tools/EditorScripts/kimodo_aanval.py, recept "natuurlijk", docs/specs/kimodo-proef.md).
+# 1,3 s lang; de root legt 90 cm af van 0 tot 0,5 s, de hand gaat het snelst vooruit op 0,47 s en reikt het verst op
+# 0,6 s. hand_l raakt op 0,433 s van 90 cm en op 0,467 s van 600 cm. Het venster opent 0,1 s voor de frame waarin de
+# hand het snelst is en sluit 0,053 s na de laatste treffer: de krapste marge van de combo (eis HIT_MARGIN, 0,05 s).
+# Blijft deze slag, laat het venster dan sluiten op 0,55 s zoals bij AM_Attack_02 (docs/specs/kimodo-proef.md).
+ATTACK_KIMODO_01 = {
+    "montage": "AM_Attack_Kimodo_01",
+    "animation": "/Game/Combat/Animations/AS_Attack_Kimodo_01",
+    "damage": 10.0,
+    "hit_windows": [("hand_l", 0.40, 0.52, 20.0)],
+}
+ATTACK_03 = {
+    "montage": "AM_Attack_03",
+    "animation": f"{ANIMS}/Unarmed/Attack/MM_Attack_03",
+    "damage": 20.0,
+    "hit_windows": [("foot_r", 0.25, 0.70, 20.0), ("hand_l", 0.70, 1.38, 25.0)],
+}
+
+# Slag 2 van de combo. Terug naar de templateslag: zet hier ATTACK_02 in plaats van ATTACK_KIMODO_01. Meer hoeft niet:
+# SPARE_ATTACKS volgt vanzelf, en de montage die niet gekozen is, blijft bestaan en bijgehouden.
+SECOND_STRIKE = ATTACK_KIMODO_01
+
+# De combo, in volgorde: dit komt in DA_Moveset_Unarmed.
+ATTACKS = [ATTACK_01, SECOND_STRIKE, ATTACK_03]
+# Aanvalsmontages die het script bijhoudt (vensters, curve, meting) maar die niet in de moveset staan: de tweede slag
+# die niet gekozen is. Zo blijft AM_Attack_02 klaar om terug te zetten.
+SPARE_ATTACKS = [attack for attack in (ATTACK_02, ATTACK_KIMODO_01) if attack is not SECOND_STRIKE]
 
 # Reacties van de pop. De reacties uit de template staan in de map Rifle en hebben een geweerhouding (beide handen op
 # borsthoogte voor het lichaam). Front_Hvy_01 en Back_Med_01 bewegen het bovenlijf het duidelijkst.
@@ -164,6 +188,8 @@ anim_library = unreal.AnimationLibrary
 
 # Pakketten die deze run bewaarde.
 saved_packages = []
+# Per aanvalsmontage: de vensters en de meting van deze run (ook in een proefrun), om terug te lezen.
+measured_report = {}
 # Proefrun (main(..., dry_run=True)): alleen melden wat zou veranderen, niets wijzigen of bewaren.
 dry_run_state = {"enabled": False, "differences": []}
 
@@ -204,16 +230,20 @@ def ensure_asset(directory, name, asset_class, factory):
 
 def measurements():
     """De maten voor de meting van de raakvensters, uit de standaardobjecten: AttackStandOffDistance en
-    MaxWarpDistance van het RRCombatComponent op de speler, en de capsule van de pop."""
-    combat = unreal.get_default_object(load(PLAYER_BLUEPRINT).generated_class()).get_editor_property("combat")
+    MaxWarpDistance van het RRCombatComponent op de speler, de capsule van de pop (radius, half_height) en de
+    capsulestraal van de speler (player_radius)."""
+    player = unreal.get_default_object(load(PLAYER_BLUEPRINT).generated_class())
+    combat = player.get_editor_property("combat")
+    player_capsule = player.get_editor_property("capsule_component")
     capsule = unreal.get_default_object(load(DUMMY_BLUEPRINT).generated_class()).get_editor_property("capsule")
-    if combat is None or capsule is None:
-        raise RuntimeError(f"Geen combat-component op {PLAYER_BLUEPRINT} of geen capsule op {DUMMY_BLUEPRINT}")
+    if combat is None or capsule is None or player_capsule is None:
+        raise RuntimeError(f"Geen combat-component of capsule op {PLAYER_BLUEPRINT}, of geen capsule op {DUMMY_BLUEPRINT}")
     return {
         "stand_off": float(combat.get_editor_property("attack_stand_off_distance")),
         "max_warp": float(combat.get_editor_property("max_warp_distance")),
         "radius": float(capsule.get_scaled_capsule_radius()),
         "half_height": float(capsule.get_scaled_capsule_half_height()),
+        "player_radius": float(player_capsule.get_scaled_capsule_radius()),
     }
 
 
@@ -510,14 +540,26 @@ def attack_montage_state(montage):
 
 
 def setup_attack_montage(attack, sizes):
+    # Eerst alles wat alleen van de animatie en van ATTACKS afhangt (regels, vensters, meting), dan pas de montage: zo
+    # meet ook een proefrun een aanval waarvan de montage nog niet bestaat.
     animation = load(attack["animation"])
-    montage, created = make_montage(attack["montage"], animation)
-    check_montage_source(montage, animation)
-    length = anim_library.get_sequence_length(montage)
+    length = anim_library.get_sequence_length(animation)
 
+    # Dezelfde regels als RealMovesetIsComplete: root motion aan, en in het warp-venster legt de animatie zelf minstens
+    # één capsulestraal van de speler af. Anders schuift Skew Warp het personage zelf naar het doelwit en stappen de
+    # voeten niet mee.
+    if not animation.get_editor_property("enable_root_motion"):
+        raise RuntimeError(f"{attack['animation']} heeft root motion uit: zet ze aan op de animatie")
     warp_end = find_root_motion_end(animation)
     if warp_end <= ROOT_MOTION_SAMPLE_STEP:
         raise RuntimeError(f"{attack['animation']} heeft geen root motion om te warpen")
+    warp_travel = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation
+    warp_travel = math.hypot(warp_travel.x, warp_travel.y)
+    if warp_travel < sizes["player_radius"]:
+        raise RuntimeError(
+            f"{attack['animation']} legt in het warp-venster (0.00-{warp_end:.2f} s) zelf {warp_travel:.1f} cm af, minder "
+            f"dan de capsulestraal van de speler ({sizes['player_radius']:.0f} cm): ze blijft ter plaatse"
+        )
 
     # De montage faadt pas uit na het warp-venster: tijdens het uitfaden telt haar root motion maar deels mee. Hangt
     # alleen af van de animatie, niet van wat er al staat: een foute waarde wordt hersteld.
@@ -540,6 +582,13 @@ def setup_attack_montage(attack, sizes):
     combo_start = last_hit_end
     if combo_start >= blend_out_start:
         raise RuntimeError(f"Geen ruimte voor een combovenster in {attack['montage']}")
+    # Een druk uit de buffer start de volgende slag zodra het combovenster opent; loopt de warp dan nog, dan komt het
+    # personage niet aan (regel van RealMovesetIsComplete). Vergeleken op DECIMALS, zoals de vensters gezet worden.
+    if r(combo_start) < r(warp_end):
+        raise RuntimeError(
+            f"Het combovenster van {attack['montage']} zou openen op {combo_start:.3f} s, voor het warp-venster eindigt "
+            f"op {warp_end:.3f} s: laat het laatste raakvenster later sluiten"
+        )
 
     # Raakt elk raakvenster de pop, van dichtbij (vervolgslag) tot de grootste warp-afstand, met marge tot het einde
     # van het venster? Alleen lezen, en voor er iets gewijzigd wordt: de meting hangt alleen af van de animatie en
@@ -567,6 +616,30 @@ def setup_attack_montage(attack, sizes):
         report.append(
             f"{start_distance:.0f} cm: {hit['bone']} op {hit['time']:.3f} s (venster tot {hit['end']:.2f} s), "
             f"dichtst {hit['closest']:.1f} cm bij straal {hit['radius']:.0f}"
+        )
+
+    measured_report[attack["montage"]] = {
+        "length": r(length),
+        "warp": (0.0, r(warp_end)),
+        "warp_travel_cm": round(warp_travel, 1),
+        "hit_windows": attack["hit_windows"],
+        "combo": (r(combo_start), r(blend_out_start)),
+        "blend_out": r(blend_out),
+        "first_hits": report,
+    }
+    unreal.log(
+        f"{attack['montage']}: lengte {length:.2f} s, warp 0.00-{warp_end:.2f} s ({warp_travel:.1f} cm), "
+        f"uitfaden vanaf {blend_out_start:.2f} s, "
+        f"raakvensters {[(b, s, e, rad) for b, s, e, rad in attack['hit_windows']]}, "
+        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s. Eerste treffer per startafstand: {'; '.join(report)}"
+    )
+
+    montage, created = make_montage(attack["montage"], animation)
+    check_montage_source(montage, animation)
+    if r(anim_library.get_sequence_length(montage)) != r(length):
+        raise RuntimeError(
+            f"{montage.get_path_name()} duurt {anim_library.get_sequence_length(montage):.3f} s, de animatie {length:.3f} "
+            "s. Verwijder de montage, dan maakt het script ze opnieuw."
         )
 
     desired = {
@@ -608,12 +681,6 @@ def setup_attack_montage(attack, sizes):
 
         verify(attack["montage"], attack_montage_state(montage), desired)
         save(montage)
-
-    unreal.log(
-        f"{attack['montage']}: lengte {length:.2f} s, warp 0.00-{warp_end:.2f} s, uitfaden vanaf {blend_out_start:.2f} s, "
-        f"raakvensters {[(b, s, e, rad) for b, s, e, rad in attack['hit_windows']]}, "
-        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s. Eerste treffer per startafstand: {'; '.join(report)}"
-    )
     return montage
 
 
@@ -972,13 +1039,25 @@ def update_placed_dummies(dummy_blueprint):
 async def main(call_tool=None, dry_run=False):
     ensure_not_playing()
     saved_packages.clear()
+    measured_report.clear()
     dry_run_state["enabled"] = dry_run
     dry_run_state["differences"] = []
 
     try:
         enable_defeat_root_motion()
         sizes = measurements()
-        montages = [setup_attack_montage(attack, sizes) for attack in ATTACKS]
+        # Ook een proefrun meet elke aanval; ontbreekt een montage, dan stopt ze pas nadat alle aanvallen gemeten zijn.
+        montages, missing = [], []
+        for attack in ATTACKS + SPARE_ATTACKS:
+            try:
+                montage = setup_attack_montage(attack, sizes)
+            except DryRunStop as absent:
+                montage = None
+                missing.append(str(absent))
+            if any(attack is chosen for chosen in ATTACKS):
+                montages.append(montage)
+        if missing:
+            raise DryRunStop(", ".join(missing))
         await setup_player_foot_ik(call_tool)
         hit_reactions, defeats = setup_reaction_montages()
         moveset = setup_moveset(montages)

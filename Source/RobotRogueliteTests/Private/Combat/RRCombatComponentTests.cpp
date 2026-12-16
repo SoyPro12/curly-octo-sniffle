@@ -173,10 +173,10 @@ bool FRRRealThirdStrikeBoneByDistanceTest::RunTest(const FString& Parameters)
 	return RRCombatTest::RealThirdStrikeBoneByDistance(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealFirstStrikeNearMaxWarpDistanceTest, "RobotRoguelite.Combat.Attack.RealFirstStrikeHitsNearMaxWarpDistance", RRCombatTestFlags)
-bool FRRRealFirstStrikeNearMaxWarpDistanceTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealEveryStrikeReachesFarTargetTest, "RobotRoguelite.Combat.Attack.RealEveryStrikeReachesFarTarget", RRCombatTestFlags)
+bool FRRRealEveryStrikeReachesFarTargetTest::RunTest(const FString& Parameters)
 {
-	return RRCombatTest::RealFirstStrikeHitsNearMaxWarpDistance(*this, RRCombatTest::PlayerCharacterClassPath);
+	return RRCombatTest::RealEveryStrikeReachesFarTarget(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

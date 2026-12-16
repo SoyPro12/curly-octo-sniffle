@@ -425,10 +425,10 @@ bool FRRUAFProefRealThirdStrikeBoneByDistanceTest::RunTest(const FString& Parame
 	return RealThirdStrikeBoneByDistance(*this, UAFCharacterClassPath);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealFirstStrikeNearMaxWarpDistanceTest, "RobotRoguelite.UAFProef.Attack.RealFirstStrikeHitsNearMaxWarpDistance", RRUAFProefTestFlags)
-bool FRRUAFProefRealFirstStrikeNearMaxWarpDistanceTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealEveryStrikeReachesFarTargetTest, "RobotRoguelite.UAFProef.Attack.RealEveryStrikeReachesFarTarget", RRUAFProefTestFlags)
+bool FRRUAFProefRealEveryStrikeReachesFarTargetTest::RunTest(const FString& Parameters)
 {
-	return RealFirstStrikeHitsNearMaxWarpDistance(*this, UAFCharacterClassPath);
+	return RealEveryStrikeReachesFarTarget(*this, UAFCharacterClassPath);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
