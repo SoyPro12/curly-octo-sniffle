@@ -140,8 +140,7 @@ bool FRRDummyMontagePerSideTest::RunTest(const FString& Parameters)
 	}
 
 	TArray<TStrongObjectPtr<UAnimMontage>> Keep;
-	const auto MakeMontage = [&Keep](const TCHAR* Name)
-	{
+	const auto MakeMontage = [&Keep](const TCHAR* Name) {
 		UAnimMontage* Montage = NewObject<UAnimMontage>(GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), UAnimMontage::StaticClass(), Name));
 		Keep.Emplace(Montage);
 		return Montage;
@@ -231,8 +230,7 @@ bool FRRDummyPlaysMontagesTest::RunTest(const FString& Parameters)
 
 	// Kopieën van de aanvalsmontage, met root motion: de pop mag er niet door verschuiven.
 	TArray<TStrongObjectPtr<UAnimMontage>> Keep;
-	const auto CopyMontage = [&Keep, Source](const TCHAR* Name)
-	{
+	const auto CopyMontage = [&Keep, Source](const TCHAR* Name) {
 		UAnimMontage* Montage = DuplicateObject<UAnimMontage>(Source, GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), UAnimMontage::StaticClass(), Name));
 		Keep.Emplace(Montage);
 		return Montage;

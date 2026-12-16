@@ -148,7 +148,7 @@ Pluginnamen zoals ze in de engine staan (`Engine\Plugins`). Alles hieronder is e
 | `AnimGenOffline` | `Experimental/Animation/AnimGenOffline` | aan sinds 16 dec 2026, alleen editor: Guided Animation in Sequencer |
 | `Kimodo` | `Experimental/Animation/Kimodo` | aan sinds 16 dec 2026, alleen editor: de generator. Trekt `PythonMLPackages` mee, dat bij de eerste start PyTorch installeert |
 | `PerfToolset`, `MutableAgentSkills` | `Experimental/Toolsets/...` | stonden al aan via `AllToolsets` |
-| `FabToolset` | module in `Fab` | staat al aan: de Fab-plugin is standaard aan. Werkt pas na aanmelden bij Fab; op 16 dec 2026 was de editor niet aangemeld |
+| `FabToolset` | module in `Fab` | staat al aan: de Fab-plugin is standaard aan. Werkt pas na aanmelden bij Fab; Jonas is sinds 16 dec 2026 aangemeld |
 
 Niet aangezet: `UAFControlRig`, `UAFMass`, `UAFACLPlugin`, `UAFAnimGen`, `UAFSharedAssets` en `MoverAnimNext` (we gebruiken geen Mass of Mover). De proef van 15 dec 2026 had geen van deze nodig; `UAFControlRig` komt erbij voor de voet-IK in de tweede proef. Unreal Insights MCP is geen editorplugin maar een los programma, `Engine/Binaries/Win64/UnrealInsightsMCP.exe`. Het staat nog niet in `.mcp.json`; dat komt bij de performancecheck van fase 6.
 

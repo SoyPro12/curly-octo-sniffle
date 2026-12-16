@@ -243,8 +243,7 @@ void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName
 void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketName)
 {
 	// Een venster bestaat alleen voor de montage-instantie van de lopende aanval (zie OpenHitWindow).
-	FHitWindow* Window = HitWindows.FindByPredicate([MontageInstanceID, SocketName](const FHitWindow& Open)
-	{
+	FHitWindow* Window = HitWindows.FindByPredicate([MontageInstanceID, SocketName](const FHitWindow& Open) {
 		return Open.MontageInstanceID == MontageInstanceID && Open.SocketName == SocketName;
 	});
 	if (Window)
@@ -256,8 +255,7 @@ void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketNa
 void URRCombatComponent::CloseHitWindow(int32 MontageInstanceID, FName SocketName)
 {
 	// Het einde van een venster van een oudere montage-instantie sluit het venster van de lopende slag niet.
-	const int32 Removed = HitWindows.RemoveAll([MontageInstanceID, SocketName](const FHitWindow& Open)
-	{
+	const int32 Removed = HitWindows.RemoveAll([MontageInstanceID, SocketName](const FHitWindow& Open) {
 		return Open.MontageInstanceID == MontageInstanceID && Open.SocketName == SocketName;
 	});
 	if (Removed > 0)

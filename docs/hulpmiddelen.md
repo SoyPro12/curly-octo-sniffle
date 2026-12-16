@@ -24,7 +24,7 @@ Uit de [release notes van 5.9](https://dev.epicgames.com/documentation/unreal-en
 
 | Fase | Wat | Status | Wat het oplevert |
 |---|---|---|---|
-| Nu | FabToolset in Unreal MCP | Experimenteel | Claude kan Jonas' Fab-bibliotheek in de editor doorzoeken en packs installeren, zonder de omweg via de browser. Nagekeken op 16 dec 2026: de toolset staat in `list_toolsets`, maar `SearchFabMyLibrary` antwoordt "Not signed in to Fab". De editor start buiten de launcher en krijgt dus geen Epic-aanmelding mee; Jonas moet één keer aanmelden (de tool `fab_sign_in` opent de browser). Een pack toevoegen blijft Jonas' ja. |
+| Nu | FabToolset in Unreal MCP | Experimenteel | Claude kan Jonas' Fab-bibliotheek in de editor doorzoeken en packs installeren, zonder de omweg via de browser. Nagekeken op 16 dec 2026: de toolset staat in `list_toolsets`, en `SearchFabMyLibrary` leest Jonas' bibliotheek. De editor start buiten de launcher en krijgt geen Epic-aanmelding mee; Jonas heeft daarom één keer aangemeld via `fab_sign_in`, dat de browser opent. Meldt de tool ooit weer "Not signed in to Fab", dan moet dat opnieuw. Een pack toevoegen blijft Jonas' ja. |
 | Nu | Doodle (tekenen op de viewport), Unreal Assistant met Claude Code als externe agent, Unreal Canvas voor conceptart van de robotmens | Experimenteel | Jonas toont Claude met een tekening wat hij bedoelt; Claude werkt in een editorpaneel; conceptart per robotniveau. Canvas werkt met eigen modelsleutels, dus kosten vragen Jonas' ja. |
 | Nu | Time-out van MCP-calls | | Claude Code wacht ongeveer 120 seconden op een call. Lange calls, zoals een testrun via `AutomationTestToolset`, splitsen of met een progress-token sturen. |
 | 2 | Motion Warping: overlappende warp-notifies op verschillende tracks werken nu | Plugin die we al gebruiken | Een combo-montage kan meerdere warp-vensters hebben. |
@@ -131,7 +131,7 @@ Nagekeken op 16 dec 2026 in het `.uproject`, in de log van de editor en live met
 | Mutable | Modulaire robotonderdelen samengevoegd tot één mesh, kandidaat (5.9: uit beta) | 7 | Ja, sinds 15 dec 2026. De proef moet nog gebeuren | Ja |
 | DebugDraw, Doodle | Debugvormen, tekenen op de viewport | nu | Ja, alleen editor | Ja |
 | AnimGenOffline + Kimodo | Guided Animation | 2–10 | Ja, alleen editor (in `main` sinds 16 dec 2026) | Ja |
-| Fab met de module FabToolset | Jonas' Fab-bibliotheek doorzoeken en packs installeren | nu | Nee, standaard aan in de engine | Ja, maar de toolset werkt pas na aanmelden bij Fab (16 dec 2026: niet aangemeld) |
+| Fab met de module FabToolset | Jonas' Fab-bibliotheek doorzoeken en packs installeren | nu | Nee, standaard aan in de engine | Ja. Jonas is sinds 16 dec 2026 aangemeld bij Fab; de aanmelding blijft bewaard |
 | PerfToolset | Performance meten vanuit Claude | 6 | Nee, komt mee met AllToolsets | Ja, alleen editor |
 | Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee, komen mee met UAFPoseSearch en UAFChooser | Ja |
 | StateTree (met GameplayStateTree) of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee. StateTree komt mee met UAFStateTree en GameplayStateTree staat standaard aan. Behavior Tree zit in de engine. Sinds 5.9 heeft StateTree de voorkeur (zie hierboven) | Ja |

@@ -153,3 +153,9 @@
 - `uv` stond er al; de audit zat daar fout. Het vectorzoeken van claude-mem faalt op de Python van uv in de afgeschermde `AppData` van de app. Niet hersteld.
 - clang-format 23.1.5 geïnstalleerd als uv-tool in `~/.local/bin`; de hook werkt. 15 van de 49 C++-bestanden zouden wijzigen; een formatteercommit is nog niet gedaan.
 - Beslist door Jonas: de oude branches blijven tot alles in orde is, en threads die niet op Fable draaien hoeven niet op effort high.
+
+## 16 dec 2026 – Fab aangemeld en de C++ geformatteerd
+
+- Jonas meldde zich aan bij Fab; `SearchFabMyLibrary` leest zijn bibliotheek. De drie nieuwste packs staan nog niet in de catalogus.
+- `.clang-format` afgesteld op de bestaande code (zeven varianten op een kopie). Alle C++ in `Source/` één keer geformatteerd: 3 bestanden, alleen witruimte, idempotent.
+- Build geslaagd, 78 van 78 groen. Review door `ue-qa-reviewer`: `ue-qa-reviewer` gaf akkoord. Hij vergeleek alle 49 bestanden token per token met de vorige versie (0 verschillen), bevestigde dat de wijziging idempotent is, haalde Unreal-macro's door de nieuwe stijl zonder dat er iets brak, en draaide de tests zelf: 78 van 78 groen. Zijn ene punt buiten de commit is verwerkt: de hook formatteerde ook C++ buiten de repo, en dan in LLVM-stijl; met `--fallback-style=none` blijft zo'n bestand nu ongemoeid.
