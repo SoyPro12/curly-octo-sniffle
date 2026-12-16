@@ -2205,7 +2205,8 @@ namespace RRCombatTest
 				}
 				Copy->RefreshCacheData();
 				const TArray<FString> Problems = FindAttackMontageProblems(*Copy, Mesh, WarpTargetName, MinWarpRootTravel);
-				const bool bSeen = Problems.ContainsByPredicate([ExpectedProblem](const FString& Problem) { return Problem.Contains(ExpectedProblem); });				Test.TestTrue(*FString::Printf(TEXT("De controle ziet een montage %s (gezien: %s)"), What, *FString::Join(Problems, TEXT("; "))), bSeen);
+				const bool bSeen = Problems.ContainsByPredicate([ExpectedProblem](const FString& Problem) { return Problem.Contains(ExpectedProblem); });
+				Test.TestTrue(*FString::Printf(TEXT("De controle ziet een montage %s (gezien: %s)"), What, *FString::Join(Problems, TEXT("; "))), bSeen);
 			};
 
 			// Zonder ontregeling ziet de controle niets: elk gebrek hieronder komt van de ontregeling.

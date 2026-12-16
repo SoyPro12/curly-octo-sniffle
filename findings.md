@@ -145,3 +145,14 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - **De editor weegt zwaarder dan Windows toont**: na het sluiten zakte het toegewezen geheugen met 16 GB, terwijl het proces 6 tot 7 GB aangaf.
 - Achtergrondmeting: `Get-CimInstance Win32_PerfRawData_PerfOS_Memory` voor het toegewezen geheugen, `nvidia-smi` voor het videogeheugen, elke 20 s naar een csv. Het script stond in de scratchmap van de sessie en is niet bewaard.
 
+## Kimodo: een aanval genereren (16 dec 2026)
+
+- **Een zin geeft een stoot ter plaatse.** "Steps forward", "lunges forward" en "walks forward" brachten het personage niet of slap vooruit. Een beschrijving kent geen afstanden.
+- **Sleutels kosten beweging.** Target transforms op de root plus een eindeffector op de hand haalden alle cijfers, maar de hand ging nog 178 cm/s (zonder sleutels 300 tot 450 cm/s). De root van Kimodo is de grondprojectie van het bekken en wiebelt een paar tiende millimeter per frame: zonder houdsleutels en `RootMargin` 0 valt hij nooit stil binnen de 0,1 cm van `find_root_motion_end`, en dan loopt het warp-venster tot het einde van de clip.
+- **Wat werkte**: de stoot zonder sleutels genereren en de root-track in de export vervangen door een eigen curve (`animation.controller.set_bone_track_keys("root", ...)` van `AnimSequencerController`). Alleen de root verandert; de andere botten staan relatief tot hun ouder.
+- **Zoekkwaliteit**: de preset Low heeft geen guidance en negeert sleutels grotendeels (16 cm ernaast). Twintig stappen met guidance en nabewerking (`QualityMode` Override) is een betere zoekstand: 3 tot 5 s per generatie met een zin uit de cache.
+- `get_anim_description` geeft JSON terug, geen tekst.
+- De asset registry kent de afhankelijkheden van een pas bewaard pakket pas na `scan_files_synchronous`.
+- Een nieuwe effectorsleutel bewaart de A-pose van de mesh in de oorsprong; `aim_target_pose_bones` plus een verschuiving buiten armlengte wordt geweigerd.
+- **Videogeheugen**: met het model geladen en een viewport open meldde de editor "Video memory has been exhausted". Eén generatie liep vijf minuten met 1,2 GB werkgeheugen vrij. Laad het model uit voor Play in Editor.
+

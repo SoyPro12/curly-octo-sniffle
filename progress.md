@@ -126,5 +126,13 @@
 - Werkproces gestopt en opnieuw geladen uit de cache: 27 s, 9,9 GB, model op de GPU, `settings_match` waar.
 - Eerste generatie: "A person walks forward." op `SKM_Quinn_Simple`, 3 s, lage kwaliteit, 38 s. 311 cm vooruit. Export naar `/Temp`: de root beweegt mee, root motion aan.
 - Antwoord op vraag 1 en 2 van de proef: het draait op de laptop, en de export houdt root motion. Metingen in de spec en in `findings.md`.
-- **Hervatten na een onderbreking:** taak 3 bij `ue-blueprint-builder` (script `kimodo_aanval.py` en `AS_Attack_Kimodo_01`). De editor moet open zijn; start hem zelf als hij dicht is. Het model laadt uit de cache in een halve minuut; de modellen hoeven niet opnieuw gedownload.
+
+## 16 dec 2026 – Kimodo-proef, taak 3 tot 5: de stoot in de combo
+
+- Taak 3 door `ue-blueprint-builder`, twee rondes en achttien generaties. Route A (sleutels op root en hand) haalde de cijfers maar oogde als reiken. Route B (de stoot ter plaatse genereren, de root-track in de export vervangen door een curve van 90 cm) gaf een echte stoot: hand 440 cm/s, reik 83 cm. `AS_Attack_Kimodo_01` bewaard, gecommit als `4a32ce8`.
+- Taak 4 door dezelfde builder: `AM_Attack_Kimodo_01` als stap 1 van `DA_Moveset_Unarmed`, `SECOND_STRIKE` in `fase2_assets.py`, drie nieuwe stopregels in het script. In Play in Editor raakt de slag; van ver glijdt het personage. Opname in `docs/specs/kimodo-proef-combo.mp4`.
+- Review van taak 3 en 4: "Akkoord na kleine punten", 78 van 78 groen, ook met de plugins uit. Belangrijkste punt: de spec zei meer dan de tests tonen over "ter plaatse blijven"; herschreven. Kleine punten verwerkt door de hoofdsessie (commentaren, een docstring, één testregel). Niet gedaan en in de spec genoteerd: het raakvenster laten sluiten op 0,55 s, en de capsulestraal in `kimodo_aanval.py` uit de Blueprint lezen.
+- Eindrun van de hoofdsessie, headless: 78 van 78 groen.
+- Editor gesloten (de hoofdsessie had hem zelf gestart). De modellen staan in `%USERPROFILE%\.cache\huggingface` (16 GB), de cache van de tekstencoder in `Intermediate/` (5 GB).
+- Open: Jonas beslist na de opname of de stoot blijft (zoals ze is, alleen van dichtbij, of terug naar de templateslag). Een PR is niet geopend; PR 13 staat nog open en deze branch bouwt erop voort.
 

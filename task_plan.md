@@ -13,9 +13,11 @@ Het vorige plan (roadmapfase 2, Combo) is afgerond met PR 12; zie de git-geschie
 5. [x] **Wachten op Jonas** – toegang aangevraagd en goedgekeurd (12:52), de editor mocht dicht, de zware programma's zijn gesloten.
 6. [x] **Taak 1, C++** – `RealEveryStrikeReachesFarTarget` en drie nieuwe regels in `RealMovesetIsComplete` (`ue-cpp-builder`), review akkoord, 78 van 78 groen, gecommit.
 7. [x] **Taak 2, hoofdsessie** – de eerste generatie: het draait op de laptop (model op de GPU, 3,7 van 4 GB VRAM) en de export houdt root motion. Metingen in de spec.
-8. [ ] **Taak 3, editor** – `kimodo_aanval.py` en `AS_Attack_Kimodo_01` (`ue-blueprint-builder`), review, commit.
-9. [ ] **Taak 4, editor** – de aanval in de combo via `fase2_assets.py`, Play in Editor, een opname voor Jonas, review, commit.
-10. [ ] **Taak 5** – `Tools/build-and-test.ps1`, het verslag in de spec, docs en vault, PR als Jonas erom vraagt.
+8. [x] **Taak 3, editor** – `kimodo_aanval.py` en `AS_Attack_Kimodo_01`: een linkse stoot, ter plaatse gegenereerd, met de uitval door het script toegevoegd. Gecommit.
+9. [x] **Taak 4, editor** – `AM_Attack_Kimodo_01` als tweede slag via `fase2_assets.py`, Play in Editor, opname, review akkoord na kleine punten.
+10. [x] **Taak 5** – eigen run 78 van 78 groen, verslag en advies in de spec, docs en vault bijgewerkt. Een PR komt er als Jonas erom vraagt.
+
+Open: Jonas beslist na de opname of de gegenereerde stoot in de combo blijft.
 
 Branch: `claude/project-thread-e1hmwv`, vertrokken van `claude/project-thread-5ttu7x` (PR 13, de plugins aan), omdat PR 13 nog niet in `main` zit.
 

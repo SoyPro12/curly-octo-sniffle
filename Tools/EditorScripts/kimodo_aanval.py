@@ -41,7 +41,9 @@ Wat het doet:
      het warp-venster eindigt. Haalt de kandidaat een eis niet, dan stopt het script en bewaart het niets.
   6. Bewaren: alleen /Game/Combat/Animations/AS_Attack_Kimodo_01, en alleen als het verschilt van wat er staat. De
      editor liep in UE 5.9 vast bij het opnieuw bewaren van ongewijzigde pakketten (findings.md). Daarna nalezen dat
-     het pakket naar niets van /Kimodo, /AnimGenOffline of /Temp verwijst.
+     het pakket naar niets van /Kimodo, /AnimGenOffline of /Temp verwijst. Die laatste controle kan pas na het
+     bewaren (de asset registry kent de verwijzingen eerder niet): faalt ze, dan staat het bestand al op schijf en
+     meldt het script dat; zet het dan terug met git.
 
 De montage, haar vensters en DA_Moveset_Unarmed zijn taak 4 (fase2_assets.py). Dit script meldt wel een voorstel voor
 het warp-venster, het raakvenster en het combovenster, berekend zoals fase2_assets.py ze zou zetten.

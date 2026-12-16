@@ -2,7 +2,7 @@
 
 De proef die na roadmapfase 2 gepland stond in [`projectomschrijving.md`](../projectomschrijving.md#animatie) en in [`fase-2-combo.md`](fase-2-combo.md#open-vragen): één eigen aanval genereren met Guided Animation en ze in de combo zetten. Gebouwd volgens [`werkwijze-agents.md`](../werkwijze-agents.md).
 
-> Stand op 16 dec 2026: taak 1 en 2 zijn klaar. Guided Animation draait op de laptop en de export houdt zijn root motion. De eigen aanval (taak 3 en 4) is de volgende stap. Zie [Stand](#stand).
+> Stand op 16 dec 2026: de proef is gelopen. Guided Animation draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Het oordeel en het advies staan in [Verslag en advies](#verslag-en-advies).
 
 ## Doel
 
@@ -21,7 +21,7 @@ Erin:
 - De eerste generatie op de laptop, met metingen van werkgeheugen, videogeheugen en tijd.
 - Een herhaalbaar script dat de aanval genereert, meet, bijknipt en exporteert als Anim Sequence op het skelet van het personage.
 - De gegenereerde aanval als tweede stap van `DA_Moveset_Unarmed`, met warp-venster, raakvenster, combovenster en de curve `DisableFootIK`, zoals elke aanval sinds fase 2.
-- Tests die bewaken dat elke slag van de combo een doelwit op afstand bereikt, en dat elke aanvalsanimatie in haar warp-venster zelf afstand aflegt. Samen vangen ze een animatie die ter plaatse blijft.
+- Tests die bewaken dat elke slag van de combo een doelwit op afstand bereikt, en dat de root van elke aanvalsanimatie in haar warp-venster zelf afstand aflegt. Ze meten bereik, vensters en de weg van de root. Of de voeten die weg ook stappen, meten ze niet.
 - Een verslag met advies: waarvoor is Guided Animation bruikbaar in de volgende fases?
 
 Niet erin:
@@ -46,7 +46,7 @@ Een gegenereerde animatie wordt pas een aanval als ze dit haalt. Het script meet
 
 | Eis | Maat |
 |---|---|
-| Root motion vooruit | De root beweegt in dezelfde richting als bij `MM_Attack_02`, minstens de helft van diens afstand (90 cm in het warp-venster, dus minstens 45 cm), met een zijwaartse afwijking van hoogstens een vijfde van de afstand vooruit. Een animatie die ter plaatse blijft, valt af |
+| Root motion vooruit | De root beweegt in dezelfde richting als bij `MM_Attack_02`, minstens de helft van diens afstand (90 cm in het warp-venster, dus minstens 45 cm), met een zijwaartse afwijking van hoogstens een vijfde van de afstand vooruit. Een animatie waarvan de root ter plaatse blijft, valt af. Bij de bewaarde route schrijft het script de root zelf, dus die route haalt deze eis altijd |
 | Eén hand slaat | De meting van `fase2_assets.py` slaagt ongewijzigd: voor elke startafstand van 90 cm tot `MaxWarpDistance` komt de hand minstens `REACH_MARGIN` (8 cm) binnen de straal van haar raakvenster, en minstens `HIT_MARGIN` (0,05 s) voor het venster sluit |
 | Lengte | Bijgeknipt tussen 0,8 en 1,6 s, zoals de slagen uit de template (1,0 tot 1,67 s) |
 | Begin en einde | Het bekken staat in de eerste en de laatste frame binnen 10 cm van zijn hoogte in `MM_Idle`, zodat het in- en uitfaden geen sprong geeft |
@@ -185,12 +185,63 @@ Waar het mis kan gaan:
 - De gegenereerde animatie staat op 30 frames per seconde. De montage en haar vensters rekenen in seconden, dus dat is geen probleem, maar het bijknippen gebeurt op hele frames.
 - De editor kan vastlopen bij het bewaren (zie `findings.md`). Bewaar één pakket, en alleen als het verschilt.
 
+Gedaan op 16 dec 2026 door `ue-blueprint-builder`, in twee rondes en achttien generaties. `AS_Attack_Kimodo_01` is bewaard en haalt elke eis, waarbij het script de eis "root motion vooruit" zelf invult. De bewaarde animatie komt uit de tweede route.
+
+**Route A, met sleutels.** Een zin alleen gaf een stoot ter plaatse: 3 tot 4 cm root motion. "Walks forward and throws a punch" gaf 51 cm vooruit, maar een slappe stoot die opzij dreef. Target transforms op de root brachten het personage wel vooruit, maar dan sloeg het voor het aankwam of helemaal niet. Het lukte pas met een aankomstsleutel in frame 16, houdsleutels daarna, `RootMargin` 0 en een eindeffector op de linkerhand. Die versie haalde alle cijfers en oogde als reiken: een gestrekte arm met open hand, de hand op 178 cm/s ([beeld](kimodo-proef-slag-sleutels.png)). `MM_Attack_02` haalt 1341 cm/s.
+
+**Route B, natuurlijk, bewaard.** Kimodo maakt de stoot zoals het model ze wil, ter plaatse en zonder sleutels, en het script legt de verplaatsing achteraf op de root: 90 cm langs +Y met een vloeiende curve, aankomst in de frame waarin de hand het snelst is. De zin die het best scoorde: "A person punches hard with the left fist." ([beeld](kimodo-proef-slag.png)).
+
+| | Route A, sleutels | Route B, natuurlijk (bewaard) | `MM_Attack_02` |
+|---|---|---|---|
+| Hand vooruit, piek | 178 cm/s | 440 cm/s | 1341 cm/s |
+| Reik voor de root | 51,9 cm | 83,4 cm | 99 cm |
+| Lengte | 0,967 s | 1,300 s | 1,0 s |
+| Root-afstand | 87,9 cm, stil vanaf 0,533 s | 90,0 cm, stil vanaf 0,500 s | 90 cm in 0,5 s |
+| Bekken begin en eind (idle 93,9 cm) | 87,9 en 91,6 cm | 88,7 en 86,7 cm | |
+| Treffer van 90 tot 600 cm | 0,380 tot 0,488 s | 0,433 tot 0,467 s | 0,467 s van 590 cm |
+
+Wat dat zegt over vraag 3:
+
+- **Een beschrijving geeft een geloofwaardige stoot, maar geen aanval voor dit spel.** Kimodo stoot ter plaatse, zoals een mens in een opnamestudio. De uitval van een freeflow-aanval moet er apart bij.
+- **Sleutels halen de beweging uit de stoot.** Hoe meer we de root en de hand vastlegden, hoe trager en stijver het resultaat.
+- **De verplaatsing van de bewaarde slag is niet gegenereerd.** Het script voegt ze toe, en de voeten glijden daardoor tijdens de uitval. In het spel rekt Motion Warping de afstand al uit en staat de voet-IK uit, dus het valt minder op dan het klinkt; hoe het oogt, beoordeelt Jonas op de opname.
+- **Ook de beste stoot is drie keer trager dan de templateslag** en het bekken staat 5 tot 7 cm lager dan in rust. Dat is opnamerealisme tegenover een animatie die voor een spel overdreven is. De cijfers van `MM_Attack_02` (1341 cm/s, 99 cm) mat de builder één keer met de hand; het script meet de templateslag niet mee.
+- **Vingers bewegen niet mee**: de vuist komt van de houding van de mannequin, niet van Kimodo.
+- **Tijd**: een generatie kost 3 tot 5 s op zoekkwaliteit met een zin uit de cache, 23 tot 100 s op hoge kwaliteit, en een halve minuut extra voor een nieuwe zin. Eén generatie liep vijf minuten toen het geheugen vol zat.
+
+Het script kent beide routes (`RECIPES`, met `SAVED_RECIPE` bovenaan) en zegt in zijn docstring wat bij route B door het script is toegevoegd.
+
 ### Taak 4: de aanval in de combo
 
 - `fase2_assets.py`: de tweede ingang van `ATTACKS` wordt `AM_Attack_Kimodo_01` op `AS_Attack_Kimodo_01`, met het bot en het raakvenster uit de meting. Het script stopt voortaan ook als het combovenster van een aanval zou openen voor haar warp-venster eindigt. `AM_Attack_02` blijft een montage die het script bijhoudt, in een aparte lijst, zodat teruggaan één regel is.
 - De test `RealMovesetIsComplete` en het scenario van taak 1 moeten slagen zonder dat er een test aangepast wordt. Faalt er een, dan ligt het aan de animatie of aan haar vensters.
 - In Play in Editor: drie keer tikken, van dichtbij en van ver. Een korte opname met `SceneCaptureToolset` voor Jonas, want of de slag er goed uitziet, beoordeelt hij.
 - `Combat.Dummy.PlaysMontages` en de UAF-benchmark laden `AM_Attack_01` op naam; die blijft ongemoeid.
+
+Gedaan op 16 dec 2026 door `ue-blueprint-builder`. `AM_Attack_Kimodo_01` is stap 1 van `DA_Moveset_Unarmed`; geen test en geen C++ is ervoor gewijzigd.
+
+| | `AM_Attack_Kimodo_01` | `AM_Attack_02` (reserve, ongewijzigd) |
+|---|---|---|
+| Lengte | 1,300 s | 1,000 s |
+| Warp-venster | 0 tot 0,500 s, 90,0 cm eigen afstand | 0 tot 0,500 s, 90,0 cm |
+| Raakvenster | `hand_l`, 0,40 tot 0,52 s, straal 20 | `hand_l`, 0,30 tot 0,55 s, straal 20 |
+| Combovenster | 0,52 tot 1,05 s | 0,55 tot 0,75 s |
+| Uitfaden | 0,25 s, vanaf 1,05 s | 0,25 s, vanaf 0,75 s |
+
+- **In het script** heet de keuze `SECOND_STRIKE`: `ATTACK_KIMODO_01` of `ATTACK_02`. De andere komt vanzelf in de reservelijst, die het script blijft bijhouden. Teruggaan is die ene regel en een run van het script.
+- **De meting van het script**: van 90 tot 600 cm raakt `hand_l` tussen 0,433 en 0,467 s en komt ze 7,5 cm binnen de capsule van de pop. De krapste marge is van 600 cm: de treffer valt 0,053 s voor het raakvenster sluit, tegen een eis van 0,05 s.
+- **De test van taak 1** voor slag 2: pop op 590 cm, aan het einde van het warp-venster 90,0 cm van de pop, één treffer op 0,467 s, schade 10. Gelijk op beide personages.
+- **Het script stopt nu ook** bij een animatie zonder root motion, bij minder dan één capsulestraal eigen afstand in het warp-venster, en bij een combovenster dat opent voor het warp-venster eindigt.
+
+Wat de builder in Play in Editor zag, zwakke punten eerst:
+
+- **Van ver glijdt het personage.** Met de pop op 400 cm overbrugt slag 2 ruim 300 cm in een halve seconde, rechtop en met stilstaande voeten. De treffer komt wel. In de combo van nu gebeurt dat niet, want slag 1 eindigt al op de aanvalsafstand; in fase 3, waar elke slag een nieuw doelwit kiest, gebeurt het vaak.
+- **De aanzet oogt passief**: tot 0,3 s staat het personage rechtop met beide handen bij de kin.
+- **De stoot zelf leest als een stoot**: de arm gestrekt, de vuist op hoofdhoogte van de pop, de romp leunt mee ([aanzet](kimodo-proef-combo-1.png), [treffer](kimodo-proef-combo-2.png), [terugkeer](kimodo-proef-combo-3.png)).
+- **De overgangen** van slag 1 naar 2 en van 2 naar 3 geven geen sprong. De houding is dieper dan bij de templateslagen.
+- **De lengte** van 1,3 s valt in de combo niet op: het combovenster opent op 0,52 s, dus wie doortikt, knipt de slag af. Wie na slag 2 stopt, zit wel 0,3 s langer in de aanval dan met de templateslag: het uitfaden begint op 1,05 s in plaats van 0,75 s.
+
+De opname voor Jonas: [`kimodo-proef-combo.mp4`](kimodo-proef-combo.mp4), 23 seconden aan ongeveer 8 beelden per seconde (zo traag loopt Play in Editor op de laptop), eerst de combo van 150 cm en dan van 550 cm.
 
 ## Tests
 
@@ -211,9 +262,36 @@ In de editor bekeken: zie taak 4.
 
 Bekende grenzen:
 
+- **Een root-curve van het script komt door de regel "de animatie legt zelf afstand af".** Die regel meet de root, niet de voeten. De bewaarde stoot is ter plaatse gegenereerd en glijdt dus tijdens de uitval. Een test op voetcontact bestaat niet.
+- **Het raakvenster van de gegenereerde slag is krap.** Van 600 cm valt de treffer 0,053 s voor het venster sluit. De tests lopen op een vaste stap en zijn elke run gelijk; in het spel bij een lage framerate is deze slag de eerste die van heel ver kan missen. Blijft de slag, dan sluit het venster beter op 0,55 s, zoals bij `AM_Attack_02` (een run van het script en de tests).
+- `kimodo_aanval.py` kent de capsulestraal als vast getal (35 cm); `fase2_assets.py` leest ze uit de Blueprint.
+
 - Kimodo genereert op zijn eigen skelet (SOMA, een dertigtal botten, geen vingers) en retarget naar de mannequin. Vingers en gezicht bewegen niet mee.
 - Een beschrijving kent geen afstanden, tijden of doelwitten. Hoe ver de stap is en wanneer de hand aankomt, volgt uit de meting achteraf.
 - De eerste keer laden kan op deze laptop alleen met de andere zware programma's dicht.
+
+## Verslag en advies
+
+De proef liep op 16 dec 2026, van de toegangscontrole tot de slag in de combo.
+
+| Vraag | Antwoord |
+|---|---|
+| Draait Guided Animation op de laptop? | Ja. Het eerste gebruik is eenmalig zwaar: 23 minuten downloaden en 12 minuten omzetten, met een piek van bijna 25 GB in het werkproces en de andere programma's dicht. Daarna laadt het model in 27 seconden en past het naast de editor in het videogeheugen (3,7 van 4 GB) |
+| Houdt een export root motion? | Ja, voor een beweging waarin het personage zelf loopt: een wandeling van 3 meter kwam met root motion in de Anim Sequence. Een aanval beweegt Kimodo uit zichzelf niet vooruit |
+| Is het goed genoeg, en wat kost één aanval? | De stoot staat in de combo en haalt elke test. Ze is geloofwaardig maar tam: drie keer trager dan de templateslag, met een passieve aanzet, en van ver glijdt het personage. Eén aanval kostte achttien generaties en ongeveer een uur werk van de builder, waarvan het meeste ging naar uitzoeken wat niet werkt. Een tweede aanval met het script van nu gaat veel sneller |
+
+Wat we ervan leren:
+
+- **Kimodo maakt opnames, geen game-animaties.** Het model is getraind op mensen in een studio. Wat het goed kan, is wat een mens gewoon doet: lopen, sluipen, strompelen, vallen, reageren. Een freeflow-aanval is overdreven, snel en legt meters af; dat moet erbij gemaakt worden.
+- **Sturen met sleutels werkt tegen.** Hoe preciezer we de root en de hand vastlegden, hoe stijver het resultaat. De beste aanpak was Kimodo zijn zin geven en daarna in de export bijwerken.
+- **Het script is de winst.** `kimodo_aanval.py` genereert, meet tegen de eisen en bewaart alleen wat ze haalt. De tests van taak 1 keuren van elke aanval het bereik, de vensters en de weg van de root, waar ze ook vandaan komt.
+
+Advies:
+
+1. **Gebruik Guided Animation eerst waar opnamerealisme klopt.** De pop die echt neervalt en blijft liggen, reacties zonder geweerhouding (allebei bekende grenzen van fase 2), en later de gebroken gang van level 1. De gids van de plugin noemt "An old person shuffles forward" als voorbeeld, en een wandeling kwam bij ons meteen goed uit.
+2. **Voor aanvallen: Kimodo als ruwe basis, niet als eindresultaat.** De slag van nu wordt beter met een hogere afspeelsnelheid of een ronde in Cascadeur (vraagt Jonas' ja). Zonder dat blijven de templateslagen en een pack de betere aanvallen.
+3. **Het glijden van ver oplossen met de moveset.** Een stap mag sinds fase 2 meerdere aanvallen met een afstandsvoorwaarde hebben. De gegenereerde stoot van dichtbij en `AM_Attack_02` van ver, in dezelfde stap, haalt het zwakste punt weg zonder nieuwe code. Dat past bij fase 3, die de aanval toch op afstand gaat kiezen.
+4. **Beslissen na de opname.** Of de stoot in de combo blijft, kiest Jonas: laten staan, alleen van dichtbij gebruiken, of terug naar de templateslag (één regel).
 
 ## Stand
 
@@ -221,11 +299,15 @@ Bekende grenzen:
 - [x] Toegang tot Llama 3: Jonas vroeg ze aan kort na 12:30, en om 12:52 was ze goedgekeurd (16 dec 2026).
 - [x] Taak 1: de test "elke slag bereikt een ver doelwit" (16 dec 2026).
 - [x] Taak 2: de eerste generatie op de laptop, met metingen (16 dec 2026).
-- [ ] Taak 3 tot 5.
+- [x] Taak 3: `kimodo_aanval.py` en `AS_Attack_Kimodo_01` (16 dec 2026).
+- [x] Taak 4: de stoot als tweede slag in de combo, met een opname (16 dec 2026).
+- [x] Taak 5: review van taak 3 en 4 (akkoord na kleine punten, ook met de plugins uit 78 van 78 groen), eigen testrun 78 van 78, docs en vault (16 dec 2026).
 
 ## Open vragen
 
+- [ ] Blijft de gegenereerde stoot in de combo: zoals ze is, alleen van dichtbij, of terug naar de templateslag? Jonas beslist na de opname.
+
 - [x] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Ja, binnen twintig minuten na de aanvraag (16 dec 2026).
 - [x] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU? Het past: 3,7 van de 4 GB in gebruik (16 dec 2026).
-- [ ] Is een rechte stoot uit één zin bruikbaar, of vraagt een aanval altijd sleutelposes?
+- [x] Is een rechte stoot uit één zin bruikbaar, of vraagt een aanval altijd sleutelposes? De stoot zelf komt uit één zin; de uitval niet, en sleutels maakten de stoot slechter. De verplaatsing voegt het script toe (16 dec 2026).
 - [ ] Mag een uitgebrachte game animaties bevatten die met deze modellen gemaakt zijn? Na te kijken in de twee licenties voor een release.

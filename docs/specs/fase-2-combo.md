@@ -228,7 +228,7 @@ Wat er in taak 3 bij kwam, buiten de lijst hierboven:
 - **Root motion aan op `MM_Death_*_01`**, met de root vast op de referentiepose, zodat de pop bij het inzakken niet van haar capsule schuift.
 - **De geplaatste pop in `Lvl_ThirdPerson`** had uit fase 1 eigen animatiewaarden en volgt nu haar Blueprint.
 
-De vensters zoals ze in de assets staan (seconden):
+De vensters zoals ze in de assets staan (seconden). Sinds de Kimodo-proef speelt de tweede slag `AM_Attack_Kimodo_01` en is `AM_Attack_02` de reserve; de vensters van de nieuwe montage staan in [`kimodo-proef.md`](kimodo-proef.md#taak-4-de-aanval-in-de-combo).
 
 | Montage | Lengte | Uitfaden vanaf | Warp | Raakvenster | Combovenster |
 |---|---|---|---|---|---|
@@ -291,4 +291,4 @@ Bekende grenzen:
 
 - [x] Volstaan de drie slagen uit de template, of komt er een Fab-pack bij? Voor fase 2 volstaan ze. Packs en template-animaties mogen van Jonas, en daarnaast wil hij zelf animaties maken met Guided Animation (Kimodo), MetaHuman Markerless Motion Capture, later QuickMagic, en Cascadeur om bij te werken (15 dec 2026).
 - [ ] Moet een aanval met twee delen, zoals de trap en de stoot van slag 3, twee keer kunnen raken? Dat vraagt een eigen lijst geraakte doelwitten en een eigen schade per raakvenster. Te bekijken in fase 3, samen met de contextuele aanvalskeuze.
-- [ ] Draait Guided Animation op de laptop, en levert het een aanval met bruikbare root motion op? Een proef na fase 2 moet dat tonen. Jonas gaf zijn ja voor de download van ruim 16 GB (15 dec 2026); hij zet zelf het Hugging Face-token. De proef heeft een eigen spec: [`kimodo-proef.md`](kimodo-proef.md). Stand 16 dec 2026: het token staat, maar het account heeft nog geen toegang tot Llama 3.
+- [x] Draait Guided Animation op de laptop, en levert het een aanval met bruikbare root motion op? Het draait. Een wandeling komt met root motion, een aanval maakt Kimodo ter plaatse; zie het verslag in [`kimodo-proef.md`](kimodo-proef.md#verslag-en-advies) (16 dec 2026). Oorspronkelijke vraag: Een proef na fase 2 moet dat tonen. Jonas gaf zijn ja voor de download van ruim 16 GB (15 dec 2026); hij zet zelf het Hugging Face-token. De proef heeft een eigen spec: [`kimodo-proef.md`](kimodo-proef.md). Stand 16 dec 2026: het token staat, maar het account heeft nog geen toegang tot Llama 3.
