@@ -4,6 +4,7 @@
 #include "Animation/AnimCurveTypes.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Character/RRPlayerCharacter.h"
 #include "Combat/RRCombatComponent.h"
 #include "Combat/RRCombatNotifies.h"
@@ -2684,39 +2685,319 @@ namespace RRCombatTest
 		return bClose && bFar;
 	}
 
-	bool RealFirstStrikeHitsNearMaxWarpDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	namespace
 	{
-		FCombatTestScene Scene;
-		if (!Scene.Setup(Test, CharacterClassPath))
+		// Zo ver (cm) binnen MaxWarpDistance staat het verre doelwit. Iets verder telt de pop niet meer als doelwit (zie
+		// Attack.PicksNearestTarget).
+		constexpr double NearMaxWarpMargin = 10.0;
+
+		// Speling (cm) op de aanvalsafstand aan het einde van het warp-venster, zoals in AttackWarpsToDummy. Krap genoeg om
+		// uit te sluiten dat de warp tegen de pop vastliep of te kort kwam.
+		constexpr double WarpArrivalTolerance = 3.0;
+
+		/**
+		 * Speelt de moveset van het personage als één combo, met voor elke slag een nieuwe BP_TrainingDummy vlak binnen
+		 * MaxWarpDistance recht voor het personage. Zodra het combovenster van een slag opent, verdwijnt de pop van die slag,
+		 * staat de volgende ver weg, en start een druk de volgende stap. Die stap moet dus zelf de afstand overbruggen.
+		 * Stopt bij de eerste slag die niet klopt: zonder treffer staat de pop nog en kiest de volgende slag haar.
+		 * @param OutMeasurements per slag wat er gemeten is, voor het testverslag.
+		 * @return wat niet klopt, met de stap erin; leeg als elke slag op de aanvalsafstand aankomt en zijn pop één keer raakt
+		 *         met de schade van zijn aanval. Een lijst in plaats van testfouten, zodat de test met een ontregelde
+		 *         moveset kan nagaan dat de controle het gebrek ziet.
+		 */
+		TArray<FString> PlayComboOnFarTargets(FAutomationTestBase& Test, FCombatTestScene& Scene, TArray<FString>& OutMeasurements)
+		{
+			TArray<FString> Problems;
+			URRCombatComponent* Combat = Scene.Combat;
+			const URRMoveset* Moveset = Combat->GetMoveset();
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+			if (!Moveset || Moveset->GetNumSteps() == 0 || !AnimInstance)
+			{
+				Problems.Add(TEXT("het personage heeft geen moveset met stappen, of kan geen montages spelen"));
+				return Problems;
+			}
+
+			const int32 NumSteps = Moveset->GetNumSteps();
+			const FName WarpTargetName = Combat->GetAttackWarpTargetName();
+			const double StandOff = Combat->GetAttackStandOffDistance();
+			const double TargetDistance = Combat->GetMaxWarpDistance() - NearMaxWarpMargin;
+
+			ARRTrainingDummy* PreviousDummy = nullptr;
+			for (int32 Step = 0; Step < NumSteps; ++Step)
+			{
+				const int32 Strike = Step + 1;
+				const FString Label = FString::Printf(TEXT("Slag %d (stap %d)"), Strike, Step);
+
+				// De pop van de vorige slag is weg: de enige pop binnen bereik is de verre.
+				if (PreviousDummy)
+				{
+					PreviousDummy->Destroy();
+				}
+				const FVector Start = Scene.Player->GetActorLocation();
+				const FVector Forward = Scene.Player->GetActorForwardVector().GetSafeNormal2D();
+				const FVector2D DummyLocation2D(Start.X + Forward.X * TargetDistance, Start.Y + Forward.Y * TargetDistance);
+				ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, DummyLocation2D, Scene.Player->GetActorRotation().Yaw + 180.0);
+				if (!Dummy)
+				{
+					Problems.Add(FString::Printf(TEXT("%s: de pop spawnt niet"), *Label));
+					return Problems;
+				}
+				PreviousDummy = Dummy;
+				const URRHealthTestListener* Events = ListenTo(Scene, *Dummy);
+				const double StartDistance = FVector::Dist2D(Start, Dummy->GetCombatTargetLocation());
+
+				// Na slag 1 valt de druk in het combovenster van de vorige slag: dan gaat de combo altijd verder, los van
+				// ComboResetDelay. Dat het echt de volgende stap is, zegt GetComboStep en de montage die speelt.
+				if (!Combat->RequestAttack())
+				{
+					Problems.Add(FString::Printf(TEXT("%s: de druk start geen aanval"), *Label));
+					return Problems;
+				}
+				if (Combat->GetComboStep() != Step)
+				{
+					Problems.Add(FString::Printf(TEXT("%s: de druk start stap %d in plaats van stap %d"), *Label, Combat->GetComboStep(), Step));
+					return Problems;
+				}
+				const FRRAttackDefinition* Attack = FindPlayingAttack(*AnimInstance, *Moveset, Step);
+				if (!Attack)
+				{
+					Problems.Add(FString::Printf(TEXT("%s: er speelt geen montage van deze stap"), *Label));
+					return Problems;
+				}
+				const UAnimMontage* Montage = Attack->Montage;
+				if (Combat->GetCurrentTarget() != Dummy)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de pop op %.1f cm is niet het doelwit"), *Label, *Montage->GetName(), StartDistance));
+					return Problems;
+				}
+
+				TArray<FMotionWarpingWindowData> WarpWindows;
+				UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(Montage, WarpTargetName, WarpWindows);
+				float WarpEnd = -1.f;
+				for (const FMotionWarpingWindowData& Warp : WarpWindows)
+				{
+					WarpEnd = FMath::Max(WarpEnd, Warp.EndTime);
+				}
+
+				// Tot het combovenster opent (dan start de volgende slag), of voor de laatste slag tot de aanval afloopt. Het
+				// raakvenster sluit voor het combovenster opent (RealMovesetIsComplete), dus de treffer valt daarvoor.
+				const bool bLastStep = Step == NumSteps - 1;
+				double DistanceAtWarpEnd = -1.0;
+				double TravelledAtWarpEnd = -1.0;
+				float HitPosition = -1.f;
+				for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetCombatState() == ERRCombatState::Attacking && (bLastStep || !Combat->IsComboWindowOpen()); ++Frame)
+				{
+					Scene.TestWorld.Tick(1, FrameTime);
+					const float Position = AnimInstance->Montage_GetPosition(Montage);
+					if (DistanceAtWarpEnd < 0.0 && WarpEnd >= 0.f && Position >= WarpEnd)
+					{
+						DistanceAtWarpEnd = FVector::Dist2D(Scene.Player->GetActorLocation(), Dummy->GetCombatTargetLocation());
+						TravelledAtWarpEnd = FVector::Dist2D(Scene.Player->GetActorLocation(), Start);
+					}
+					if (HitPosition < 0.f && Events->ChangedCount > 0)
+					{
+						HitPosition = Position;
+					}
+				}
+
+				const float DamageTaken = GetDamageTaken(*Dummy);
+				const FString AtWarpEnd = DistanceAtWarpEnd >= 0.0
+					? FString::Printf(TEXT("aan het einde van het warp-venster (%.3f s) %.1f cm afgelegd en %.1f cm van de pop (aanvalsafstand %.0f)"), WarpEnd, TravelledAtWarpEnd, DistanceAtWarpEnd, StandOff)
+					: FString(TEXT("geen meting aan het einde van een warp-venster"));
+				const FString HitAt = HitPosition >= 0.f ? FString::Printf(TEXT(", de eerste op %.3f s in de montage"), HitPosition) : FString();
+				OutMeasurements.Add(FString::Printf(TEXT("%s, %s: pop op %.1f cm; %s; na de slag %.1f cm van de pop; %d treffer(s)%s; schade %.1f, de aanval doet %.1f."),
+					*Label, *Montage->GetName(), StartDistance, *AtWarpEnd, FVector::Dist2D(Scene.Player->GetActorLocation(), Dummy->GetCombatTargetLocation()), Events->ChangedCount, *HitAt, DamageTaken, Attack->Damage));
+
+				const int32 ProblemsBefore = Problems.Num();
+				if (WarpEnd < 0.f)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de montage heeft geen warp-venster voor %s"), *Label, *Montage->GetName(), *WarpTargetName.ToString()));
+				}
+				else if (DistanceAtWarpEnd < 0.0)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de aanval liep af of werd opgevolgd voor het einde van het warp-venster op %.3f s"), *Label, *Montage->GetName(), WarpEnd));
+				}
+				else if (FMath::Abs(DistanceAtWarpEnd - StandOff) > WarpArrivalTolerance)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: het personage staat aan het einde van het warp-venster op %.1f cm van de pop in plaats van op de aanvalsafstand %.0f cm"),
+						*Label, *Montage->GetName(), DistanceAtWarpEnd, StandOff));
+				}
+
+				if (Events->ChangedCount == 0)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de slag raakt de pop niet"), *Label, *Montage->GetName()));
+				}
+				else if (Events->ChangedCount != 1)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de slag raakt de pop %d keer in plaats van één keer"), *Label, *Montage->GetName(), Events->ChangedCount));
+				}
+				if (Events->ChangedCount > 0 && !FMath::IsNearlyEqual(DamageTaken, Attack->Damage, 0.01f))
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: de pop verliest %.2f in plaats van de schade van de aanval, %.2f"), *Label, *Montage->GetName(), DamageTaken, Attack->Damage));
+				}
+
+				if (!bLastStep && !Combat->IsComboWindowOpen())
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: het combovenster opent niet, dus de volgende stap kan niet in de combo starten"), *Label, *Montage->GetName()));
+				}
+				if (Problems.Num() > ProblemsBefore)
+				{
+					return Problems;
+				}
+			}
+
+			if (!Scene.TickUntilFree())
+			{
+				Problems.Add(TEXT("de laatste slag loopt niet af"));
+			}
+			return Problems;
+		}
+
+		/** Naam van de kopieën van een animatie zonder root motion, in het transient package. */
+		const TCHAR* const SequenceWithoutRootMotionName = TEXT("RRTestSequenceWithoutRootMotion");
+
+		/** Kopie van Source waarvan de animaties geen root motion hebben. Een warp-venster heeft dan niets om te vervormen. */
+		UAnimMontage* CopyWithoutRootMotion(FCombatTestScene& Scene, const UAnimMontage& Source)
+		{
+			UAnimMontage* Copy = CopyMontage(Scene, Source);
+			for (FSlotAnimationTrack& Slot : Copy->SlotAnimTracks)
+			{
+				for (FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
+				{
+					const UAnimSequence* Sequence = Cast<UAnimSequence>(Segment.GetAnimReference());
+					if (!Sequence)
+					{
+						continue;
+					}
+					// Een eigen kopie van de animatie, zodat de echte haar root motion houdt.
+					const FName Name = MakeUniqueObjectName(GetTransientPackage(), UAnimSequence::StaticClass(), SequenceWithoutRootMotionName);
+					UAnimSequence* SequenceCopy = DuplicateObject<UAnimSequence>(Sequence, GetTransientPackage(), Name);
+					Scene.TestObjects.Emplace(SequenceCopy);
+					SequenceCopy->bEnableRootMotion = false;
+					Segment.SetAnimReference(SequenceCopy);
+				}
+			}
+			return Copy;
+		}
+
+		/** Kopie van Source zonder Motion Warping-venster. Het personage legt alleen de afstand van de animatie af. */
+		UAnimMontage* CopyWithoutWarpWindow(FCombatTestScene& Scene, const UAnimMontage& Source)
+		{
+			UAnimMontage* Copy = CopyMontage(Scene, Source);
+			Copy->Notifies.RemoveAll([](const FAnimNotifyEvent& Event)
+			{
+				return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
+			});
+			Copy->RefreshCacheData();
+			return Copy;
+		}
+
+		/**
+		 * Speelt de combo op verre doelwitten met een kopie van de moveset van het personage waarin elke aanval van BrokenStep
+		 * ontregeld is, en kijkt na dat de controle precies die stap afkeurt met elk van ExpectedProblems.
+		 */
+		void CheckFarTargetProblemIsSeen(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, int32 BrokenStep, const TCHAR* What,
+			TFunctionRef<UAnimMontage*(FCombatTestScene&, const UAnimMontage&)> Break, TFunctionRef<bool(const UAnimMontage&)> IsBroken, const TArray<const TCHAR*>& ExpectedProblems)
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return;
+			}
+			const URRMoveset* RealMoveset = Scene.Combat->GetMoveset();
+			if (!RealMoveset || !RealMoveset->ComboSteps.IsValidIndex(BrokenStep))
+			{
+				Test.AddError(FString::Printf(TEXT("De moveset heeft geen stap %d om te ontregelen"), BrokenStep));
+				return;
+			}
+
+			const FName Name = MakeUniqueObjectName(GetTransientPackage(), URRMoveset::StaticClass(), TEXT("RRTestBrokenMoveset"));
+			URRMoveset* Broken = DuplicateObject<URRMoveset>(RealMoveset, GetTransientPackage(), Name);
+			Scene.TestObjects.Emplace(Broken);
+			for (FRRAttackDefinition& Attack : Broken->ComboSteps[BrokenStep].Attacks)
+			{
+				if (!Attack.Montage)
+				{
+					continue;
+				}
+				Attack.Montage = Break(Scene, *Attack.Montage);
+				if (!Test.TestTrue(*FString::Printf(TEXT("Een montage %s is te maken uit een kopie van %s"), What, *Attack.Montage->GetName()), IsBroken(*Attack.Montage)))
+				{
+					return;
+				}
+			}
+			Scene.Combat->SetMoveset(Broken);
+
+			TArray<FString> Measurements;
+			const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Measurements);
+			const FString Seen = FString::Join(Problems, TEXT("; "));
+			Test.AddInfo(FString::Printf(TEXT("Stap %d %s: %s Afgekeurd: %s."), BrokenStep, What, *FString::Join(Measurements, TEXT(" ")), *Seen));
+
+			// De stappen ervoor zijn echt en slagen; de controle keurt alleen de ontregelde stap af.
+			const FString StepTag = FString::Printf(TEXT("(stap %d)"), BrokenStep);
+			Test.TestFalse(*FString::Printf(TEXT("De controle keurt een stap %d %s af"), BrokenStep, What), Problems.IsEmpty());
+			Test.TestTrue(*FString::Printf(TEXT("De controle keurt alleen stap %d %s af (gezien: %s)"), BrokenStep, What, *Seen),
+				Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return Problem.Contains(StepTag); })
+				&& !Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return !Problem.Contains(StepTag); }));
+			for (const TCHAR* Expected : ExpectedProblems)
+			{
+				Test.TestTrue(*FString::Printf(TEXT("De controle ziet bij stap %d %s: \"%s\" (gezien: %s)"), BrokenStep, What, Expected, *Seen),
+					Problems.ContainsByPredicate([Expected](const FString& Problem) { return Problem.Contains(Expected); }));
+			}
+		}
+	}
+
+	bool RealEveryStrikeReachesFarTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		int32 NumSteps = 0;
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			const URRMoveset* Moveset = Scene.Combat->GetMoveset();
+			if (!Test.TestNotNull(TEXT("Het personage heeft een moveset"), Moveset) || !Test.TestTrue(TEXT("De moveset heeft stappen"), Moveset->GetNumSteps() > 0))
+			{
+				return false;
+			}
+			NumSteps = Moveset->GetNumSteps();
+
+			TArray<FString> Measurements;
+			const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Measurements);
+			for (const FString& Measurement : Measurements)
+			{
+				Test.AddInfo(Measurement);
+			}
+			for (const FString& Problem : Problems)
+			{
+				Test.AddError(Problem);
+			}
+			Test.TestEqual(TEXT("Elke stap van de moveset is gespeeld op een ver doelwit"), Measurements.Num(), NumSteps);
+		}
+
+		// De controle bijt: een vervolgslag zonder root motion, of zonder warp-venster, haalt de verre pop niet. Beide in een
+		// vervolgslag, want daar speelden de andere tests de slag altijd vanaf de aanvalsafstand.
+		if (!Test.TestTrue(TEXT("De moveset heeft een vervolgslag om te ontregelen"), NumSteps >= 2))
 		{
 			return false;
 		}
-
-		const FRRAttackDefinition* FirstAttack = GetStepAttack(Scene.Combat->GetMoveset(), 0);
-		if (!Test.TestNotNull(TEXT("De moveset heeft een eerste aanval"), FirstAttack))
-		{
-			return false;
-		}
-
-		// Net binnen bereik. Iets verder telt de pop niet meer als doelwit (zie Attack.PicksNearestTarget).
-		const double Distance = Scene.Combat->GetMaxWarpDistance() - 10.0;
-		ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(Distance, 0.0), 180.0);
-		if (!Dummy)
-		{
-			return false;
-		}
-		const URRHealthTestListener* Events = ListenTo(Scene, *Dummy);
-
-		if (!Test.TestTrue(TEXT("Slag 1 start"), Scene.Combat->RequestAttack()))
-		{
-			return false;
-		}
-		Test.TestTrue(TEXT("Een pop vlak binnen MaxWarpDistance is het doelwit"), Scene.Combat->GetCurrentTarget() == Dummy);
-		Test.TestTrue(TEXT("Slag 1 loopt af"), Scene.TickUntilFree());
-
-		Test.AddInfo(FString::Printf(TEXT("Slag 1 van %.0f cm ver eindigt op %.1f cm van de pop."), Distance, FVector::Dist2D(Scene.Player->GetActorLocation(), Dummy->GetActorLocation())));
-		Test.TestEqual(TEXT("Slag 1 vlak bij MaxWarpDistance raakt één keer"), Events->ChangedCount, 1);
-		Test.TestEqual(TEXT("Slag 1 kost de schade van de eerste aanval"), GetDamageTaken(*Dummy), FirstAttack->Damage);
+		// Een animatie kopiëren in de editor vraagt haar compressie aan voor het subobject AssetImportData van de kopie geladen
+		// is; de compressie laadt het dan zelf en meldt dat. Alleen die melding over de eigen kopie telt niet als waarschuwing.
+		Test.AddExpectedMessagePlain(FString::Printf(TEXT("EnsureDependenciesAreLoaded: [ConditionalPostLoad Dependency] /Engine/Transient.%s"), SequenceWithoutRootMotionName),
+			ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("zonder root motion"), CopyWithoutRootMotion,
+			[](const UAnimMontage& Montage) { return !Montage.HasRootMotion(); },
+			{TEXT("in plaats van op de aanvalsafstand"), TEXT("raakt de pop niet")});
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumSteps - 1, TEXT("zonder warp-venster"), CopyWithoutWarpWindow,
+			[](const UAnimMontage& Montage)
+			{
+				return Montage.HasRootMotion() && !Montage.Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
+				{
+					return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
+				});
+			},
+			{TEXT("raakt de pop niet")});
 
 		return true;
 	}

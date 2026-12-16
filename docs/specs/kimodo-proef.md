@@ -2,7 +2,7 @@
 
 De proef die na roadmapfase 2 gepland stond in [`projectomschrijving.md`](../projectomschrijving.md#animatie) en in [`fase-2-combo.md`](fase-2-combo.md#open-vragen): één eigen aanval genereren met Guided Animation en ze in de combo zetten. Gebouwd volgens [`werkwijze-agents.md`](../werkwijze-agents.md).
 
-> Stand op 16 dec 2026: de voorbereiding is klaar, de generatie wacht op toegang tot Llama 3. Zie [Stand](#stand).
+> Stand op 16 dec 2026: de voorbereiding en taak 1 zijn klaar, en de toegang tot Llama 3 is er. De eerste generatie (taak 2) is de volgende stap. Zie [Stand](#stand).
 
 ## Doel
 
@@ -78,11 +78,11 @@ Waar de assets komen: `/Game/Combat/Animations/AS_Attack_Kimodo_01` en `/Game/Co
 
 Gemeten of gelezen op 16 dec 2026, op Jonas' laptop.
 
-- **Toegang.** Het token staat in de editor (`hugging_face_token_set` is waar), maar Kimodo weigert te laden: het token heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. Het account SoyPro staat niet op de lijst van dat model. Kimodo controleert de toegang voor elke download (`auth_check` in `kimodo_generate.py`), dus er is niets gedownload.
+- **Toegang.** Het token staat in de editor (`hugging_face_token_set` is waar). Om 12:25 weigerde Kimodo te laden: het token had geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`, en het account SoyPro stond niet op de lijst van dat model. Kimodo controleert de toegang voor elke download (`auth_check` in `kimodo_generate.py`), dus er was niets gedownload. Jonas vroeg de toegang aan, en om 12:52 kon het account het model lezen. Of het token in de editor van datzelfde account is, blijkt bij de eerste keer laden.
 - **Het personage van de game werkt als doel.** Het spelerspersonage gebruikt `SKM_Quinn_Simple` op het skelet `SK_Mannequin`. Een Kimodo-personage op die mesh krijgt vanzelf retargeters, zonder fout, en `can_generate` is waar. De eindeffectoren komen uit op `hand_l`, `hand_r`, `foot_l`, `foot_r` en `pelvis`, de root is `root`. De export staat standaard op "begin in de oorsprong".
 - **Een nieuw personage staat op de bewegingsbron Sequencer.** Zonder pad blijft de animatie dan ter plaatse, wat de beschrijving ook zegt. Dat kan de forummelding uit de preview verklaren (een export die ter plaatse loopt), maar nagekeken is dat niet. Voor een aanval moet de bron `GeneratedAnimation` zijn.
 - **Geheugen.** De standaard past op papier: het bewegingsmodel op de GPU (1,2 GB videogeheugen) en de tekstencoder in 4 bit op de CPU (ongeveer 6 GB werkgeheugen). De eerste keer laden zet de volle gewichten om en piekt rond 14 GB werkgeheugen; daarna staat er een cache van 4 tot 5 GB onder `Intermediate/`. Beide getallen komen uit de plugin zelf en zijn hier nog niet gemeten.
-- **De laptop zat aan zijn grens.** Met de editor, Chrome, de Epic Games Launcher en Steam open was 32,5 van de 33,2 GB toewijsbaar geheugen in gebruik en 1 GB werkgeheugen vrij. De editor zelf hield 1,7 GB videogeheugen vast, alle programma's samen 2,9 van de 4 GB.
+- **De laptop zat aan zijn grens.** Met de editor, Chrome, de Epic Games Launcher en Steam open was 32,5 van de 33,2 GB toewijsbaar geheugen in gebruik en 1 GB werkgeheugen vrij. De editor zelf hield 1,7 GB videogeheugen vast, alle programma's samen 2,9 van de 4 GB. Na het sluiten van de editor was 16,1 GB toegewezen en 7,2 GB vrij: de editor weegt dus veel zwaarder dan de 6,7 GB die Windows als zijn eigen geheugen toont.
 - **Download.** 17,5 GB voor de tekstencoder en 1,1 GB voor het model, naar `%USERPROFILE%\.cache\huggingface`. Er is 115 GB vrij.
 
 ## Taken
@@ -99,13 +99,30 @@ Eén taak is één beurt van één builder. Na elke taak volgt een review door `
 
 ### Taak 1: elke slag bereikt een ver doelwit
 
-`RealFirstStrikeHitsNearMaxWarpDistance` bewaakt dit al voor slag 1. Slag 2 en 3 spelen in de bestaande tests altijd vanaf de aanvalsafstand, waar een animatie zonder root motion ook raakt. Fase 3 laat elke slag een nieuw doelwit kiezen, dus elke slag moet de afstand kunnen overbruggen.
+Voor deze taak bewaakte `RealFirstStrikeHitsNearMaxWarpDistance` dit alleen voor slag 1. Slag 2 en 3 speelden in de tests altijd vanaf de aanvalsafstand, waar een animatie zonder root motion ook raakt. Fase 3 laat elke slag een nieuw doelwit kiezen, dus elke slag moet de afstand kunnen overbruggen.
 
 - Een nieuw scenario in `RRCombatTestScene.cpp`, geregistreerd in `RRCombatComponentTests.cpp` en `RRUAFProefTests.cpp`: voor elke stap van de moveset van het personage staat het doelwit van die slag vlak binnen `MaxWarpDistance`. De slag warpt tot bij de pop en raakt. Aantal stappen, schade en afstanden komen uit de assets, geen getal uit deze spec.
 - Hoe de test bij stap 1 of 2 komt met een ver doelwit, kiest de builder: de eerdere slagen op een pop dichtbij die daarna geen doelwit meer is, of een andere weg die het component niet omzeilt. `RealFirstStrikeHitsNearMaxWarpDistance` mag opgaan in het nieuwe scenario als dat geen dekking kost.
 - De builder schakelt voor de nieuwe test de logica tijdelijk uit (bijvoorbeeld een montage zonder root motion in stap 1) en kijkt of de test faalt.
 
 De editor moet dicht zijn voor de build.
+
+Gebouwd op 16 dec 2026: het scenario heet `RealEveryStrikeReachesFarTarget` en draait als `RobotRoguelite.Combat.Attack.RealEveryStrikeReachesFarTarget` en `RobotRoguelite.UAFProef.Attack.RealEveryStrikeReachesFarTarget`. `RealFirstStrikeHitsNearMaxWarpDistance` is erin opgegaan, dus het totaal blijft 78 tests.
+
+- De echte moveset speelt als één combo. Voor elke slag staat een nieuwe pop recht voor het personage, 10 cm binnen `MaxWarpDistance`. Zodra het combovenster van de vorige slag opent, verdwijnt de vorige pop en start een druk de volgende stap, die zelf de verre pop moet kiezen.
+- Per slag kijkt de test na: de juiste combostap, de montage van die stap, de verre pop als doelwit, aan het einde van het warp-venster op de aanvalsafstand (3 cm speling), en één treffer met de schade uit de moveset.
+- De test bewijst zelf dat hij bijt, met twee ontregelde kopieën van de moveset: een vervolgslag waarvan de animatie geen root motion heeft, en een laatste slag zonder warp-venster. De controle moet precies die stap afkeuren.
+- De pop staat altijd recht vooruit. Draaien naar een doelwit opzij bewaakt `AttackWarpsToDummy` voor slag 1; voor de andere slagen komt dat in fase 3.
+
+Wat de test mat met de templateslagen, gelijk op beide personages:
+
+| Slag | Montage | Pop op | Einde warp-venster | Dan van de pop | Treffer op | Schade |
+|---|---|---|---|---|---|---|
+| 1 | `AM_Attack_01` | 590 cm | 0,800 s | 90,0 cm | 0,783 s | 10 |
+| 2 | `AM_Attack_02` | 590 cm | 0,500 s | 90,0 cm | 0,467 s | 10 |
+| 3 | `AM_Attack_03` | 590 cm | 1,333 s | 90,0 cm | 1,267 s | 20 |
+
+Dit is de lat voor taak 4: `AM_Attack_Kimodo_01` moet als stap 1 van 590 cm ver op de aanvalsafstand aankomen en de pop één keer raken voor haar combovenster opent, zonder dat de test verandert.
 
 ### Taak 2: de eerste generatie
 
@@ -167,12 +184,13 @@ Bekende grenzen:
 ## Stand
 
 - [x] Lezen en nakijken wat zonder model kan (16 dec 2026).
-- [ ] Toegang tot Llama 3: Jonas vraagt ze aan op de pagina van het model.
-- [ ] Taak 1 tot 5.
+- [x] Toegang tot Llama 3: Jonas vroeg ze aan kort na 12:30, en om 12:52 was ze goedgekeurd (16 dec 2026).
+- [x] Taak 1: de test "elke slag bereikt een ver doelwit" (16 dec 2026).
+- [ ] Taak 2 tot 5.
 
 ## Open vragen
 
-- [ ] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Jonas vraagt ze aan; Meta beslist.
+- [x] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Ja, binnen twintig minuten na de aanvraag (16 dec 2026).
 - [ ] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU?
 - [ ] Is een rechte stoot uit één zin bruikbaar, of vraagt een aanval altijd sleutelposes?
 - [ ] Mag een uitgebrachte game animaties bevatten die met deze modellen gemaakt zijn? Na te kijken in de twee licenties voor een release.

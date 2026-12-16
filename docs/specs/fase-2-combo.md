@@ -258,6 +258,8 @@ Alle tests draaien met `Tools/build-and-test.ps1`. Na fase 2:
 
 Stand op 16 dec 2026: 78 Automation Tests in totaal, allemaal groen. Dat zijn de 24 van voor fase 2 en 54 nieuwe: 6 voor het rekenwerk, 4 voor de pop, en 22 scenario's die elk op beide personages draaien. Zeven daarvan spelen de echte assets (`Real*` en `PoseMatchesAnimBlueprint`); de andere bouwen hun eigen moveset, zodat ze niet afhangen van de afstelling.
 
+Sinds de [Kimodo-proef](kimodo-proef.md#taak-1-elke-slag-bereikt-een-ver-doelwit) (16 dec 2026) speelt `RealEveryStrikeReachesFarTarget` elke slag van de combo op een pop vlak binnen `MaxWarpDistance`. `RealFirstStrikeHitsNearMaxWarpDistance` is daarin opgegaan; het totaal blijft 78.
+
 In de editor bekeken: zie taak 3.
 
 ## Ontwerpkeuzes en bekende grenzen
