@@ -2,53 +2,304 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Robot Roguelite: geplande systemen",
+    "title": "Robot Roguelite: systemen na fase 2",
     "output": "docs/diagrammen/architectuur.html",
     "quality_profile": "showcase",
     "locale": "nl",
     "legend": {
       "entries": {
-        "external": { "label": "Speler" },
-        "frontend": { "label": "Presentatie (animatie, uiterlijk)" },
-        "backend": { "label": "Gameplaylogica" },
-        "database": { "label": "Data (Data Assets, SaveGame)" }
+        "external": {
+          "label": "Speler en hulpmiddelen"
+        },
+        "frontend": {
+          "label": "Presentatie (animatie, uiterlijk)"
+        },
+        "backend": {
+          "label": "Gameplaylogica"
+        },
+        "database": {
+          "label": "Data (Data Assets, SaveGame)"
+        }
       }
     }
   },
-  "layout": { "mode": "auto" },
+  "layout": {
+    "mode": "auto"
+  },
   "components": [
-    { "id": "speler", "type": "external", "label": "Speler", "sublabel": "controller" },
-    { "id": "input", "type": "frontend", "label": "Spelerinput", "sublabel": "PlayerController + input buffer" },
-    { "id": "combat", "type": "backend", "label": "Combat Component", "sublabel": "toestanden, schade, hitdetectie", "tag": "speler, vijand en kloon" },
-    { "id": "doelselectie", "type": "backend", "label": "Doelselectie", "sublabel": "score op hoek en afstand" },
-    { "id": "animatie", "type": "frontend", "label": "Animatie", "sublabel": "Montages + Motion Warping" },
-    { "id": "movesets", "type": "database", "label": "Movesets", "sublabel": "Data Asset per klasse" },
-    { "id": "vijandai", "type": "backend", "label": "Vijand-AI", "sublabel": "cirkelen, aanvallen" },
-    { "id": "kloonai", "type": "backend", "label": "Kloon-AI", "sublabel": "kopie van de speler" },
-    { "id": "aanvalsmanager", "type": "backend", "label": "Aanvalsmanager", "sublabel": "deelt attack tokens uit" },
-    { "id": "wavemanager", "type": "backend", "label": "Wave-manager", "sublabel": "GameMode: golven + portaal" },
-    { "id": "upgrades", "type": "database", "label": "Upgrades", "sublabel": "data, willekeurige keuze" },
-    { "id": "robotdelen", "type": "frontend", "label": "Robotonderdelen", "sublabel": "modulaire meshes, anim layers" },
-    { "id": "savegame", "type": "database", "label": "SaveGame", "sublabel": "blijvende upgrade" }
+    {
+      "id": "speler",
+      "type": "external",
+      "label": "Speler",
+      "sublabel": "controller"
+    },
+    {
+      "id": "input",
+      "type": "frontend",
+      "label": "Spelerinput",
+      "sublabel": "RRPlayerController, Enhanced Input"
+    },
+    {
+      "id": "personage",
+      "type": "backend",
+      "label": "Spelerspersonage",
+      "sublabel": "ARRPlayerCharacter"
+    },
+    {
+      "id": "combat",
+      "type": "backend",
+      "label": "Combat Component",
+      "sublabel": "combo, input buffer, raakvensters"
+    },
+    {
+      "id": "doelselectie",
+      "type": "backend",
+      "label": "Doelselectie",
+      "sublabel": "dichtste doelwit, warp-punt"
+    },
+    {
+      "id": "movesets",
+      "type": "database",
+      "label": "Moveset",
+      "sublabel": "DA_Moveset_Unarmed"
+    },
+    {
+      "id": "animatie",
+      "type": "frontend",
+      "label": "Animatie",
+      "sublabel": "montages, Motion Warping"
+    },
+    {
+      "id": "doelwit",
+      "type": "backend",
+      "label": "Doelwit",
+      "sublabel": "IRRCombatTarget: trainingspop"
+    },
+    {
+      "id": "levenspunten",
+      "type": "backend",
+      "label": "Levenspunten",
+      "sublabel": "schade, hitrichting"
+    },
+    {
+      "id": "uafproef",
+      "type": "frontend",
+      "label": "UAF-proefpersonage",
+      "sublabel": "proef: zelfde combat op UAF"
+    },
+    {
+      "id": "kimodo",
+      "type": "external",
+      "label": "Guided Animation",
+      "sublabel": "proef: Kimodo in de editor"
+    },
+    {
+      "id": "vijandai",
+      "type": "backend",
+      "label": "Vijand-AI",
+      "sublabel": "fase 4: cirkelen, aanvallen"
+    },
+    {
+      "id": "aanvalsmanager",
+      "type": "backend",
+      "label": "Aanvalsmanager",
+      "sublabel": "fase 4: attack tokens"
+    },
+    {
+      "id": "wavemanager",
+      "type": "backend",
+      "label": "Wave-manager",
+      "sublabel": "fase 6: golven en portaal"
+    },
+    {
+      "id": "upgrades",
+      "type": "database",
+      "label": "Upgrades",
+      "sublabel": "fase 6: willekeurige keuze"
+    },
+    {
+      "id": "robotdelen",
+      "type": "frontend",
+      "label": "Robotonderdelen",
+      "sublabel": "fase 7: modulaire meshes"
+    },
+    {
+      "id": "kloonai",
+      "type": "backend",
+      "label": "Kloon-AI",
+      "sublabel": "fase 8: kopie van de speler"
+    },
+    {
+      "id": "savegame",
+      "type": "database",
+      "label": "SaveGame",
+      "sublabel": "fase 10: blijvende upgrade"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Gebouwd en getest (fase 1 en 2)",
+      "wraps": [
+        "input",
+        "personage",
+        "combat",
+        "doelselectie",
+        "movesets",
+        "animatie",
+        "doelwit",
+        "levenspunten"
+      ]
+    }
   ],
   "connections": [
-    { "id": "c-speler-input", "from": "speler", "to": "input", "label": "stick + knoppen", "variant": "emphasis" },
-    { "id": "c-input-combat", "from": "input", "to": "combat", "label": "aanval, counter, dodge", "variant": "emphasis" },
-    { "id": "c-combat-doel", "from": "combat", "to": "doelselectie", "label": "kies doelwit" },
-    { "id": "c-combat-anim", "from": "combat", "to": "animatie", "label": "speel montage", "variant": "emphasis" },
-    { "id": "c-moveset-combat", "from": "movesets", "to": "combat", "label": "timings, schade" },
-    { "id": "c-vijand-combat", "from": "vijandai", "to": "combat", "label": "AI-acties" },
-    { "id": "c-kloon-combat", "from": "kloonai", "to": "combat", "label": "AI-acties" },
-    { "id": "c-vijand-tokens", "from": "vijandai", "to": "aanvalsmanager", "label": "vraag token" },
-    { "id": "c-wave-vijand", "from": "wavemanager", "to": "vijandai", "label": "spawnt golven" },
-    { "id": "c-wave-upgrades", "from": "wavemanager", "to": "upgrades", "label": "keuze na level" },
-    { "id": "c-upgrades-robot", "from": "upgrades", "to": "robotdelen", "label": "nieuw onderdeel" },
-    { "id": "c-robot-anim", "from": "robotdelen", "to": "animatie", "label": "animatieset per niveau" },
-    { "id": "c-wave-save", "from": "wavemanager", "to": "savegame", "label": "na eindbaas", "variant": "dashed" }
+    {
+      "id": "c-speler-input",
+      "from": "speler",
+      "to": "input",
+      "label": "stick en knoppen",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c-input-personage",
+      "from": "input",
+      "to": "personage",
+      "label": "IA_Attack, bewegen",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c-personage-combat",
+      "from": "personage",
+      "to": "combat",
+      "label": "RequestAttack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c-combat-doel",
+      "from": "combat",
+      "to": "doelselectie",
+      "label": "kies doelwit"
+    },
+    {
+      "id": "c-moveset-combat",
+      "from": "movesets",
+      "to": "combat",
+      "label": "aanval per stap, schade"
+    },
+    {
+      "id": "c-combat-anim",
+      "from": "combat",
+      "to": "animatie",
+      "label": "speel montage, zet warp-doel",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c-anim-combat",
+      "from": "animatie",
+      "to": "combat",
+      "label": "combovenster, raakvenster"
+    },
+    {
+      "id": "c-combat-doelwit",
+      "from": "combat",
+      "to": "doelwit",
+      "label": "ReceiveHit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c-doelwit-leven",
+      "from": "doelwit",
+      "to": "levenspunten",
+      "label": "schade, nederlaag"
+    },
+    {
+      "id": "c-uaf-personage",
+      "from": "uafproef",
+      "to": "personage",
+      "label": "kind-Blueprint, zelfde tests",
+      "variant": "dashed"
+    },
+    {
+      "id": "c-kimodo-moveset",
+      "from": "kimodo",
+      "to": "movesets",
+      "label": "tweede slag",
+      "variant": "dashed"
+    },
+    {
+      "id": "c-vijand-combat",
+      "from": "vijandai",
+      "to": "combat",
+      "label": "AI-acties"
+    },
+    {
+      "id": "c-kloon-combat",
+      "from": "kloonai",
+      "to": "combat",
+      "label": "AI-acties"
+    },
+    {
+      "id": "c-vijand-tokens",
+      "from": "vijandai",
+      "to": "aanvalsmanager",
+      "label": "vraag token"
+    },
+    {
+      "id": "c-wave-vijand",
+      "from": "wavemanager",
+      "to": "vijandai",
+      "label": "spawnt golven"
+    },
+    {
+      "id": "c-wave-upgrades",
+      "from": "wavemanager",
+      "to": "upgrades",
+      "label": "keuze na level"
+    },
+    {
+      "id": "c-upgrades-robot",
+      "from": "upgrades",
+      "to": "robotdelen",
+      "label": "nieuw onderdeel"
+    },
+    {
+      "id": "c-robot-anim",
+      "from": "robotdelen",
+      "to": "animatie",
+      "label": "animatieset per niveau"
+    },
+    {
+      "id": "c-wave-save",
+      "from": "wavemanager",
+      "to": "savegame",
+      "label": "na eindbaas",
+      "variant": "dashed"
+    }
   ],
   "cards": [
-    { "dot": "cyan", "title": "Freeflow-kern (fase 1 tot 5)", "items": ["Spelerinput, Combat Component, doelselectie en animatie", "Vijand-AI met aanvalsmanager en tokens"] },
-    { "dot": "emerald", "title": "Roguelite en progressie (fase 6 en 7)", "items": ["Wave-manager spawnt golven en het portaal", "Upgrades vervangen onderdelen en wisselen de animatieset"] },
-    { "dot": "amber", "title": "Later (fase 8 tot 10)", "items": ["Kloon-AI hergebruikt de Combat Component", "SaveGame bewaart de upgrade na de eindbaas"] }
+    {
+      "dot": "cyan",
+      "title": "Gebouwd (fase 1 en 2)",
+      "items": [
+        "Combo van drie slagen met input buffer en hitdetectie",
+        "Aanvallen als data in een moveset; 78 Automation Tests"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Proeven",
+      "items": [
+        "UAF-proefpersonage draait dezelfde combat-tests",
+        "Guided Animation leverde de tweede slag van de combo"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Gepland (fase 3 tot 10)",
+      "items": [
+        "Fase 3: doelselectie met een score op hoek en afstand; fase 4: vijanden en tokens",
+        "Daarna golven, upgrades, robotonderdelen, klonen en SaveGame"
+      ]
+    }
   ]
 }

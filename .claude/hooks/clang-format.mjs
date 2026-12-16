@@ -10,6 +10,8 @@ if (!/\.(cpp|h|hpp|inl)$/i.test(file)) process.exit(0);
 const root = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
 if (!existsSync(join(root, ".clang-format")) || !existsSync(file)) process.exit(0);
 
-const result = spawnSync("clang-format", ["-i", "--style=file", file], { stdio: "ignore", shell: false });
+// --fallback-style=none: een bestand buiten de repo (engine-broncode, een scratchmap) vindt geen
+// .clang-format en blijft dan ongemoeid, in plaats van naar LLVM-stijl omgegooid te worden.
+const result = spawnSync("clang-format", ["-i", "--style=file", "--fallback-style=none", file], { stdio: "ignore", shell: false });
 if (result.error) process.exit(0); // clang-format niet geïnstalleerd: niets doen
 process.exit(0);

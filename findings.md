@@ -156,3 +156,17 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - Een nieuwe effectorsleutel bewaart de A-pose van de mesh in de oorsprong; `aim_target_pose_bones` plus een verschuiving buiten armlengte wordt geweigerd.
 - **Videogeheugen**: met het model geladen en een viewport open meldde de editor "Video memory has been exhausted". Eén generatie liep vijf minuten met 1,2 GB werkgeheugen vrij. Laad het model uit voor Play in Editor.
 
+## Audit van 16 dec 2026: wat de docs niet zeiden
+
+- **Een plugin in `enabledPlugins` is nog niet geïnstalleerd.** `claude plugin list --json` in de projectmap toont per plugin de scope en het project. Voor deze map stond alleen claude-mem geïnstalleerd; de rest kwam van Jonas' account (scope `synced`) of ontbrak.
+- **De FabToolset vraagt een aanmelding.** De editor start buiten de launcher (snelkoppeling of `UnrealEditor.exe`) en krijgt geen Epic-aanmelding mee: `LogFab: Error: Login failed - error code: EOS_InvalidAuth`. `fab_sign_in` opent de browser; de aanmelding blijft daarna bewaard.
+- **Geladen in de editor is niet hetzelfde als aan in het spel.** `AllToolsets` (alleen editor) trekt GameplayAbilities en CommonUI mee. `ListEnabledPlugins` toont ze, een gebouwd spel heeft ze niet.
+- **Een docs-wijziging op een branch beschrijft `main` niet.** De 5.9-notes en de hulpmiddelen zeggen dat Kimodo aan staat; op `main` klopt dat pas na het mergen van PR 13 of PR 14. Kijk met `git show origin/main:RobotRoguelite.uproject`.
+- **Het vaultpad** is `C:\Users\jonas\Obsidian Vault\Obsidian Vault\Game\`.
+- Playwright MCP weigert `file:`-adressen en laat een map `.playwright-mcp` achter in de projectmap; ruim die op.
+- `npx claude-mem status` toont de worker, zijn poort (37714, niet 37777) en of de afhankelijkheden compleet zijn.
+- **Neem een melding van een tool niet over als oorzaak.** claude-mem zei "uvx unavailable"; `uvx` stond gewoon in `~/.local/bin`. De echte fout stond in `npx claude-mem doctor` en in `~/.claude-mem/logs`: de Python 3.13 van uv staat in `%APPDATA%\uv\python`, en die map bestaat alleen in de afgeschermde weergave van de Claude-app.
+- **`AppData` ziet er voor de app anders uit dan voor een gewone terminal.** Wat de app in `%APPDATA%` of `%LOCALAPPDATA%` aanmaakt, ziet alleen de app. Installeer hulpprogramma's vanuit een gewone terminal en zet hun mappen buiten `AppData` (bijvoorbeeld `UV_TOOL_DIR` in `~/.local/share`).
+- `claude plugin install <plugin>@<marketplace> --scope project` installeert een plugin uit `enabledPlugins` voor deze map; hij laadt vanaf de volgende sessie.
+- **clang-format met `ColumnLimit: 0` en Allman breekt korte lambda's.** `[Combat] { return ...; }` wordt `[Combat]` en op de volgende regel `{ return ...; }`. Er is geen instelling die korte lambda's op één regel houdt en lange in Allman zet. Gekozen: `BeforeLambdaBody: false`. Probeer een wijziging aan `.clang-format` eerst op een kopie van `Source/` en tel de gewijzigde regels; een formatteerder die de code slechter maakt, is erger dan geen.
+- Een formatteercommit bewijs je met de inhoud zonder witruimte: `git show HEAD:<bestand> | tr -d ' \t\r\n' | sha256sum` tegen hetzelfde op het nieuwe bestand.

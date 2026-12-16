@@ -3,7 +3,7 @@
 > Bron van waarheid voor wat de game is en hoe ze gebouwd wordt. Opgesteld door Jonas op 14 dec 2026.
 > Wijzigt het concept, pas dan eerst dit document aan.
 
-Architectuurschets van de geplande systemen: [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
+Architectuurschets, met wat gebouwd is en wat per fase gepland is (bijgewerkt na fase 2, 16 dec 2026): [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
 
 ## Concept
 

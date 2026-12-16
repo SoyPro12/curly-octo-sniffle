@@ -1,6 +1,6 @@
 # Fab-catalogus
 
-Alle 202 packs in Jonas' Fab-bibliotheek, gelezen op 15 dec 2026. Alles is al van Jonas, er valt niets meer te betalen. Er is nog niets aan het project toegevoegd.
+Alle 205 packs in Jonas' Fab-bibliotheek. Gelezen op 15 dec 2026 (202 packs) en op 16 dec 2026 via de FabToolset vergeleken met de bibliotheek zelf: drie packs van 15 dec ontbraken en staan er nu bij. Alles is al van Jonas, er valt niets meer te betalen. Er is nog niets aan het project toegevoegd.
 
 > **Kijk hier eerst.**
 > Kijk in deze lijst voor je een personage, animatie, effect, omgeving of systeem maakt of koopt. Staat er iets bruikbaars in, gebruik dat dan of neem het als referentie. Een pack toevoegen aan het project vraagt Jonas' ja.
@@ -56,7 +56,7 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [NPC Optimizator](https://www.fab.com/listings/8ecf84fa-0b4e-4e00-a696-638e1ee7b6ec) | Plugin | 4.25 tot 5.7 | n.v.t. | Pas als veel vijanden de framerate drukken; eerst Animation Budget Allocator proberen |
 | [Survivors Roguelike - Multiplayer Game Template](https://www.fab.com/listings/9662b194-6662-4a8b-b81a-b8506e28d413) | Template | 5.0 tot 5.8 | n.v.t. | Level-ups en upgrade-keuze als data; geen freeflow |
 
-## Misschien (39)
+## Misschien (40)
 
 | Pack | Soort | UE | VRAM | Waarvoor |
 |---|---|---|---|---|
@@ -99,8 +99,9 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [Stats & Achievements Integration](https://www.fab.com/listings/c7c895bc-d525-4bb0-b462-7e0a107052d0) | Plugin | 4.25 tot 5.8 | n.v.t. | Steam-achievements, later |
 | [Sci-Fi Modular Hover Vehicles](https://www.fab.com/listings/41a20200-0cbe-485d-afba-7a10323cbead) | Voertuigen | 4.27 tot 5.4 | licht | Decor voor sci-fi-arena of ombouwen tot vliegende drone-vijand |
 | [Unreal Learning Kit](https://www.fab.com/listings/1a2b1d97-bc88-4c3f-98b8-22369b5c3170) | Leerproject | 4.26 tot 5.4 | n.v.t. | Geanimeerd personage (tag Robotic), mobiel geoptimaliseerd; nakijken als testpop |
+| [Modular Subway Tunnels](https://www.fab.com/listings/99cf1f16-23a4-4a61-9e66-bd86ccfa44c2) | Omgeving | 4.19 tot 5.8 | niet nagekeken | Ondergrondse arena uit modulaire stukken: tunnels, gangen, kamers, hermetische deuren, leidingen. Hangt af van de visuele stijl |
 
-## Niet relevant (135)
+## Niet relevant (137)
 
 | Pack | Soort | Waarom niet |
 |---|---|---|
@@ -239,3 +240,5 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [Control Rig Mannequin UE4](https://www.fab.com/listings/d22afd7b-a960-4e3f-99ad-49c3cb3e3ef1) | Leerproject | Oud (UE4) |
 | [MetaHuman Lighting](https://www.fab.com/listings/52f008f2-bfd2-4db1-b9f5-94c5b1512b8a) | Leerproject | Belichtingsvoorbeelden |
 | [Unreal Futures: Careers in Advertising](https://www.fab.com/listings/aad96195-19d6-445f-b227-ceea98b6ee57) | Leerproject | Cursusmateriaal reclame |
+| [NPC Eyes Sight System PRO](https://www.fab.com/listings/6b54716a-dd21-414d-b78f-384068de14b7) | Plugin | Zicht voor NPC's met licht en schaduw, voor stealth. Het ontwerp heeft geen stealth, en de code-plugin heeft geen build voor 5.9 |
+| [Toy Maker's Workshop Environment](https://www.fab.com/listings/c8189b81-15f5-466a-b70d-e0958b0f6209) | Omgeving | Rustieke speelgoedwerkplaats in hout |

@@ -167,8 +167,7 @@ namespace RRCombatTest
 		TestObjects.Emplace(Montage);
 
 		// De echte montage kan al een combo- of raakvenster hebben. De test kiest zelf waar ze liggen.
-		Montage->Notifies.RemoveAll([](const FAnimNotifyEvent& Event)
-		{
+		Montage->Notifies.RemoveAll([](const FAnimNotifyEvent& Event) {
 			return Event.NotifyStateClass && (Event.NotifyStateClass->IsA<URRAnimNotifyState_ComboWindow>() || Event.NotifyStateClass->IsA<URRAnimNotifyState_HitWindow>());
 		});
 		Montage->RefreshCacheData();
@@ -1020,8 +1019,7 @@ namespace RRCombatTest
 
 		// De tweede slag eindigt op de aanvalsafstand van de pop, net als de eerste.
 		double DistanceAtWarpEnd = -1.0;
-		const auto MeasureAtWarpEnd = [&]()
-		{
+		const auto MeasureAtWarpEnd = [&]() {
 			if (DistanceAtWarpEnd < 0.0 && AnimInstance->Montage_GetPosition(Montage) >= WarpEndTime)
 			{
 				DistanceAtWarpEnd = FVector::Dist2D(Scene.Player->GetActorLocation(), Dummy->GetCombatTargetLocation());
@@ -1202,8 +1200,7 @@ namespace RRCombatTest
 
 		// De waarschuwing bij BeginPlay. ARRPlayerCharacter is abstract, dus de test spawnt de Blueprint van het personage
 		// uitgesteld en zet de moveset voor BeginPlay. Elk personage meldt zijn probleem precies één keer.
-		const auto SpawnWithMoveset = [&Test, &Scene](URRMoveset* Moveset, double Y)
-		{
+		const auto SpawnWithMoveset = [&Test, &Scene](URRMoveset* Moveset, double Y) {
 			const FTransform Transform(Scene.Player->GetActorLocation() + FVector(0.0, Y, 0.0));
 			ARRPlayerCharacter* Other = Scene.TestWorld.GetWorld().SpawnActorDeferred<ARRPlayerCharacter>(Scene.Player->GetClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 			if (Test.TestNotNull(TEXT("Een tweede personage spawnt"), Other))
@@ -1254,8 +1251,7 @@ namespace RRCombatTest
 		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
 
 		// Speelt één aanval met de pop op Distance cm voor het personage en kijkt welke montage speelt.
-		const auto CheckChoice = [&](const TCHAR* Situation, double Distance, bool bExpectTarget, const UAnimMontage* Expected, const UAnimMontage* Other)
-		{
+		const auto CheckChoice = [&](const TCHAR* Situation, double Distance, bool bExpectTarget, const UAnimMontage* Expected, const UAnimMontage* Other) {
 			const FVector PlayerLocation = Scene.Player->GetActorLocation();
 			Dummy->SetActorLocation(FVector(PlayerLocation.X + Distance, PlayerLocation.Y, Dummy->GetActorLocation().Z));
 			if (!Test.TestTrue(*FString::Printf(TEXT("De aanval start (%s)"), Situation), Combat->TryAttack()))
@@ -1802,8 +1798,7 @@ namespace RRCombatTest
 		const FVector2D Before = FirstLocation - FVector2D(Clearance, 0.0);
 		const FVector2D After = SecondLocation + FVector2D(Clearance, 0.0);
 
-		const auto SweepAcrossBoth = [&]() -> bool
-		{
+		const auto SweepAcrossBoth = [&]() -> bool {
 			const int32 InstanceID = GetInstanceID(*AnimInstance, Montage);
 			if (!MovePlayerSoBoneIsAt(Test, Scene, HitTestSocket, Before, TEXT("voor de doelwitten")))
 			{
@@ -2196,8 +2191,7 @@ namespace RRCombatTest
 		 */
 		void CheckProblemsAreSeen(FAutomationTestBase& Test, FCombatTestScene& Scene, const UAnimMontage& Source, const USkeletalMeshComponent& Mesh, FName WarpTargetName, double MinWarpRootTravel)
 		{
-			const auto Expect = [&](const TCHAR* What, const TCHAR* ExpectedProblem, TFunctionRef<bool(UAnimMontage&)> Break)
-			{
+			const auto Expect = [&](const TCHAR* What, const TCHAR* ExpectedProblem, TFunctionRef<bool(UAnimMontage&)> Break) {
 				UAnimMontage* Copy = CopyMontage(Scene, Source);
 				if (!Test.TestTrue(*FString::Printf(TEXT("Een montage %s is te maken uit een kopie"), What), Break(*Copy)))
 				{
@@ -2218,8 +2212,7 @@ namespace RRCombatTest
 			// De curves die de animatie afspeelt, zijn alleen langs GetCurveData te bereiken. Het gaat om een kopie.
 			const auto MutableCurves = [](UAnimMontage& Montage) -> FRawCurveTracks& { return const_cast<FRawCurveTracks&>(Montage.GetCurveData()); };
 			Expect(TEXT("zonder curve DisableFootIK"), TEXT("geen curve"), [&](UAnimMontage& Copy) { return MutableCurves(Copy).DeleteCurveData(DisableFootIKCurveName); });
-			Expect(TEXT("met DisableFootIK op een half"), TEXT("DisableFootIK staat op"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met DisableFootIK op een half"), TEXT("DisableFootIK staat op"), [&](UAnimMontage& Copy) {
 				FFloatCurve* Curve = static_cast<FFloatCurve*>(MutableCurves(Copy).GetCurveData(DisableFootIKCurveName));
 				if (!Curve)
 				{
@@ -2230,8 +2223,7 @@ namespace RRCombatTest
 				return true;
 			});
 
-			Expect(TEXT("met een tweede warp-venster"), TEXT("warp-vensters voor"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een tweede warp-venster"), TEXT("warp-vensters voor"), [&](UAnimMontage& Copy) {
 				TArray<FMotionWarpingWindowData> WarpWindows;
 				UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(&Copy, WarpTargetName, WarpWindows);
 				const FAnimNotifyEvent* Warp = WarpWindows.IsEmpty() ? nullptr : FindNotifyEvent(Copy, [&WarpWindows](const FAnimNotifyEvent& Event) { return Event.NotifyStateClass.Get() == WarpWindows[0].AnimNotify.Get(); });
@@ -2247,15 +2239,13 @@ namespace RRCombatTest
 			// Root motion uit: het personage krijgt geen stap, ook niet met een warp-venster.
 			Expect(TEXT("zonder root motion"), TEXT("geen root motion"), [&](UAnimMontage& Copy) { return EditSequenceCopies(Scene, Copy, DisableRootMotion); });
 			// Root motion aan, maar de root blijft op zijn plek: Skew Warp schuift het personage dan zelf naar het doelwit.
-			Expect(TEXT("met een animatie die in haar warp-venster ter plaatse blijft"), TEXT("Skew Warp schuift"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een animatie die in haar warp-venster ter plaatse blijft"), TEXT("Skew Warp schuift"), [&](UAnimMontage& Copy) {
 				return EditSequenceCopies(Scene, Copy, FlattenRootTranslation) && Copy.HasRootMotion();
 			});
 			Expect(TEXT("met een combovenster dat opent voor het warp-venster eindigt"), TEXT("voor het warp-venster eindigt"), OpenComboWindowBeforeWarpEnds);
 
 			Expect(TEXT("zonder raakvenster"), TEXT("geen raakvenster"), [](UAnimMontage& Copy) { return Copy.Notifies.RemoveAll(IsHitWindowEvent) > 0; });
-			Expect(TEXT("met een raakvenster dat na het begin van het uitfaden sluit"), TEXT("het raakvenster van"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een raakvenster dat na het begin van het uitfaden sluit"), TEXT("het raakvenster van"), [&](UAnimMontage& Copy) {
 				FAnimNotifyEvent* HitWindow = FindNotifyEvent(Copy, IsHitWindowEvent);
 				const float LateEnd = FMath::Min(BlendOutStart + 0.05f, PlayLength);
 				if (!HitWindow || LateEnd <= BlendOutStart)
@@ -2265,8 +2255,7 @@ namespace RRCombatTest
 				MoveWindow(Copy, *HitWindow, HitWindow->GetTime(), LateEnd);
 				return true;
 			});
-			Expect(TEXT("met een raakvenster op een bot dat de mesh niet heeft"), TEXT("maar de mesh heeft geen bot"), [](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een raakvenster op een bot dat de mesh niet heeft"), TEXT("maar de mesh heeft geen bot"), [](UAnimMontage& Copy) {
 				FAnimNotifyEvent* HitWindow = FindNotifyEvent(Copy, IsHitWindowEvent);
 				if (!HitWindow)
 				{
@@ -2280,8 +2269,7 @@ namespace RRCombatTest
 			});
 
 			Expect(TEXT("zonder combovenster"), TEXT("geen combovenster"), [](UAnimMontage& Copy) { return Copy.Notifies.RemoveAll(IsComboWindowEvent) > 0; });
-			Expect(TEXT("met een combovenster dat opent voor het raakvenster sluit"), TEXT("het combovenster opent op"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een combovenster dat opent voor het raakvenster sluit"), TEXT("het combovenster opent op"), [&](UAnimMontage& Copy) {
 				FAnimNotifyEvent* ComboWindow = FindNotifyEvent(Copy, IsComboWindowEvent);
 				float LastHitEnd = 0.f;
 				for (const FHitWindowTimes& HitWindow : GetHitWindows(Copy))
@@ -2295,8 +2283,7 @@ namespace RRCombatTest
 				MoveWindow(Copy, *ComboWindow, LastHitEnd - 0.1f, ComboWindow->GetEndTriggerTime());
 				return true;
 			});
-			Expect(TEXT("met een combovenster dat na het begin van het uitfaden sluit"), TEXT("het combovenster sluit op"), [&](UAnimMontage& Copy)
-			{
+			Expect(TEXT("met een combovenster dat na het begin van het uitfaden sluit"), TEXT("het combovenster sluit op"), [&](UAnimMontage& Copy) {
 				FAnimNotifyEvent* ComboWindow = FindNotifyEvent(Copy, IsComboWindowEvent);
 				if (!ComboWindow || PlayLength <= BlendOutStart)
 				{
@@ -2608,8 +2595,7 @@ namespace RRCombatTest
 				return;
 			}
 
-			Scene.TickUntil([AnimInstance, Defeat]
-			{
+			Scene.TickUntil([AnimInstance, Defeat] {
 				return !AnimInstance->Montage_IsActive(Defeat) || AnimInstance->Montage_GetPosition(Defeat) >= Defeat->GetPlayLength() - 0.01f;
 			});
 			const FVector Root = GetBoneInComponent(*Mesh, RootBone);
@@ -2691,8 +2677,7 @@ namespace RRCombatTest
 		Test.TestFalse(TEXT("Een verslagen pop is geen doelwit"), Dummy->CanBeTargetedBy(*Scene.Player));
 
 		// Tot het einde van de nederlaagmontage, en een halve seconde langer: de pop blijft in die houding.
-		Scene.TickUntil([DummyAnimInstance, RightDefeat]
-		{
+		Scene.TickUntil([DummyAnimInstance, RightDefeat] {
 			return !DummyAnimInstance->Montage_IsActive(RightDefeat) || DummyAnimInstance->Montage_GetPosition(RightDefeat) >= RightDefeat->GetPlayLength() - 0.01f;
 		});
 		Test.TestTrue(TEXT("De nederlaagmontage speelt tot haar einde"), DummyAnimInstance->Montage_GetPosition(RightDefeat) >= RightDefeat->GetPlayLength() - 0.01f);
@@ -2789,8 +2774,7 @@ namespace RRCombatTest
 			Test.TestTrue(*FString::Printf(TEXT("Slag 3 %s kiest de pop"), Label), Scene.Combat->GetCurrentTarget() == Dummy);
 
 			// Frame per frame tot de treffer: waar elk bot van een raakvenster vandaan kwam en waar het nu is.
-			const auto GetBones = [Mesh, &Windows]
-			{
+			const auto GetBones = [Mesh, &Windows] {
 				TArray<FVector> Bones;
 				for (const FHitWindowTimes& Window : Windows)
 				{
@@ -3076,8 +3060,7 @@ namespace RRCombatTest
 		UAnimMontage* CopyWithoutWarpWindow(FCombatTestScene& Scene, const UAnimMontage& Source)
 		{
 			UAnimMontage* Copy = CopyMontage(Scene, Source);
-			Copy->Notifies.RemoveAll([](const FAnimNotifyEvent& Event)
-			{
+			Copy->Notifies.RemoveAll([](const FAnimNotifyEvent& Event) {
 				return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
 			});
 			Copy->RefreshCacheData();
@@ -3139,7 +3122,7 @@ namespace RRCombatTest
 			Test.TestFalse(*FString::Printf(TEXT("De controle keurt een stap %d %s af"), BrokenStep, What), Problems.IsEmpty());
 			Test.TestTrue(*FString::Printf(TEXT("De controle keurt alleen stap %d %s af (gezien: %s)"), BrokenStep, What, *Seen),
 				Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return Problem.Contains(StepTag); })
-				&& !Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return !Problem.Contains(StepTag); }));
+					&& !Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return !Problem.Contains(StepTag); }));
 			for (const TCHAR* Expected : ExpectedProblems)
 			{
 				Test.TestTrue(*FString::Printf(TEXT("De controle ziet bij stap %d %s: \"%s\" (gezien: %s)"), BrokenStep, What, Expected, *Seen),
@@ -3190,10 +3173,8 @@ namespace RRCombatTest
 			[](const UAnimMontage& Montage) { return !Montage.HasRootMotion(); },
 			{TEXT("in plaats van op de aanvalsafstand"), TEXT("raakt de pop niet")});
 		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumSteps - 1, TEXT("zonder warp-venster"), CopyWithoutWarpWindow,
-			[](const UAnimMontage& Montage)
-			{
-				return Montage.HasRootMotion() && !Montage.Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
-				{
+			[](const UAnimMontage& Montage) {
+				return Montage.HasRootMotion() && !Montage.Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event) {
 					return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
 				});
 			},
@@ -3201,8 +3182,7 @@ namespace RRCombatTest
 		// Opent het combovenster terwijl de warp nog loopt, dan start de volgende slag voor het personage aankomt. De melding
 		// zegt dat, en niet dat de aanval afliep.
 		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("met een combovenster voor het einde van de warp"), CopyWithEarlyComboWindow,
-			[](const UAnimMontage& Montage)
-			{
+			[](const UAnimMontage& Montage) {
 				const TArray<FWindowTimes> ComboWindows = GetComboWindows(Montage);
 				return !ComboWindows.IsEmpty() && ComboWindows[0].Start < GetLastWarpEnd(Montage);
 			},

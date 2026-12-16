@@ -4,12 +4,41 @@ UseTab: Always
 IndentWidth: 4
 TabWidth: 4
 ColumnLimit: 0
-BreakBeforeBraces: Allman
+# Allman voor alles behalve lambda's. Met ColumnLimit 0 breekt clang-format een korte lambda
+# anders in twee regels ("[Combat]" en dan "{ return ...; }"). De accolade van een lambda
+# blijft daarom op de regel van de lambda zelf; korte lambda's blijven op één regel.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: false
+  BeforeWhile: false
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
 AccessModifierOffset: -4
 NamespaceIndentation: All
 PointerAlignment: Left
 SortIncludes: false
+FixNamespaceComments: false
+# Een afbreking die de schrijver zelf koos, blijft staan: voor een operator mag een regel breken,
+# en een vervolgregel springt één stap in in plaats van uit te lijnen op het haakje.
+BreakBeforeBinaryOperators: NonAssignment
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign
+ContinuationIndentWidth: 4
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLambdasOnASingleLine: All
-IndentCaseLabels: true
+# De bestaande code zet case op de hoogte van switch.
+IndentCaseLabels: false

@@ -136,3 +136,27 @@
 - Editor gesloten (de hoofdsessie had hem zelf gestart). De modellen staan in `%USERPROFILE%\.cache\huggingface` (16 GB), de cache van de tekstencoder in `Intermediate/` (5 GB).
 - Jonas bekeek de opname (15:32): de stoot blijft voorlopig in de combo. Zijn bevinding: de eerste slag van ver raakt de vijand niet zichtbaar; hij stelt een openingsaanval voor lange afstand voor (superman punch, springende trap) of eerst een beweging naar de vijand toe. Genoteerd in de spec, de projectomschrijving en de vault; er wordt nu niet aan gewerkt.
 - [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) geopend voor `claude/project-thread-e1hmwv`, op vraag van de coördinator na Jonas' beslissing. Vault bijgewerkt: Beslissingen, Logboek, hub, de notitie Kimodo-proef, en de open vraag Openingsaanval van ver. PR 13 staat nog open; deze branch bevat zijn commit.
+
+## 16 dec 2026 – Audit van plugins, tooling en werkwijze
+
+- Op vraag van Jonas, nadat eerder was aangenomen dat de Kimodo-plugin aanstond. Alles op de laptop zelf nagekeken; verslag in [`docs/audit-2026-12-16.md`](docs/audit-2026-12-16.md). Branch `claude/project-thread-9ugedb`, vertrokken van `claude/project-thread-e1hmwv`.
+- Unreal: alle zeventien genoemde plugins laden (uproject, engine, log, en live `ListEnabledPlugins`). De FabToolset is geladen maar werkt niet: de editor is niet aangemeld bij Fab. `main` heeft Kimodo en AnimGenOffline pas na PR 13 of PR 14.
+- Claude: `obsidian`, `claude-obsidian` en `skill-creator` staan in `.claude/settings.json` maar zijn voor dit project niet geïnstalleerd. De andere plugins laden, vijf ervan via Jonas' account. Hooks, subagents, unreal-mcp, Playwright, claude-mem en Git LFS werken; clang-format ontbreekt en claude-mem zoekt zonder vectoren.
+- Werkwijze: sinds de afspraak draait de hoofdsessie op Fable met effort high, de builders op Opus en de reviewer op Fable. Humanizer en mem-search worden zelden aangeroepen, en het architectuurdiagram is niet bijgewerkt na fase 2.
+- Hersteld: het vaultpad in CLAUDE.md, de plugintabel in `docs/hulpmiddelen.md`, de noot over Fab in de 5.9-notes, en een zin in `docs/werkwijze-agents.md`.
+- Editor zelf gestart (15:42) en gesloten zonder te bewaren. Daarna build geslaagd en 78 van 78 groen.
+
+## 16 dec 2026 – Na de audit: Jonas' antwoorden uitgevoerd
+
+- [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) gemerged als `08997b7`; PR 13 is daarmee ook gemerged. `main` heeft nu Kimodo en AnimGenOffline.
+- `obsidian`, `claude-obsidian` en `skill-creator` geïnstalleerd voor dit project.
+- `uv` stond er al; de audit zat daar fout. Het vectorzoeken van claude-mem faalt op de Python van uv in de afgeschermde `AppData` van de app. Niet hersteld.
+- clang-format 23.1.5 geïnstalleerd als uv-tool in `~/.local/bin`; de hook werkt. 15 van de 49 C++-bestanden zouden wijzigen; een formatteercommit is nog niet gedaan.
+- Beslist door Jonas: de oude branches blijven tot alles in orde is, en threads die niet op Fable draaien hoeven niet op effort high.
+
+## 16 dec 2026 – Fab aangemeld en de C++ geformatteerd
+
+- Jonas meldde zich aan bij Fab; `SearchFabMyLibrary` leest zijn bibliotheek. De bibliotheek telt 205 packs; de drie die in de catalogus ontbraken, zijn toegevoegd.
+- `.clang-format` afgesteld op de bestaande code (zeven varianten op een kopie). Alle C++ in `Source/` één keer geformatteerd: 3 bestanden, alleen witruimte, idempotent.
+- Build geslaagd, 78 van 78 groen. Review door `ue-qa-reviewer`: `ue-qa-reviewer` gaf akkoord. Hij vergeleek alle 49 bestanden token per token met de vorige versie (0 verschillen), bevestigde dat de wijziging idempotent is, haalde Unreal-macro's door de nieuwe stijl zonder dat er iets brak, en draaide de tests zelf: 78 van 78 groen. Zijn ene punt buiten de commit is verwerkt: de hook formatteerde ook C++ buiten de repo, en dan in LLVM-stijl; met `--fallback-style=none` blijft zo'n bestand nu ongemoeid.
+- Architectuurdiagram bijgewerkt naar de stand na fase 2 en opnieuw gebouwd met archify (alle controles geslaagd, bekeken in een browser).
