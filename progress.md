@@ -118,5 +118,13 @@
 - De reviewer vond in de engine-bron dat Skew Warp het personage zelf naar het doelwit schuift als de root-translatie in het venster bijna nul is. Een animatie die ter plaatse blijft met root motion aan, slaagt dus in de nieuwe test. Vervolgronde bij dezelfde builder: `RealMovesetIsComplete` eist nu root motion aan, minstens één capsulestraal eigen afstand in het warp-venster, en een combovenster dat niet voor het warp-einde opent. Eigen run van de hoofdsessie: 78 van 78 groen.
 - Toegang: om 12:47 stond de aanvraag op "awaiting review", om 12:52 kon het account SoyPro het model lezen.
 - Jonas sloot Chrome, de launcher en Steam. Na het sluiten van de editor: 16,2 van 27,3 GB toegewezen, 6,6 GB vrij.
-- **Hervatten na een onderbreking:** taak 2 uit de spec. Start de editor zelf (`UnrealEditor.exe` met het `.uproject`, zonder `-log`), wacht op poort 8000, en laad met `Kimodo.KimodoScriptingSubsystem.LoadModel`. De download van ruim 18 GB gaat verder waar hij stopte. Volg het geheugen; sluit alleen een editor die je zelf startte.
+
+## 16 dec 2026 – Kimodo-proef, taak 2: de eerste generatie
+
+- Editor zelf gestart (13:14). `LoadModel` slaagde op de toegangscontrole; download 13:15 tot 13:38.
+- Eerste keer laden 13:38 tot 13:50: piek van 24,7 GB in het werkproces, het wisselbestand groeide naar ruim 32 GB. Cache van 4,99 GB bewaard.
+- Werkproces gestopt en opnieuw geladen uit de cache: 27 s, 9,9 GB, model op de GPU, `settings_match` waar.
+- Eerste generatie: "A person walks forward." op `SKM_Quinn_Simple`, 3 s, lage kwaliteit, 38 s. 311 cm vooruit. Export naar `/Temp`: de root beweegt mee, root motion aan.
+- Antwoord op vraag 1 en 2 van de proef: het draait op de laptop, en de export houdt root motion. Metingen in de spec en in `findings.md`.
+- **Hervatten na een onderbreking:** taak 3 bij `ue-blueprint-builder` (script `kimodo_aanval.py` en `AS_Attack_Kimodo_01`). De editor moet open zijn; start hem zelf als hij dicht is. Het model laadt uit de cache in een halve minuut; de modellen hoeven niet opnieuw gedownload.
 

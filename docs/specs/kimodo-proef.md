@@ -2,7 +2,7 @@
 
 De proef die na roadmapfase 2 gepland stond in [`projectomschrijving.md`](../projectomschrijving.md#animatie) en in [`fase-2-combo.md`](fase-2-combo.md#open-vragen): één eigen aanval genereren met Guided Animation en ze in de combo zetten. Gebouwd volgens [`werkwijze-agents.md`](../werkwijze-agents.md).
 
-> Stand op 16 dec 2026: de voorbereiding en taak 1 zijn klaar, en de toegang tot Llama 3 is er. De eerste generatie (taak 2) is de volgende stap. Zie [Stand](#stand).
+> Stand op 16 dec 2026: taak 1 en 2 zijn klaar. Guided Animation draait op de laptop en de export houdt zijn root motion. De eigen aanval (taak 3 en 4) is de volgende stap. Zie [Stand](#stand).
 
 ## Doel
 
@@ -148,6 +148,26 @@ De hoofdsessie doet dit zelf: het zijn weinig aanroepen, en het gaat om de machi
 4. Eén generatie op lage kwaliteit met het voorbeeld uit de gids ("A person walks forward."), om te zien dat de hele keten werkt. `generator_facts` zegt op welk toestel het model echt draait; `settings_match` onwaar betekent dat het teruggevallen is op de CPU.
 5. Past het bewegingsmodel niet in het videogeheugen, dan `ModelPlacement` op `Cpu` en opnieuw meten. Die instelling is van Jonas: melden wat er veranderd is.
 
+Gedaan op 16 dec 2026. Het draait op de laptop, en de export houdt zijn root motion.
+
+| Stap | Wat er gebeurde | Gemeten |
+|---|---|---|
+| Toegang | `LoadModel` in de editor slaagde op de toegangscontrole met Jonas' token | 13:15 |
+| Download | Het bewegingsmodel en Llama 3 naar `%USERPROFILE%\.cache\huggingface` | 13:15 tot 13:38, ongeveer 11 MB/s, 16,3 GB op schijf. Het werkproces hield tijdens de download tot 7 GB toegewezen |
+| Eerste keer laden | De tekstencoder omzetten naar 4 bit en bewaren | 13:38 tot 13:50. Het werkproces piekte op 24,7 GB toegewezen geheugen, niet de 14 GB uit de plugin. Windows vergrootte het wisselbestand van 15,6 naar ruim 32 GB en comprimeerde 10 GB; er was 0 tot 0,3 GB werkgeheugen vrij. De laptop bleef werken, maar traag |
+| Cache | `Intermediate/AnimGenOffline/KimodoTextEncoderCache` | 4,99 GB |
+| Opnieuw laden uit de cache | Werkproces gestopt en `LoadModel` opnieuw | 27 seconden. Het werkproces houdt dan 9,9 GB toegewezen, er blijft 6 GB werkgeheugen vrij |
+| Videogeheugen | Het bewegingsmodel op de GPU naast de editor | 1,18 GB voor het model, samen 3,7 van de 4 GB. `settings_match` is waar: geen terugval naar de CPU |
+| Eerste generatie | "A person walks forward.", 3 s, lage kwaliteit, op `SKM_Quinn_Simple` | 38 seconden, waarvan de tekstencoder een nieuwe zin op de CPU omzet. 311 cm vooruit in 6 stappen, geen waarschuwingen |
+| Export | `export_animation` naar een Anim Sequence op `SK_Mannequin` | De root beweegt van (0, 0) naar (25, 303) cm: root motion blijft behouden, langs +Y zoals de animaties van de template. `enable_root_motion` staat al aan |
+
+Wat dat betekent:
+
+- **Vraag 1, draait het op de laptop: ja.** Het eerste gebruik is eenmalig zwaar (een halfuur downloaden en twaalf minuten omzetten met de andere programma's dicht). Daarna laadt het in een halve minuut en blijft er ruimte over.
+- **Vraag 2, houdt de export root motion: ja.** De forummelding uit de preview kwam bij ons niet voor, met de bewegingsbron op `GeneratedAnimation`.
+- Na het eerste laden houdt het werkproces het geheugen van het omzetten vast. Stop het één keer (`UnloadModel`) en laad opnieuw: dan zakt het van 23 naar 10 GB.
+- Het videogeheugen is krap maar genoeg. Play in Editor en genereren tegelijk is niet geprobeerd.
+
 ### Taak 3: genereren en exporteren
 
 `Tools/EditorScripts/kimodo_aanval.py`, herhaalbaar en met een proefrun, naar het voorbeeld van `fase2_assets.py`.
@@ -200,11 +220,12 @@ Bekende grenzen:
 - [x] Lezen en nakijken wat zonder model kan (16 dec 2026).
 - [x] Toegang tot Llama 3: Jonas vroeg ze aan kort na 12:30, en om 12:52 was ze goedgekeurd (16 dec 2026).
 - [x] Taak 1: de test "elke slag bereikt een ver doelwit" (16 dec 2026).
-- [ ] Taak 2 tot 5.
+- [x] Taak 2: de eerste generatie op de laptop, met metingen (16 dec 2026).
+- [ ] Taak 3 tot 5.
 
 ## Open vragen
 
 - [x] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Ja, binnen twintig minuten na de aanvraag (16 dec 2026).
-- [ ] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU?
+- [x] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU? Het past: 3,7 van de 4 GB in gebruik (16 dec 2026).
 - [ ] Is een rechte stoot uit één zin bruikbaar, of vraagt een aanval altijd sleutelposes?
 - [ ] Mag een uitgebrachte game animaties bevatten die met deze modellen gemaakt zijn? Na te kijken in de twee licenties voor een release.

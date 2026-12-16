@@ -134,3 +134,14 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - **Bouwen kan niet terwijl de editor van Jonas open staat** met het project: de modules zijn geladen. Een editor die hij zelf opende, sluit Claude niet.
 - Aanroepen van unreal-mcp komen in deze sessie terug als achtergrondtaak met een melding. Wacht op de melding voor de volgende aanroep (één schrijver in de editor).
 
+## Kimodo op de laptop: de eerste generatie (16 dec 2026)
+
+- **Het draait.** Model op de GPU (1,18 GB videogeheugen, samen met de editor 3,7 van 4 GB), tekstencoder in 4 bit op de CPU. Een wandeling van 3 s op lage kwaliteit kostte 38 s, met een nieuwe zin.
+- **De eerste keer laden is veel zwaarder dan de plugin zegt**: het werkproces piekte op 24,7 GB toegewezen geheugen (de plugin noemt 14). Windows vergrootte het wisselbestand zelf van 15,6 naar ruim 32 GB. Zonder een wisselbestand dat mag groeien was dit mislukt. Het duurde twaalf minuten en de laptop was al die tijd traag.
+- **Daarna is het licht**: laden uit de cache (4,99 GB onder `Intermediate/AnimGenOffline/KimodoTextEncoderCache`) kost 27 s en het werkproces houdt 9,9 GB toegewezen. Het werkproces van de eerste keer laden houdt zijn 23 GB vast: stop het met `UnloadModel` en laad opnieuw.
+- **De download** (16,3 GB op schijf) ging aan 11 MB/s in 23 minuten. `hf-xet` houdt een bestand in het geheugen tot het af is: het werkproces hield tot 7 GB toegewezen en de cache op schijf groeide met sprongen.
+- **Root motion blijft behouden in de export**: de root van de Anim Sequence beweegt langs +Y, zoals de template, en `enable_root_motion` staat aan. Het personage stond op de bewegingsbron `GeneratedAnimation`.
+- `export_animation` naar een pad onder `/Temp` werkt; het asset blijft onbewaard in het geheugen.
+- **De editor weegt zwaarder dan Windows toont**: na het sluiten zakte het toegewezen geheugen met 16 GB, terwijl het proces 6 tot 7 GB aangaf.
+- Achtergrondmeting: `Get-CimInstance Win32_PerfRawData_PerfOS_Memory` voor het toegewezen geheugen, `nvidia-smi` voor het videogeheugen, elke 20 s naar een csv. Het script stond in de scratchmap van de sessie en is niet bewaard.
+
