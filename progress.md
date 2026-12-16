@@ -135,4 +135,4 @@
 - Eindrun van de hoofdsessie, headless: 78 van 78 groen.
 - Editor gesloten (de hoofdsessie had hem zelf gestart). De modellen staan in `%USERPROFILE%\.cache\huggingface` (16 GB), de cache van de tekstencoder in `Intermediate/` (5 GB).
 - Jonas bekeek de opname (15:32): de stoot blijft voorlopig in de combo. Zijn bevinding: de eerste slag van ver raakt de vijand niet zichtbaar; hij stelt een openingsaanval voor lange afstand voor (superman punch, springende trap) of eerst een beweging naar de vijand toe. Genoteerd in de spec, de projectomschrijving en de vault; er wordt nu niet aan gewerkt.
-- PR geopend voor `claude/project-thread-e1hmwv`, op vraag van de coördinator na Jonas' beslissing. PR 13 staat nog open; deze branch bevat zijn commit.
+- [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) geopend voor `claude/project-thread-e1hmwv`, op vraag van de coördinator na Jonas' beslissing. Vault bijgewerkt: Beslissingen, Logboek, hub, de notitie Kimodo-proef, en de open vraag Openingsaanval van ver. PR 13 staat nog open; deze branch bevat zijn commit.
