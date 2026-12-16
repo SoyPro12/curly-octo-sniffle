@@ -156,3 +156,12 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - Een nieuwe effectorsleutel bewaart de A-pose van de mesh in de oorsprong; `aim_target_pose_bones` plus een verschuiving buiten armlengte wordt geweigerd.
 - **Videogeheugen**: met het model geladen en een viewport open meldde de editor "Video memory has been exhausted". Eén generatie liep vijf minuten met 1,2 GB werkgeheugen vrij. Laad het model uit voor Play in Editor.
 
+## Audit van 16 dec 2026: wat de docs niet zeiden
+
+- **Een plugin in `enabledPlugins` is nog niet geïnstalleerd.** `claude plugin list --json` in de projectmap toont per plugin de scope en het project. Voor deze map stond alleen claude-mem geïnstalleerd; de rest kwam van Jonas' account (scope `synced`) of ontbrak.
+- **De FabToolset vraagt een aanmelding.** De editor start buiten de launcher (snelkoppeling of `UnrealEditor.exe`) en krijgt geen Epic-aanmelding mee: `LogFab: Error: Login failed - error code: EOS_InvalidAuth`. `fab_sign_in` opent de browser; de aanmelding blijft daarna bewaard.
+- **Geladen in de editor is niet hetzelfde als aan in het spel.** `AllToolsets` (alleen editor) trekt GameplayAbilities en CommonUI mee. `ListEnabledPlugins` toont ze, een gebouwd spel heeft ze niet.
+- **Een docs-wijziging op een branch beschrijft `main` niet.** De 5.9-notes en de hulpmiddelen zeggen dat Kimodo aan staat; op `main` klopt dat pas na het mergen van PR 13 of PR 14. Kijk met `git show origin/main:RobotRoguelite.uproject`.
+- **Het vaultpad** is `C:\Users\jonas\Obsidian Vault\Obsidian Vault\Game\`.
+- Playwright MCP weigert `file:`-adressen en laat een map `.playwright-mcp` achter in de projectmap; ruim die op.
+- `npx claude-mem status` toont de worker, zijn poort (37714, niet 37777) en of de afhankelijkheden compleet zijn.

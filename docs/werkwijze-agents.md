@@ -114,7 +114,7 @@ Wat de ronde liet zien:
 - De reviewer vond iets wat de builder en de spec misten: `ClampMin` begrenst alleen het invoerveld in de editor, dus een default van nul is mogelijk.
 - De asset-guard is met acht gesimuleerde aanroepen getest (elke builder aan de verkeerde kant wordt tegengehouden, de hoofdsessie niet).
 
-Wat toen nog niet getest was, is in fase 2 wel aan bod gekomen (zie hieronder). Alleen de testpoort op `SubagentStop` heeft nog nooit hoeven ingrijpen: de C++-builder testte telkens uit zichzelf.
+Wat toen nog niet getest was, is in fase 2 wel aan bod gekomen (zie hieronder). De testpoort op `SubagentStop` heeft in fase 2 twee keer ingegrepen, telkens met "nog geen testrapport" (nagekeken in de transcripten op 16 dec 2026). De grens tussen de builders is op 16 dec live getest: een schrijfpoging van `ue-cpp-builder` in `Content/` en een van `ue-blueprint-builder` in `Source/` werden allebei geweigerd. Zie [`audit-2026-12-16.md`](audit-2026-12-16.md).
 
 ## Fase 2: de eerste volledige feature
 

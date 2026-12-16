@@ -24,7 +24,7 @@ Uit de [release notes van 5.9](https://dev.epicgames.com/documentation/unreal-en
 
 | Fase | Wat | Status | Wat het oplevert |
 |---|---|---|---|
-| Nu | FabToolset in Unreal MCP | Experimenteel | Claude kan Jonas' Fab-bibliotheek in de editor doorzoeken en packs installeren, zonder de omweg via de browser. Eerst met `list_toolsets` nakijken of hij in `AllToolsets` zit. Een pack toevoegen blijft Jonas' ja. |
+| Nu | FabToolset in Unreal MCP | Experimenteel | Claude kan Jonas' Fab-bibliotheek in de editor doorzoeken en packs installeren, zonder de omweg via de browser. Nagekeken op 16 dec 2026: de toolset staat in `list_toolsets`, maar `SearchFabMyLibrary` antwoordt "Not signed in to Fab". De editor start buiten de launcher en krijgt dus geen Epic-aanmelding mee; Jonas moet één keer aanmelden (de tool `fab_sign_in` opent de browser). Een pack toevoegen blijft Jonas' ja. |
 | Nu | Doodle (tekenen op de viewport), Unreal Assistant met Claude Code als externe agent, Unreal Canvas voor conceptart van de robotmens | Experimenteel | Jonas toont Claude met een tekening wat hij bedoelt; Claude werkt in een editorpaneel; conceptart per robotniveau. Canvas werkt met eigen modelsleutels, dus kosten vragen Jonas' ja. |
 | Nu | Time-out van MCP-calls | | Claude Code wacht ongeveer 120 seconden op een call. Lange calls, zoals een testrun via `AutomationTestToolset`, splitsen of met een progress-token sturen. |
 | 2 | Motion Warping: overlappende warp-notifies op verschillende tracks werken nu | Plugin die we al gebruiken | Een combo-montage kan meerdere warp-vensters hebben. |
@@ -121,15 +121,24 @@ Wat Jonas al in zijn Fab-bibliotheek heeft, staat in de vaultnotitie Fab-assets.
 
 ## Engine-plugins (ingebouwd)
 
-| Plugin | Rol | Fase | In het `.uproject` |
-|---|---|---|---|
-| Motion Warping | Warpen naar het doelwit | 1–5 | Ja |
-| ModelContextProtocol + AllToolsets | Claude en de editor | nu | Ja |
-| Contextual Animation | Gepaarde counters en takedowns | 4–5 | Nee, aanzetten in fase 4 |
-| Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee |
-| Mutable | Modulaire robotonderdelen samengevoegd tot één mesh, kandidaat (5.9: uit beta) | 7 | Nee, eerst een proef |
-| Gameplay Abilities (GAS) | Abilities, cooldowns, upgrades | 7–8 | Nee |
-| StateTree of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee; Behavior Tree zit standaard in de engine, StateTree aanzetten als we het kiezen. Sinds 5.9 de voorkeur (zie hierboven). |
+Nagekeken op 16 dec 2026 in het `.uproject`, in de log van de editor en live met `PluginToolset.ListEnabledPlugins`. "Geladen" betekent: de module laadt in de editor. Een plugin die alleen meekomt met een editor-plugin zit niet in een gebouwd spel; zet hem in het `.uproject` op het moment dat de game hem gebruikt.
+
+| Plugin | Rol | Fase | In het `.uproject` | Geladen in de editor |
+|---|---|---|---|---|
+| Motion Warping | Warpen naar het doelwit | 1–5 | Ja | Ja |
+| ModelContextProtocol + AllToolsets | Claude en de editor | nu | Ja, alleen editor | Ja, 132 toolsets |
+| UAF met AnimGraph, AnimNode, Layering, Warping, Chooser, PoseSearch en StateTree | De UAF-proef en later de overstap | 2–7 | Ja | Ja |
+| Mutable | Modulaire robotonderdelen samengevoegd tot één mesh, kandidaat (5.9: uit beta) | 7 | Ja, sinds 15 dec 2026. De proef moet nog gebeuren | Ja |
+| DebugDraw, Doodle | Debugvormen, tekenen op de viewport | nu | Ja, alleen editor | Ja |
+| AnimGenOffline + Kimodo | Guided Animation | 2–10 | Ja, alleen editor (sinds PR 13, nog niet in `main`) | Ja |
+| Fab met de module FabToolset | Jonas' Fab-bibliotheek doorzoeken en packs installeren | nu | Nee, standaard aan in de engine | Ja, maar de toolset werkt pas na aanmelden bij Fab (16 dec 2026: niet aangemeld) |
+| PerfToolset | Performance meten vanuit Claude | 6 | Nee, komt mee met AllToolsets | Ja, alleen editor |
+| Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee, komen mee met UAFPoseSearch en UAFChooser | Ja |
+| StateTree (met GameplayStateTree) of Behavior Tree + EQS | Vijand-AI, cirkelen rond de speler | 4 | Nee. StateTree komt mee met UAFStateTree en GameplayStateTree staat standaard aan. Behavior Tree zit in de engine. Sinds 5.9 heeft StateTree de voorkeur (zie hierboven) | Ja |
+| Gameplay Abilities (GAS) | Abilities, cooldowns, upgrades | 7–8 | Nee. Geladen in de editor via AllToolsets, dus niet in een gebouwd spel: toevoegen zodra we GAS gebruiken | Ja, alleen editor |
+| Common UI | Upgradescherm met controller | 6 | Nee. Zelfde verhaal als GAS: toevoegen in fase 6 | Ja, alleen editor |
+| Contextual Animation | Gepaarde counters en takedowns | 4–5 | Nee, aanzetten in fase 4 | Nee |
+| Unreal Canvas | Conceptart en placeholder-meshes | nu | Nee. Vraagt eigen modelsleutels, dus Jonas' ja | Nee |
 
 ## Documentatie per fase
 
