@@ -130,7 +130,7 @@ Nagekeken op 16 dec 2026 in het `.uproject`, in de log van de editor en live met
 | UAF met AnimGraph, AnimNode, Layering, Warping, Chooser, PoseSearch en StateTree | De UAF-proef en later de overstap | 2–7 | Ja | Ja |
 | Mutable | Modulaire robotonderdelen samengevoegd tot één mesh, kandidaat (5.9: uit beta) | 7 | Ja, sinds 15 dec 2026. De proef moet nog gebeuren | Ja |
 | DebugDraw, Doodle | Debugvormen, tekenen op de viewport | nu | Ja, alleen editor | Ja |
-| AnimGenOffline + Kimodo | Guided Animation | 2–10 | Ja, alleen editor (sinds PR 13, nog niet in `main`) | Ja |
+| AnimGenOffline + Kimodo | Guided Animation | 2–10 | Ja, alleen editor (in `main` sinds 16 dec 2026) | Ja |
 | Fab met de module FabToolset | Jonas' Fab-bibliotheek doorzoeken en packs installeren | nu | Nee, standaard aan in de engine | Ja, maar de toolset werkt pas na aanmelden bij Fab (16 dec 2026: niet aangemeld) |
 | PerfToolset | Performance meten vanuit Claude | 6 | Nee, komt mee met AllToolsets | Ja, alleen editor |
 | Pose Search (Motion Matching) + Chooser | Locomotion per robotniveau, contextuele keuze | 7 | Nee, komen mee met UAFPoseSearch en UAFChooser | Ja |

@@ -145,3 +145,11 @@
 - Werkwijze: sinds de afspraak draait de hoofdsessie op Fable met effort high, de builders op Opus en de reviewer op Fable. Humanizer en mem-search worden zelden aangeroepen, en het architectuurdiagram is niet bijgewerkt na fase 2.
 - Hersteld: het vaultpad in CLAUDE.md, de plugintabel in `docs/hulpmiddelen.md`, de noot over Fab in de 5.9-notes, en een zin in `docs/werkwijze-agents.md`.
 - Editor zelf gestart (15:42) en gesloten zonder te bewaren. Daarna build geslaagd en 78 van 78 groen.
+
+## 16 dec 2026 – Na de audit: Jonas' antwoorden uitgevoerd
+
+- [PR 14](https://github.com/SoyPro12/curly-octo-sniffle/pull/14) gemerged als `08997b7`; PR 13 is daarmee ook gemerged. `main` heeft nu Kimodo en AnimGenOffline.
+- `obsidian`, `claude-obsidian` en `skill-creator` geïnstalleerd voor dit project.
+- `uv` stond er al; de audit zat daar fout. Het vectorzoeken van claude-mem faalt op de Python van uv in de afgeschermde `AppData` van de app. Niet hersteld.
+- clang-format: het installeren is tegengehouden; het commando voor Jonas staat in het auditverslag.
+- Beslist door Jonas: de oude branches blijven tot alles in orde is, en threads die niet op Fable draaien hoeven niet op effort high.

@@ -165,3 +165,6 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - **Het vaultpad** is `C:\Users\jonas\Obsidian Vault\Obsidian Vault\Game\`.
 - Playwright MCP weigert `file:`-adressen en laat een map `.playwright-mcp` achter in de projectmap; ruim die op.
 - `npx claude-mem status` toont de worker, zijn poort (37714, niet 37777) en of de afhankelijkheden compleet zijn.
+- **Neem een melding van een tool niet over als oorzaak.** claude-mem zei "uvx unavailable"; `uvx` stond gewoon in `~/.local/bin`. De echte fout stond in `npx claude-mem doctor` en in `~/.claude-mem/logs`: de Python 3.13 van uv staat in `%APPDATA%\uv\python`, en die map bestaat alleen in de afgeschermde weergave van de Claude-app.
+- **`AppData` ziet er voor de app anders uit dan voor een gewone terminal.** Wat de app in `%APPDATA%` of `%LOCALAPPDATA%` aanmaakt, ziet alleen de app. Installeer hulpprogramma's vanuit een gewone terminal en zet hun mappen buiten `AppData` (bijvoorbeeld `UV_TOOL_DIR` in `~/.local/share`).
+- `claude plugin install <plugin>@<marketplace> --scope project` installeert een plugin uit `enabledPlugins` voor deze map; hij laadt vanaf de volgende sessie.
