@@ -2,9 +2,12 @@
 
 #include "AnimNotifyState_MotionWarping.h"
 #include "Animation/AnimCurveTypes.h"
+#include "Animation/AnimData/IAnimationDataController.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "Character/RRPlayerCharacter.h"
 #include "Combat/RRCombatComponent.h"
 #include "Combat/RRCombatNotifies.h"
@@ -158,6 +161,9 @@ namespace RRCombatTest
 
 		const FName Name = MakeUniqueObjectName(GetTransientPackage(), UAnimMontage::StaticClass(), TEXT("RRTestAttackMontage"));
 		UAnimMontage* Montage = DuplicateObject<UAnimMontage>(Source, GetTransientPackage(), Name);
+		// De kopie neemt RF_Standalone van het asset over en bleef anders in een open editor achter. TestObjects houdt ze
+		// vast zolang de scène bestaat.
+		Montage->ClearFlags(RF_Public | RF_Standalone);
 		TestObjects.Emplace(Montage);
 
 		// De echte montage kan al een combo- of raakvenster hebben. De test kiest zelf waar ze liggen.
@@ -1891,10 +1897,36 @@ namespace RRCombatTest
 		}
 
 		/**
+		 * Zoveel capsulestralen van het personage moet de animatie in haar warp-venster zelf horizontaal afleggen.
+		 * Skew Warp (UE 5.9, RootMotionModifier_SkewWarp.cpp) vervormt de root motion van het venster tot het personage op het
+		 * doelwit aankomt. Is die root motion bijna nul (onder 2e-4 cm), dan schuift het het personage zelf in een rechte lijn
+		 * naar het doelwit. Een animatie die ter plaatse slaat, komt dan toch aan en raakt, dus RealEveryStrikeReachesFarTarget
+		 * keurt ze niet af: deze regel moet het doen. Eén capsulestraal is een stap die je ziet. De drie slagen uit de template
+		 * leggen elk meer dan het dubbele af (zie DescribeAttackMontage in RealMovesetIsComplete).
+		 */
+		constexpr double MinWarpRootTravelInCapsuleRadii = 1.0;
+
+		/** Kleinste afstand (cm) die een aanval van Player in haar warp-venster zelf moet afleggen. */
+		double GetMinWarpRootTravel(const ARRPlayerCharacter& Player)
+		{
+			return MinWarpRootTravelInCapsuleRadii * Player.GetCapsuleComponent()->GetScaledCapsuleRadius();
+		}
+
+		/**
+		 * Horizontale afstand (cm) die de root van Montage zelf aflegt van Start tot End (s), zoals Skew Warp ze leest.
+		 * Die meting negeert bEnableRootMotion van de animatie.
+		 */
+		double GetRootTravel2D(const UAnimMontage& Montage, float Start, float End)
+		{
+			return UMotionWarpingUtilities::ExtractRootMotionFromAnimation(&Montage, Start, End).GetTranslation().Size2D();
+		}
+
+		/**
 		 * Wat een aanvalsmontage mist volgens fase 2; leeg als alles klopt. Alle tijden komen uit de montage zelf.
 		 * Een lijst in plaats van testfouten, zodat de test met ontregelde kopieën kan nagaan dat de controle elk gebrek ziet.
+		 * @param MinWarpRootTravel kleinste afstand (cm) die de animatie in haar warp-venster zelf aflegt (GetMinWarpRootTravel).
 		 */
-		TArray<FString> FindAttackMontageProblems(const UAnimMontage& Montage, const USkeletalMeshComponent& Mesh, FName WarpTargetName)
+		TArray<FString> FindAttackMontageProblems(const UAnimMontage& Montage, const USkeletalMeshComponent& Mesh, FName WarpTargetName, double MinWarpRootTravel)
 		{
 			// Tijden in een montage zijn floats: een venster dat precies op het begin van het uitfaden eindigt, is op tijd.
 			constexpr float Tolerance = 0.001f;
@@ -1906,6 +1938,23 @@ namespace RRCombatTest
 			if (WarpWindows.Num() != 1)
 			{
 				Problems.Add(FString::Printf(TEXT("%d warp-vensters voor %s in plaats van één"), WarpWindows.Num(), *WarpTargetName.ToString()));
+			}
+
+			// De warp vervormt een stap uit de animatie; zonder root motion of zonder stap is er niets om te vervormen.
+			if (!Montage.HasRootMotion())
+			{
+				Problems.Add(TEXT("de animatie heeft geen root motion"));
+			}
+			float WarpEnd = 0.f;
+			for (const FMotionWarpingWindowData& Warp : WarpWindows)
+			{
+				WarpEnd = FMath::Max(WarpEnd, Warp.EndTime);
+				const double RootTravel = GetRootTravel2D(Montage, Warp.StartTime, Warp.EndTime);
+				if (RootTravel < MinWarpRootTravel)
+				{
+					Problems.Add(FString::Printf(TEXT("de animatie legt in het warp-venster van %.3f tot %.3f s zelf %.1f cm af, minder dan %.1f cm: ze blijft ter plaatse en Skew Warp schuift het personage naar het doelwit"),
+						Warp.StartTime, Warp.EndTime, RootTravel, MinWarpRootTravel));
+				}
 			}
 
 			const TArray<FHitWindowTimes> HitWindows = GetHitWindows(Montage);
@@ -1937,6 +1986,12 @@ namespace RRCombatTest
 				if (ComboWindow.Start < LastHitEnd - Tolerance)
 				{
 					Problems.Add(FString::Printf(TEXT("het combovenster opent op %.3f s, voor het laatste raakvenster sluit op %.3f s"), ComboWindow.Start, LastHitEnd));
+				}
+				// Een druk uit de buffer start de volgende slag zodra het combovenster opent. Loopt de warp dan nog, dan komt het
+				// personage niet aan.
+				if (!WarpWindows.IsEmpty() && ComboWindow.Start < WarpEnd - Tolerance)
+				{
+					Problems.Add(FString::Printf(TEXT("het combovenster opent op %.3f s, voor het warp-venster eindigt op %.3f s"), ComboWindow.Start, WarpEnd));
 				}
 				if (ComboWindow.End > BlendOutStart + Tolerance)
 				{
@@ -1973,7 +2028,7 @@ namespace RRCombatTest
 			UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(&Montage, WarpTargetName, WarpWindows);
 			for (const FMotionWarpingWindowData& Warp : WarpWindows)
 			{
-				Description += FString::Printf(TEXT(", warp %.3f tot %.3f"), Warp.StartTime, Warp.EndTime);
+				Description += FString::Printf(TEXT(", warp %.3f tot %.3f (de root legt daarin zelf %.1f cm af)"), Warp.StartTime, Warp.EndTime, GetRootTravel2D(Montage, Warp.StartTime, Warp.EndTime));
 			}
 			for (const FHitWindowTimes& HitWindow : GetHitWindows(Montage))
 			{
@@ -1992,8 +2047,95 @@ namespace RRCombatTest
 		{
 			const FName Name = MakeUniqueObjectName(GetTransientPackage(), UAnimMontage::StaticClass(), TEXT("RRTestBrokenMontage"));
 			UAnimMontage* Copy = DuplicateObject<UAnimMontage>(&Source, GetTransientPackage(), Name);
+			// Zonder RF_Standalone (dat de kopie van het asset overneemt) blijft ze niet achter in een open editor.
+			Copy->ClearFlags(RF_Public | RF_Standalone);
 			Scene.TestObjects.Emplace(Copy);
 			return Copy;
+		}
+
+		/** Naam van de kopieën van een animatie, in het transient package. */
+		const TCHAR* const TestSequenceCopyName = TEXT("RRTestSequenceCopy");
+
+		/**
+		 * Een animatie kopiëren in de editor vraagt haar compressie aan voor het subobject AssetImportData van de kopie geladen
+		 * is; de compressie laadt het dan zelf en meldt dat als waarschuwing. Alleen die melding over de eigen kopieën telt niet.
+		 */
+		void ExpectSequenceCopyWarnings(FAutomationTestBase& Test)
+		{
+			Test.AddExpectedMessagePlain(FString::Printf(TEXT("EnsureDependenciesAreLoaded: [ConditionalPostLoad Dependency] /Engine/Transient.%s"), TestSequenceCopyName),
+				ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
+		}
+
+		/**
+		 * Vervangt elke animatie in Montage (een kopie) door een eigen kopie waarop Edit loopt, zodat het echte asset ongewijzigd
+		 * blijft. @return false als de montage geen animatie heeft of Edit faalt.
+		 */
+		bool EditSequenceCopies(FCombatTestScene& Scene, UAnimMontage& Montage, TFunctionRef<bool(UAnimSequence&)> Edit)
+		{
+			bool bEdited = false;
+			for (FSlotAnimationTrack& Slot : Montage.SlotAnimTracks)
+			{
+				for (FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
+				{
+					const UAnimSequence* Sequence = Cast<UAnimSequence>(Segment.GetAnimReference());
+					if (!Sequence)
+					{
+						continue;
+					}
+					const FName Name = MakeUniqueObjectName(GetTransientPackage(), UAnimSequence::StaticClass(), TestSequenceCopyName);
+					UAnimSequence* SequenceCopy = DuplicateObject<UAnimSequence>(Sequence, GetTransientPackage(), Name);
+					SequenceCopy->ClearFlags(RF_Public | RF_Standalone);
+					Scene.TestObjects.Emplace(SequenceCopy);
+					if (!Edit(*SequenceCopy))
+					{
+						return false;
+					}
+					Segment.SetAnimReference(SequenceCopy);
+					bEdited = true;
+				}
+			}
+			return bEdited;
+		}
+
+		bool DisableRootMotion(UAnimSequence& Sequence)
+		{
+			Sequence.bEnableRootMotion = false;
+			return true;
+		}
+
+		/**
+		 * Zet de root over de hele animatie op zijn plek in de eerste key: root motion blijft aan, maar de animatie legt geen
+		 * afstand af. Zo ziet een export die ter plaatse blijft eruit.
+		 */
+		bool FlattenRootTranslation(UAnimSequence& Sequence)
+		{
+#if WITH_EDITOR
+			const USkeleton* Skeleton = Sequence.GetSkeleton();
+			const IAnimationDataModel* Model = Sequence.GetDataModel();
+			if (!Skeleton || !Model || !Sequence.bEnableRootMotion)
+			{
+				return false;
+			}
+			const FName RootName = Skeleton->GetReferenceSkeleton().GetBoneName(0);
+			TArray<FTransform> Keys;
+			Model->GetBoneTrackTransforms(RootName, Keys);
+			if (Keys.IsEmpty())
+			{
+				return false;
+			}
+			TArray<FVector> Positions;
+			TArray<FQuat> Rotations;
+			TArray<FVector> Scales;
+			for (const FTransform& Key : Keys)
+			{
+				Positions.Add(Keys[0].GetTranslation());
+				Rotations.Add(Key.GetRotation());
+				Scales.Add(Key.GetScale3D());
+			}
+			return Sequence.GetController().SetBoneTrackKeys(RootName, Positions, Rotations, Scales, false);
+#else
+			return false;
+#endif
 		}
 
 		/** Laat een notify state in Montage lopen van Start tot End (s). */
@@ -2019,12 +2161,40 @@ namespace RRCombatTest
 			return Event.NotifyStateClass && Event.NotifyStateClass->IsA<URRAnimNotifyState_ComboWindow>();
 		}
 
+		/** Einde (s) van het laatste Motion Warping-venster in Montage, of een negatief getal zonder venster. */
+		float GetLastWarpEnd(const UAnimMontage& Montage)
+		{
+			TArray<FMotionWarpingWindowData> WarpWindows;
+			UMotionWarpingUtilities::GetMotionWarpingWindowsFromAnimation(&Montage, WarpWindows);
+			float WarpEnd = -1.f;
+			for (const FMotionWarpingWindowData& Warp : WarpWindows)
+			{
+				WarpEnd = FMath::Max(WarpEnd, Warp.EndTime);
+			}
+			return WarpEnd;
+		}
+
+		/** Laat het combovenster van Montage (een kopie) 0,1 s voor het einde van de warp openen. @return false als dat niet kan. */
+		bool OpenComboWindowBeforeWarpEnds(UAnimMontage& Montage)
+		{
+			constexpr float Early = 0.1f;
+			const float WarpEnd = GetLastWarpEnd(Montage);
+			FAnimNotifyEvent* ComboWindow = FindNotifyEvent(Montage, IsComboWindowEvent);
+			if (!ComboWindow || WarpEnd <= Early)
+			{
+				return false;
+			}
+			MoveWindow(Montage, *ComboWindow, WarpEnd - Early, ComboWindow->GetEndTriggerTime());
+			Montage.RefreshCacheData();
+			return true;
+		}
+
 		/**
 		 * De controle van de montages bewaakt zichzelf: elke ontregelde kopie van Source moet het gebrek geven dat bij die
 		 * ontregeling hoort. Een kopie kan ook een ander gebrek geven (een raakvenster dat later sluit, laat het combovenster
 		 * te vroeg openen), maar telt pas als haar eigen controle het ziet.
 		 */
-		void CheckProblemsAreSeen(FAutomationTestBase& Test, FCombatTestScene& Scene, const UAnimMontage& Source, const USkeletalMeshComponent& Mesh, FName WarpTargetName)
+		void CheckProblemsAreSeen(FAutomationTestBase& Test, FCombatTestScene& Scene, const UAnimMontage& Source, const USkeletalMeshComponent& Mesh, FName WarpTargetName, double MinWarpRootTravel)
 		{
 			const auto Expect = [&](const TCHAR* What, const TCHAR* ExpectedProblem, TFunctionRef<bool(UAnimMontage&)> Break)
 			{
@@ -2034,13 +2204,12 @@ namespace RRCombatTest
 					return;
 				}
 				Copy->RefreshCacheData();
-				const TArray<FString> Problems = FindAttackMontageProblems(*Copy, Mesh, WarpTargetName);
-				const bool bSeen = Problems.ContainsByPredicate([ExpectedProblem](const FString& Problem) { return Problem.Contains(ExpectedProblem); });
-				Test.TestTrue(*FString::Printf(TEXT("De controle ziet een montage %s (gezien: %s)"), What, *FString::Join(Problems, TEXT("; "))), bSeen);
+				const TArray<FString> Problems = FindAttackMontageProblems(*Copy, Mesh, WarpTargetName, MinWarpRootTravel);
+				const bool bSeen = Problems.ContainsByPredicate([ExpectedProblem](const FString& Problem) { return Problem.Contains(ExpectedProblem); });				Test.TestTrue(*FString::Printf(TEXT("De controle ziet een montage %s (gezien: %s)"), What, *FString::Join(Problems, TEXT("; "))), bSeen);
 			};
 
 			// Zonder ontregeling ziet de controle niets: elk gebrek hieronder komt van de ontregeling.
-			Test.TestTrue(TEXT("Een ongewijzigde kopie van de echte montage heeft geen gebreken"), FindAttackMontageProblems(*CopyMontage(Scene, Source), Mesh, WarpTargetName).IsEmpty());
+			Test.TestTrue(TEXT("Een ongewijzigde kopie van de echte montage heeft geen gebreken"), FindAttackMontageProblems(*CopyMontage(Scene, Source), Mesh, WarpTargetName, MinWarpRootTravel).IsEmpty());
 
 			const float BlendOutStart = GetBlendOutStart(Source);
 			const float PlayLength = Source.GetPlayLength();
@@ -2073,6 +2242,15 @@ namespace RRCombatTest
 				Copy.Notifies.Add(Extra);
 				return true;
 			});
+
+			// Root motion uit: het personage krijgt geen stap, ook niet met een warp-venster.
+			Expect(TEXT("zonder root motion"), TEXT("geen root motion"), [&](UAnimMontage& Copy) { return EditSequenceCopies(Scene, Copy, DisableRootMotion); });
+			// Root motion aan, maar de root blijft op zijn plek: Skew Warp schuift het personage dan zelf naar het doelwit.
+			Expect(TEXT("met een animatie die in haar warp-venster ter plaatse blijft"), TEXT("Skew Warp schuift"), [&](UAnimMontage& Copy)
+			{
+				return EditSequenceCopies(Scene, Copy, FlattenRootTranslation) && Copy.HasRootMotion();
+			});
+			Expect(TEXT("met een combovenster dat opent voor het warp-venster eindigt"), TEXT("voor het warp-venster eindigt"), OpenComboWindowBeforeWarpEnds);
 
 			Expect(TEXT("zonder raakvenster"), TEXT("geen raakvenster"), [](UAnimMontage& Copy) { return Copy.Notifies.RemoveAll(IsHitWindowEvent) > 0; });
 			Expect(TEXT("met een raakvenster dat na het begin van het uitfaden sluit"), TEXT("het raakvenster van"), [&](UAnimMontage& Copy)
@@ -2222,6 +2400,9 @@ namespace RRCombatTest
 
 		const USkeletalMeshComponent& Mesh = *Scene.Player->GetMesh();
 		const FName WarpTargetName = Scene.Combat->GetAttackWarpTargetName();
+		const double MinWarpRootTravel = GetMinWarpRootTravel(*Scene.Player);
+		Test.AddInfo(FString::Printf(TEXT("Een aanval moet in haar warp-venster zelf minstens %.1f cm afleggen (%.1f keer de capsulestraal)."), MinWarpRootTravel, MinWarpRootTravelInCapsuleRadii));
+		ExpectSequenceCopyWarnings(Test);
 		for (int32 Step = 0; Step < Moveset->GetNumSteps(); ++Step)
 		{
 			const TArray<FRRAttackDefinition>& Attacks = Moveset->ComboSteps[Step].Attacks;
@@ -2234,7 +2415,7 @@ namespace RRCombatTest
 					continue;
 				}
 				Test.AddInfo(FString::Printf(TEXT("Stap %d: %s, schade %.0f."), Step, *DescribeAttackMontage(*Montage, WarpTargetName), Attack.Damage));
-				for (const FString& Problem : FindAttackMontageProblems(*Montage, Mesh, WarpTargetName))
+				for (const FString& Problem : FindAttackMontageProblems(*Montage, Mesh, WarpTargetName, MinWarpRootTravel))
 				{
 					Test.AddError(FString::Printf(TEXT("Stap %d, %s: %s."), Step, *Montage->GetName(), *Problem));
 				}
@@ -2246,7 +2427,7 @@ namespace RRCombatTest
 		{
 			return false;
 		}
-		CheckProblemsAreSeen(Test, Scene, *Source, Mesh, WarpTargetName);
+		CheckProblemsAreSeen(Test, Scene, *Source, Mesh, WarpTargetName, MinWarpRootTravel);
 
 		return true;
 	}
@@ -2695,6 +2876,9 @@ namespace RRCombatTest
 		// uit te sluiten dat de warp tegen de pop vastliep of te kort kwam.
 		constexpr double WarpArrivalTolerance = 3.0;
 
+		// Zoveel keer de schade van de zwaarste aanval van een stap krijgt de pop als levenspunten: ze overleeft de slag ruim.
+		constexpr float DummyHealthInStrikes = 4.f;
+
 		/**
 		 * Speelt de moveset van het personage als één combo, met voor elke slag een nieuwe BP_TrainingDummy vlak binnen
 		 * MaxWarpDistance recht voor het personage. Zodra het combovenster van een slag opent, verdwijnt de pop van die slag,
@@ -2743,6 +2927,17 @@ namespace RRCombatTest
 					return Problems;
 				}
 				PreviousDummy = Dummy;
+				// Een verslagen pop is geen doelwit meer en speelt haar nederlaag; dat zegt niets over het bereik van de slag.
+				// Ze krijgt dus zoveel levenspunten dat de zwaarste aanval van deze stap haar niet verslaat, ook niet als de
+				// schade in de moveset hoger afgesteld wordt. Voor ListenTo, zodat die wijziging niet als treffer telt.
+				float MaxStepDamage = 0.f;
+				for (const FRRAttackDefinition& StepAttack : Moveset->ComboSteps[Step].Attacks)
+				{
+					MaxStepDamage = FMath::Max(MaxStepDamage, StepAttack.Damage);
+				}
+				URRHealthComponent* DummyHealth = Dummy->GetHealthComponent();
+				DummyHealth->SetMaxHealth(DummyHealthInStrikes * MaxStepDamage);
+				DummyHealth->ResetHealth();
 				const URRHealthTestListener* Events = ListenTo(Scene, *Dummy);
 				const double StartDistance = FVector::Dist2D(Start, Dummy->GetCombatTargetLocation());
 
@@ -2785,10 +2980,12 @@ namespace RRCombatTest
 				double DistanceAtWarpEnd = -1.0;
 				double TravelledAtWarpEnd = -1.0;
 				float HitPosition = -1.f;
+				float LastPosition = 0.f;
 				for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetCombatState() == ERRCombatState::Attacking && (bLastStep || !Combat->IsComboWindowOpen()); ++Frame)
 				{
 					Scene.TestWorld.Tick(1, FrameTime);
 					const float Position = AnimInstance->Montage_GetPosition(Montage);
+					LastPosition = FMath::Max(LastPosition, Position);
 					if (DistanceAtWarpEnd < 0.0 && WarpEnd >= 0.f && Position >= WarpEnd)
 					{
 						DistanceAtWarpEnd = FVector::Dist2D(Scene.Player->GetActorLocation(), Dummy->GetCombatTargetLocation());
@@ -2815,7 +3012,20 @@ namespace RRCombatTest
 				}
 				else if (DistanceAtWarpEnd < 0.0)
 				{
-					Problems.Add(FString::Printf(TEXT("%s, %s: de aanval liep af of werd opgevolgd voor het einde van het warp-venster op %.3f s"), *Label, *Montage->GetName(), WarpEnd));
+					// Wat er echt gebeurde voor de warp afliep.
+					if (Combat->GetCombatState() != ERRCombatState::Attacking)
+					{
+						Problems.Add(FString::Printf(TEXT("%s, %s: de aanval liep af op %.3f s in de montage, voor het einde van het warp-venster op %.3f s"), *Label, *Montage->GetName(), LastPosition, WarpEnd));
+					}
+					else if (!bLastStep && Combat->IsComboWindowOpen())
+					{
+						Problems.Add(FString::Printf(TEXT("%s, %s: het combovenster opende op %.3f s in de montage, voor het einde van het warp-venster op %.3f s; de volgende slag start dan voor het personage aankomt"),
+							*Label, *Montage->GetName(), LastPosition, WarpEnd));
+					}
+					else
+					{
+						Problems.Add(FString::Printf(TEXT("%s, %s: de montage kwam niet voorbij het einde van het warp-venster op %.3f s (laatst op %.3f s)"), *Label, *Montage->GetName(), WarpEnd, LastPosition));
+					}
 				}
 				else if (FMath::Abs(DistanceAtWarpEnd - StandOff) > WarpArrivalTolerance)
 				{
@@ -2853,30 +3063,11 @@ namespace RRCombatTest
 			return Problems;
 		}
 
-		/** Naam van de kopieën van een animatie zonder root motion, in het transient package. */
-		const TCHAR* const SequenceWithoutRootMotionName = TEXT("RRTestSequenceWithoutRootMotion");
-
 		/** Kopie van Source waarvan de animaties geen root motion hebben. Een warp-venster heeft dan niets om te vervormen. */
 		UAnimMontage* CopyWithoutRootMotion(FCombatTestScene& Scene, const UAnimMontage& Source)
 		{
 			UAnimMontage* Copy = CopyMontage(Scene, Source);
-			for (FSlotAnimationTrack& Slot : Copy->SlotAnimTracks)
-			{
-				for (FAnimSegment& Segment : Slot.AnimTrack.AnimSegments)
-				{
-					const UAnimSequence* Sequence = Cast<UAnimSequence>(Segment.GetAnimReference());
-					if (!Sequence)
-					{
-						continue;
-					}
-					// Een eigen kopie van de animatie, zodat de echte haar root motion houdt.
-					const FName Name = MakeUniqueObjectName(GetTransientPackage(), UAnimSequence::StaticClass(), SequenceWithoutRootMotionName);
-					UAnimSequence* SequenceCopy = DuplicateObject<UAnimSequence>(Sequence, GetTransientPackage(), Name);
-					Scene.TestObjects.Emplace(SequenceCopy);
-					SequenceCopy->bEnableRootMotion = false;
-					Segment.SetAnimReference(SequenceCopy);
-				}
-			}
+			EditSequenceCopies(Scene, *Copy, DisableRootMotion);
 			return Copy;
 		}
 
@@ -2889,6 +3080,14 @@ namespace RRCombatTest
 				return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
 			});
 			Copy->RefreshCacheData();
+			return Copy;
+		}
+
+		/** Kopie van Source waarvan het combovenster opent terwijl de warp nog loopt. */
+		UAnimMontage* CopyWithEarlyComboWindow(FCombatTestScene& Scene, const UAnimMontage& Source)
+		{
+			UAnimMontage* Copy = CopyMontage(Scene, Source);
+			OpenComboWindowBeforeWarpEnds(*Copy);
 			return Copy;
 		}
 
@@ -2913,6 +3112,7 @@ namespace RRCombatTest
 
 			const FName Name = MakeUniqueObjectName(GetTransientPackage(), URRMoveset::StaticClass(), TEXT("RRTestBrokenMoveset"));
 			URRMoveset* Broken = DuplicateObject<URRMoveset>(RealMoveset, GetTransientPackage(), Name);
+			Broken->ClearFlags(RF_Public | RF_Standalone);
 			Scene.TestObjects.Emplace(Broken);
 			for (FRRAttackDefinition& Attack : Broken->ComboSteps[BrokenStep].Attacks)
 			{
@@ -2977,15 +3177,14 @@ namespace RRCombatTest
 		}
 
 		// De controle bijt: een vervolgslag zonder root motion, of zonder warp-venster, haalt de verre pop niet. Beide in een
-		// vervolgslag, want daar speelden de andere tests de slag altijd vanaf de aanvalsafstand.
+		// vervolgslag, want daar speelden de andere tests de slag altijd vanaf de aanvalsafstand. Een animatie die ter plaatse
+		// blijft met root motion aan, haalt de pop hier wel (Skew Warp schuift het personage); die vangt RealMovesetIsComplete
+		// (MinWarpRootTravelInCapsuleRadii).
 		if (!Test.TestTrue(TEXT("De moveset heeft een vervolgslag om te ontregelen"), NumSteps >= 2))
 		{
 			return false;
 		}
-		// Een animatie kopiëren in de editor vraagt haar compressie aan voor het subobject AssetImportData van de kopie geladen
-		// is; de compressie laadt het dan zelf en meldt dat. Alleen die melding over de eigen kopie telt niet als waarschuwing.
-		Test.AddExpectedMessagePlain(FString::Printf(TEXT("EnsureDependenciesAreLoaded: [ConditionalPostLoad Dependency] /Engine/Transient.%s"), SequenceWithoutRootMotionName),
-			ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1);
+		ExpectSequenceCopyWarnings(Test);
 		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("zonder root motion"), CopyWithoutRootMotion,
 			[](const UAnimMontage& Montage) { return !Montage.HasRootMotion(); },
 			{TEXT("in plaats van op de aanvalsafstand"), TEXT("raakt de pop niet")});
@@ -2998,6 +3197,15 @@ namespace RRCombatTest
 				});
 			},
 			{TEXT("raakt de pop niet")});
+		// Opent het combovenster terwijl de warp nog loopt, dan start de volgende slag voor het personage aankomt. De melding
+		// zegt dat, en niet dat de aanval afliep.
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("met een combovenster voor het einde van de warp"), CopyWithEarlyComboWindow,
+			[](const UAnimMontage& Montage)
+			{
+				const TArray<FWindowTimes> ComboWindows = GetComboWindows(Montage);
+				return !ComboWindows.IsEmpty() && ComboWindows[0].Start < GetLastWarpEnd(Montage);
+			},
+			{TEXT("het combovenster opende op")});
 
 		return true;
 	}

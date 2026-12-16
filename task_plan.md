@@ -10,8 +10,8 @@ Het vorige plan (roadmapfase 2, Combo) is afgerond met PR 12; zie de git-geschie
 2. [x] **Toegang nakijken** – het token staat in de editor, maar heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. Niets gedownload. Aan Jonas gemeld.
 3. [x] **Nakijken wat zonder model kan** – een Kimodo-personage op de mesh van het spelerspersonage krijgt vanzelf retargeters; geheugen van de laptop gemeten.
 4. [x] **Spec** – `docs/specs/kimodo-proef.md`, met de grens C++ en Blueprint en vijf taken.
-5. [ ] **Wachten op Jonas** – toegang aanvragen bij Meta (hij), de editor en de zware programma's dicht voor de build en voor de eerste keer laden.
-6. [ ] **Taak 1, C++** – het scenario "elke slag bereikt een ver doelwit" (`ue-cpp-builder`), review, commit. Kan zodra de editor dicht is, ook zonder toegang.
+5. [x] **Wachten op Jonas** – toegang aangevraagd en goedgekeurd (12:52), de editor mocht dicht, de zware programma's zijn gesloten.
+6. [x] **Taak 1, C++** – `RealEveryStrikeReachesFarTarget` en drie nieuwe regels in `RealMovesetIsComplete` (`ue-cpp-builder`), review akkoord, 78 van 78 groen, gecommit.
 7. [ ] **Taak 2, hoofdsessie** – de eerste generatie: download, eerste keer laden, metingen van werkgeheugen, videogeheugen en tijd.
 8. [ ] **Taak 3, editor** – `kimodo_aanval.py` en `AS_Attack_Kimodo_01` (`ue-blueprint-builder`), review, commit.
 9. [ ] **Taak 4, editor** – de aanval in de combo via `fase2_assets.py`, Play in Editor, een opname voor Jonas, review, commit.

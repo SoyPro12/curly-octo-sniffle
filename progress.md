@@ -110,5 +110,13 @@
 - Zonder model nagekeken: een Kimodo-personage op `SKM_Quinn_Simple` (de mesh van `BP_ThirdPersonCharacter`) krijgt vanzelf retargeters en kan genereren. Level sequence onder `/Temp`, personage weer verwijderd, geen enkel pakket vuil.
 - Spec geschreven: `docs/specs/kimodo-proef.md`. De tweede slag wordt vervangen; de animatie komt in git, de generator niet.
 - Aan Jonas gemeld wat hij moet doen: toegang aanvragen op de pagina van het model, en voor de eerste keer laden Chrome, de launcher en Steam sluiten.
-- **Hervatten na een onderbreking:** kijk eerst of de toegang er is (`kimodo.load_model()` in de open editor, of de Hugging Face-koppeling). Taak 1 (C++) kan zonder toegang, maar vraagt dat de editor dicht is; sluit geen editor die Jonas zelf opende.
+- Jonas gaf zijn ja om de editor te sluiten voor de build (12:39). Netjes gesloten; er stond niets onbewaard.
+
+## 16 dec 2026 – Kimodo-proef, taak 1 en de toegang
+
+- Taak 1 door `ue-cpp-builder`: `RealEveryStrikeReachesFarTarget` speelt de echte moveset als één combo op poppen vlak binnen `MaxWarpDistance`. `RealFirstStrikeHitsNearMaxWarpDistance` ging erin op. Review: "Akkoord", 78 van 78 groen bij builder en reviewer. Gecommit als `d933804`.
+- De reviewer vond in de engine-bron dat Skew Warp het personage zelf naar het doelwit schuift als de root-translatie in het venster bijna nul is. Een animatie die ter plaatse blijft met root motion aan, slaagt dus in de nieuwe test. Vervolgronde bij dezelfde builder: `RealMovesetIsComplete` eist nu root motion aan, minstens één capsulestraal eigen afstand in het warp-venster, en een combovenster dat niet voor het warp-einde opent. Eigen run van de hoofdsessie: 78 van 78 groen.
+- Toegang: om 12:47 stond de aanvraag op "awaiting review", om 12:52 kon het account SoyPro het model lezen.
+- Jonas sloot Chrome, de launcher en Steam. Na het sluiten van de editor: 16,2 van 27,3 GB toegewezen, 6,6 GB vrij.
+- **Hervatten na een onderbreking:** taak 2 uit de spec. Start de editor zelf (`UnrealEditor.exe` met het `.uproject`, zonder `-log`), wacht op poort 8000, en laad met `Kimodo.KimodoScriptingSubsystem.LoadModel`. De download van ruim 18 GB gaat verder waar hij stopte. Volg het geheugen; sluit alleen een editor die je zelf startte.
 

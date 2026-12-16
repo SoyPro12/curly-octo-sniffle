@@ -21,7 +21,7 @@ Erin:
 - De eerste generatie op de laptop, met metingen van werkgeheugen, videogeheugen en tijd.
 - Een herhaalbaar script dat de aanval genereert, meet, bijknipt en exporteert als Anim Sequence op het skelet van het personage.
 - De gegenereerde aanval als tweede stap van `DA_Moveset_Unarmed`, met warp-venster, raakvenster, combovenster en de curve `DisableFootIK`, zoals elke aanval sinds fase 2.
-- Een test die bewaakt dat elke slag van de combo een doelwit op afstand bereikt. Dat is de eis die een animatie zonder root motion niet haalt.
+- Tests die bewaken dat elke slag van de combo een doelwit op afstand bereikt, en dat elke aanvalsanimatie in haar warp-venster zelf afstand aflegt. Samen vangen ze een animatie die ter plaatse blijft.
 - Een verslag met advies: waarvoor is Guided Animation bruikbaar in de volgende fases?
 
 Niet erin:
@@ -46,7 +46,7 @@ Een gegenereerde animatie wordt pas een aanval als ze dit haalt. Het script meet
 
 | Eis | Maat |
 |---|---|
-| Root motion vooruit | De root beweegt in dezelfde richting als bij `MM_Attack_02`, minstens de helft van diens afstand, met een zijwaartse afwijking van hoogstens een vijfde van de afstand vooruit. Een animatie die ter plaatse blijft, valt af |
+| Root motion vooruit | De root beweegt in dezelfde richting als bij `MM_Attack_02`, minstens de helft van diens afstand (90 cm in het warp-venster, dus minstens 45 cm), met een zijwaartse afwijking van hoogstens een vijfde van de afstand vooruit. Een animatie die ter plaatse blijft, valt af |
 | Eén hand slaat | De meting van `fase2_assets.py` slaagt ongewijzigd: voor elke startafstand van 90 cm tot `MaxWarpDistance` komt de hand minstens `REACH_MARGIN` (8 cm) binnen de straal van haar raakvenster, en minstens `HIT_MARGIN` (0,05 s) voor het venster sluit |
 | Lengte | Bijgeknipt tussen 0,8 en 1,6 s, zoals de slagen uit de template (1,0 tot 1,67 s) |
 | Begin en einde | Het bekken staat in de eerste en de laatste frame binnen 10 cm van zijn hoogte in `MM_Idle`, zodat het in- en uitfaden geen sprong geeft |
@@ -122,6 +122,20 @@ Wat de test mat met de templateslagen, gelijk op beide personages:
 | 2 | `AM_Attack_02` | 590 cm | 0,500 s | 90,0 cm | 0,467 s | 10 |
 | 3 | `AM_Attack_03` | 590 cm | 1,333 s | 90,0 cm | 1,267 s | 20 |
 
+Wat de review opleverde (oordeel: akkoord, alle tests groen):
+
+- **De test alleen vangt een animatie die ter plaatse blijft niet.** Staat root motion aan maar beweegt de root niet, dan schuift Skew Warp in UE 5.9 het personage zelf naar het doelwit (`RootMotionModifier_SkewWarp.cpp`: een root-translatie in het venster van bijna nul wordt lineair aangevuld). Het personage komt dan toch aan en raakt, met voeten die niet stappen. Dat is net het gebrek dat we van een Kimodo-export vrezen. Daarom komt er een tweede regel bij in `RealMovesetIsComplete`: de animatie legt in haar warp-venster zelf een echte afstand af.
+- **Het warp-venster moet eindigen voor het combovenster opent.** Een druk uit de buffer start de vervolgslag zodra het combovenster opent; loopt de warp dan nog, dan komt het personage niet aan. De templateslagen halen dat met 0,05 s. Dat wordt een uitdrukkelijke regel in `RealMovesetIsComplete`, en `fase2_assets.py` moet ze in taak 4 ook afdwingen.
+- Twee kleine punten: de pop krijgt in de test genoeg levenspunten om een zwaardere slag te overleven, en de kopieën van assets die de tests maken, blijven niet meer hangen in een open editor.
+
+Verwerkt op 16 dec 2026 door dezelfde builder, 78 van 78 groen in de eigen run van de hoofdsessie. `RealMovesetIsComplete` eist nu ook van elke aanvalsmontage:
+
+- root motion aan op de animatie;
+- in het warp-venster legt de animatie zelf minstens één capsulestraal van het personage af (35 cm). De templateslagen leggen 150,6, 90,0 en 216,0 cm af;
+- het combovenster opent niet voor het warp-venster eindigt.
+
+Elke regel heeft een ontregelde kopie als bewijs. De kopie met een afgevlakte root (root motion aan, geen verplaatsing) slaagt in `RealEveryStrikeReachesFarTarget` en faalt in `RealMovesetIsComplete`: de engine schuift het personage inderdaad zelf, dus de tweede regel is nodig.
+
 Dit is de lat voor taak 4: `AM_Attack_Kimodo_01` moet als stap 1 van 590 cm ver op de aanvalsafstand aankomen en de pop één keer raken voor haar combovenster opent, zonder dat de test verandert.
 
 ### Taak 2: de eerste generatie
@@ -153,7 +167,7 @@ Waar het mis kan gaan:
 
 ### Taak 4: de aanval in de combo
 
-- `fase2_assets.py`: de tweede ingang van `ATTACKS` wordt `AM_Attack_Kimodo_01` op `AS_Attack_Kimodo_01`, met het bot en het raakvenster uit de meting. `AM_Attack_02` blijft een montage die het script bijhoudt, in een aparte lijst, zodat teruggaan één regel is.
+- `fase2_assets.py`: de tweede ingang van `ATTACKS` wordt `AM_Attack_Kimodo_01` op `AS_Attack_Kimodo_01`, met het bot en het raakvenster uit de meting. Het script stopt voortaan ook als het combovenster van een aanval zou openen voor haar warp-venster eindigt. `AM_Attack_02` blijft een montage die het script bijhoudt, in een aparte lijst, zodat teruggaan één regel is.
 - De test `RealMovesetIsComplete` en het scenario van taak 1 moeten slagen zonder dat er een test aangepast wordt. Faalt er een, dan ligt het aan de animatie of aan haar vensters.
 - In Play in Editor: drie keer tikken, van dichtbij en van ver. Een korte opname met `SceneCaptureToolset` voor Jonas, want of de slag er goed uitziet, beoordeelt hij.
 - `Combat.Dummy.PlaysMontages` en de UAF-benchmark laden `AM_Attack_01` op naam; die blijft ongemoeid.
@@ -172,7 +186,7 @@ In de editor bekeken: zie taak 4.
 - **Slag 2 en niet slag 1 of 3.** Slag 2 is één hand met één raakvenster, en geen test verwijst naar haar animatie. Slag 1 en 3 hebben tests die aan hun templateanimatie hangen (de late treffer van ver, de trap en de stoot). Een rechte stoot met een stap is ook de beweging waar een model dat op opnames van mensen getraind is het meeste kans mee heeft.
 - **De animatie in git, de generator niet.** Het model, de tekstencoder en de level sequence blijven lokaal. Wie de repo uitcheckt zonder Kimodo, heeft een werkende game.
 - **Het recept in een script.** Dezelfde seed en instellingen geven bijna dezelfde animatie, dus het script is de bron en de asset het resultaat. Een nieuwe aanval is later een nieuwe ingang in dat script.
-- **Een test voor de eis, niet voor de asset.** "Elke slag bereikt een ver doelwit" geldt even goed voor een animatie uit een pack of een opname. De test blijft dus nuttig als de proef mislukt.
+- **Tests voor de eis, niet voor de asset.** "Elke slag bereikt een ver doelwit" en "de animatie legt zelf afstand af" gelden even goed voor een animatie uit een pack of een opname. De tests blijven dus nuttig als de proef mislukt.
 - **De hoofdsessie doet de eerste generatie zelf.** Geheugen vrijmaken vraagt overleg met Jonas, en een builder kan niet met hem praten.
 
 Bekende grenzen:
