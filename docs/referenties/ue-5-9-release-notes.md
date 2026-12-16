@@ -145,6 +145,8 @@ Pluginnamen zoals ze in de engine staan (`Engine\Plugins`). Alles hieronder is e
 | `Mutable` | `Mutable` | aan (stabiel sinds 5.9) |
 | `DebugDraw` | `Experimental/DebugDraw` | aan, alleen editor |
 | `Doodle` | `Experimental/Doodle` | aan, alleen editor |
+| `AnimGenOffline` | `Experimental/Animation/AnimGenOffline` | aan sinds 16 dec 2026, alleen editor: Guided Animation in Sequencer |
+| `Kimodo` | `Experimental/Animation/Kimodo` | aan sinds 16 dec 2026, alleen editor: de generator. Trekt `PythonMLPackages` mee, dat bij de eerste start PyTorch installeert |
 | `PerfToolset`, `MutableAgentSkills` | `Experimental/Toolsets/...` | stonden al aan via `AllToolsets` |
 | `FabToolset` | module in `Fab` | staat al aan: de Fab-plugin is standaard aan |
 

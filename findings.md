@@ -105,3 +105,18 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - **Play in Editor op de laptop** haalt met de standaardkwaliteit ongeveer 8 tot 10 fps (GPU-gebonden). Voor metingen: `sg.*` tijdelijk op 0 en "Use Less CPU when in Background" uit, en beide daarna terugzetten.
 - **Een pop zonder Animation Blueprint** speelt montages met `SetAnimInstanceClass(UAnimInstance::StaticClass())`, maar toont ze niet: daarvoor is een AnimGraph met een slot nodig (`ABP_TrainingDummy`).
 - **Meting van `AM_Attack_01`**: de vuist (`hand_r`) raakt van dichtbij op 0,38 s en van ver pas op 0,77 tot 0,80 s, aan het einde van de uitval.
+
+## Het project openen en de engine-associatie (16 dec 2026)
+
+- `RobotRoguelite.uproject` zegt `"EngineAssociation": "5.9"`. De engine zoekt dat nummer op in `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat` (`FDesktopPlatformBase::ReadLauncherInstallationList`; een ingang met `AppName` `UE_5.9`). Op Jonas' laptop stond UE 5.9 daar niet in, al kende de launcher de installatie wel (manifest in `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests`). De projectkiezer meldde daardoor "gemaakt met een andere versie" en bood aan te converteren.
+- Converteren (ook "in place") vervangt de associatie door een GUID uit `HKCU\Software\Epic Games\Unreal Engine\Builds`. Die GUID bestaat alleen op die machine, en `Tools/build-and-test.ps1` leidt het enginepad af uit de associatie. Terugzetten: `git checkout -- RobotRoguelite.uproject`. Er worden geen assets geconverteerd.
+- Opgelost met Jonas' ja: `UE_5.9` met de hand toegevoegd aan `LauncherInstalled.dat` (de oude versie staat ernaast als `.backup-2026-12-16`). De launcher kan dat bestand later opnieuw schrijven.
+- `UnrealEditor.exe "<pad>\RobotRoguelite.uproject"` opent het project altijd, zonder de associatie na te kijken. Zo start Claude de editor, en zo werkt de snelkoppeling op Jonas' bureaublad.
+- UE 5.9 kent ook een installatielogboek van een nieuwere launcher (`%LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl`). Dat bestaat op de laptop niet: de launcher is versie 20.3.12.
+- De koppeling van `.uproject` in Verkenner is niet geregistreerd, dus "Switch Unreal Engine version" ontbreekt. `UnrealVersionSelector.exe /fileassociations` (in `Launcher\Engine\Binaries\Win64`) registreert ze; niet gedaan.
+- De editor maakt bij zo'n conversie `.vsconfig` en `*.slnx` aan. Die staan nu in `.gitignore`.
+
+## Kimodo aanzetten (16 dec 2026)
+
+- De instellingen van Kimodo (Edit, Editor Preferences, Plugins, Kimodo) bestaan pas als de plugin `Kimodo` in het `.uproject` aan staat en de editor herstart is. `AnimGenOffline` staat er uitdrukkelijk bij; de andere afhankelijkheden zet de engine zelf aan.
+- `Kimodo` trekt `PythonMLPackages` mee: bij de eerste start installeert de editor PyTorch 2.7.1 (CUDA 12.8) en de pakketten uit `Kimodo.uplugin` met pip.

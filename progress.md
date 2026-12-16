@@ -93,3 +93,10 @@
 - Eindrun van de hoofdsessie, headless: 78 van 78 groen.
 - Open na fase 2: de proef met Guided Animation (Kimodo). Jonas zet het Hugging Face-token.
 - Opgeleverd als PR 12 (`claude/project-thread-5ttu7x`). Vault bijgewerkt: Logboek, hub, fase 2 (status klaar), Combatlogica, Subagents, Architectuur en Animatie. Lint: 0 problemen op 56 pagina's.
+
+## 16 dec 2026 – na fase 2: het project openen en Kimodo aanzetten
+
+- PR 12 gemerged in `main` (`cbcece3`) op vraag van Jonas; op `main` 78 van 78 tests groen.
+- De projectkiezer van de launcher meldde "gemaakt met een andere versie": UE 5.9 stond niet in `LauncherInstalled.dat`. De editor had `EngineAssociation` door een GUID vervangen; teruggezet. Met Jonas' ja UE 5.9 aan dat bestand toegevoegd, en een snelkoppeling op zijn bureaublad gemaakt. Zie `findings.md`.
+- Jonas vond de Kimodo-instellingen niet: de plugin stond nog uit. `Kimodo` en `AnimGenOffline` aangezet in het `.uproject` (alleen editor). De eerste headless start installeerde de Python-pakketten (PyTorch en de rest, ongeveer 9 minuten), Kimodo laadt zonder fouten, en de tests blijven groen: 78 van 78.
+- Open: Jonas herstart zijn editor, aanvaardt de licentie van Llama 3 en plakt zijn leestoken in Edit, Editor Preferences, Plugins, Kimodo. Daarna de proef: één eigen aanval genereren en in de combo zetten.
