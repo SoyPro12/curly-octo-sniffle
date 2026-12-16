@@ -2,7 +2,7 @@
 
 De proef die na roadmapfase 2 gepland stond in [`projectomschrijving.md`](../projectomschrijving.md#animatie) en in [`fase-2-combo.md`](fase-2-combo.md#open-vragen): één eigen aanval genereren met Guided Animation en ze in de combo zetten. Gebouwd volgens [`werkwijze-agents.md`](../werkwijze-agents.md).
 
-> Stand op 16 dec 2026: de proef is gelopen. Guided Animation draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Het oordeel en het advies staan in [Verslag en advies](#verslag-en-advies).
+> Stand op 16 dec 2026: de proef is gelopen. Guided Animation draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo; Jonas heeft beslist dat ze voorlopig blijft. Het oordeel en het advies staan in [Verslag en advies](#verslag-en-advies).
 
 ## Doel
 
@@ -291,7 +291,7 @@ Advies:
 1. **Gebruik Guided Animation eerst waar opnamerealisme klopt.** De pop die echt neervalt en blijft liggen, reacties zonder geweerhouding (allebei bekende grenzen van fase 2), en later de gebroken gang van level 1. De gids van de plugin noemt "An old person shuffles forward" als voorbeeld, en een wandeling kwam bij ons meteen goed uit.
 2. **Voor aanvallen: Kimodo als ruwe basis, niet als eindresultaat.** De slag van nu wordt beter met een hogere afspeelsnelheid of een ronde in Cascadeur (vraagt Jonas' ja). Zonder dat blijven de templateslagen en een pack de betere aanvallen.
 3. **Het glijden van ver oplossen met de moveset.** Een stap mag sinds fase 2 meerdere aanvallen met een afstandsvoorwaarde hebben. De gegenereerde stoot van dichtbij en `AM_Attack_02` van ver, in dezelfde stap, haalt het zwakste punt weg zonder nieuwe code. Dat past bij fase 3, die de aanval toch op afstand gaat kiezen.
-4. **Beslissen na de opname.** Of de stoot in de combo blijft, kiest Jonas: laten staan, alleen van dichtbij gebruiken, of terug naar de templateslag (één regel).
+4. **Beslissen na de opname.** Of de stoot in de combo blijft, kiest Jonas: laten staan, alleen van dichtbij gebruiken, of terug naar de templateslag (één regel). Beslist op 16 dec 2026: ze blijft voorlopig staan.
 
 ## Stand
 
@@ -305,7 +305,8 @@ Advies:
 
 ## Open vragen
 
-- [ ] Blijft de gegenereerde stoot in de combo: zoals ze is, alleen van dichtbij, of terug naar de templateslag? Jonas beslist na de opname.
+- [x] Blijft de gegenereerde stoot in de combo: zoals ze is, alleen van dichtbij, of terug naar de templateslag? Ze blijft voorlopig in de combo (Jonas, 16 dec 2026).
+- [ ] Jonas' bevinding na de opname (16 dec 2026): de eerste slag van ver "connect" niet: de pop reageert, maar je ziet de hand haar niet raken. Dat gaat over de eerste slag, `AM_Attack_01` uit de template, en het was al een bekende grens van fase 2 (van ver raakt ze laat, met een ruime straal). Zijn voorstel: een openingsaanval die alleen van ver speelt, zoals een superman punch of een springende trap, of eerst een beweging naar de vijand toe en dan de eerste stoot. De moveset kan dat al aan met een afstandsvoorwaarde per aanval. Genoteerd voor fase 3; nu wordt er niet aan gewerkt.
 
 - [x] Krijgt het account toegang tot `Meta-Llama-3-8B-Instruct`? Ja, binnen twintig minuten na de aanvraag (16 dec 2026).
 - [x] Past het bewegingsmodel naast de editor in 4 GB videogeheugen, of moet het op de CPU? Het past: 3,7 van de 4 GB in gebruik (16 dec 2026).

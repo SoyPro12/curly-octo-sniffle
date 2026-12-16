@@ -278,7 +278,7 @@ Bekende grenzen:
 - De richting van een slag is de lijn van aanvaller naar doelwit, niet de beweging van de vuist. Voor reacties per kant volstaat dat.
 - De reacties uit de template zijn er alleen voor en achter. Een slag van opzij speelt de reactie van voor. Ze komen uit de map Rifle en hebben een geweerhouding: de handen staan op borsthoogte.
 - De pop valt niet echt neer. De `MM_Death_*`-animaties uit de template zakken voorover in en rekenen daarna op een ragdoll; het bekken blijft op 81 tot 93 cm. Echt neerliggen vraagt een ragdoll in C++ of een andere animatie, en is een goede eerste kandidaat voor een eigen animatie.
-- Slag 1 raakt van ver pas laat (rond 0,78 s), aan het einde van de uitval. De combovensters van slag 1 en 3 zijn daardoor kort (0,05 s); de input buffer en `ComboResetDelay` vangen dat op.
+- Slag 1 raakt van ver pas laat (rond 0,78 s), aan het einde van de uitval. Jonas zag het op 16 dec 2026 zo: de pop reageert, maar de hand raakt haar niet zichtbaar. Zijn voorstel voor later: een openingsaanval die alleen van ver speelt, of eerst een beweging naar de vijand toe (zie [`kimodo-proef.md`](kimodo-proef.md#open-vragen)). De combovensters van slag 1 en 3 zijn daardoor kort (0,05 s); de input buffer en `ComboResetDelay` vangen dat op.
 - Slag 3 speelt in een combo altijd vanaf de aanvalsafstand: de uitval van 216 cm gebeurt dan ter plaatse, en de volgende druk telt pas na 1,38 s.
 - De pop heeft geen healthbar en geen hitflits. Hoeveel levenspunten ze nog heeft, zie je in de Visual Logger.
 - Het warp-punt wordt nog bij de start van elke slag berekend (zie fase 1).

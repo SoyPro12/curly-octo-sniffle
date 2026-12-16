@@ -17,7 +17,7 @@ Het vorige plan (roadmapfase 2, Combo) is afgerond met PR 12; zie de git-geschie
 9. [x] **Taak 4, editor** – `AM_Attack_Kimodo_01` als tweede slag via `fase2_assets.py`, Play in Editor, opname, review akkoord na kleine punten.
 10. [x] **Taak 5** – eigen run 78 van 78 groen, verslag en advies in de spec, docs en vault bijgewerkt. Een PR komt er als Jonas erom vraagt.
 
-Open: Jonas beslist na de opname of de gegenereerde stoot in de combo blijft.
+Beslist door Jonas op 16 dec 2026: de gegenereerde stoot blijft voorlopig in de combo. Open punt voor fase 3: een openingsaanval voor lange afstand (zie de spec, Open vragen).
 
 Branch: `claude/project-thread-e1hmwv`, vertrokken van `claude/project-thread-5ttu7x` (PR 13, de plugins aan), omdat PR 13 nog niet in `main` zit.
 

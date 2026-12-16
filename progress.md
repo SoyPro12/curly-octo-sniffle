@@ -134,5 +134,5 @@
 - Review van taak 3 en 4: "Akkoord na kleine punten", 78 van 78 groen, ook met de plugins uit. Belangrijkste punt: de spec zei meer dan de tests tonen over "ter plaatse blijven"; herschreven. Kleine punten verwerkt door de hoofdsessie (commentaren, een docstring, één testregel). Niet gedaan en in de spec genoteerd: het raakvenster laten sluiten op 0,55 s, en de capsulestraal in `kimodo_aanval.py` uit de Blueprint lezen.
 - Eindrun van de hoofdsessie, headless: 78 van 78 groen.
 - Editor gesloten (de hoofdsessie had hem zelf gestart). De modellen staan in `%USERPROFILE%\.cache\huggingface` (16 GB), de cache van de tekstencoder in `Intermediate/` (5 GB).
-- Open: Jonas beslist na de opname of de stoot blijft (zoals ze is, alleen van dichtbij, of terug naar de templateslag). Een PR is niet geopend; PR 13 staat nog open en deze branch bouwt erop voort.
-
+- Jonas bekeek de opname (15:32): de stoot blijft voorlopig in de combo. Zijn bevinding: de eerste slag van ver raakt de vijand niet zichtbaar; hij stelt een openingsaanval voor lange afstand voor (superman punch, springende trap) of eerst een beweging naar de vijand toe. Genoteerd in de spec, de projectomschrijving en de vault; er wordt nu niet aan gewerkt.
+- PR geopend voor `claude/project-thread-e1hmwv`, op vraag van de coördinator na Jonas' beslissing. PR 13 staat nog open; deze branch bevat zijn commit.
