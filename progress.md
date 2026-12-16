@@ -92,3 +92,4 @@
 - Review van taak 4 en van de fase als geheel: "Akkoord na kleine punten", niets kritieks. Zeven kleine punten verwerkt door dezelfde builder: tests voor een ontbrekende moveset en voor de aanvalskeuze met twee opties in één stap, een juistere logmelding, en scherpere controles.
 - Eindrun van de hoofdsessie, headless: 78 van 78 groen.
 - Open na fase 2: de proef met Guided Animation (Kimodo). Jonas zet het Hugging Face-token.
+- Opgeleverd als PR 12 (`claude/project-thread-5ttu7x`). Vault bijgewerkt: Logboek, hub, fase 2 (status klaar), Combatlogica, Subagents, Architectuur en Animatie. Lint: 0 problemen op 56 pagina's.
