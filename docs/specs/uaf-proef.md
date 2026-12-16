@@ -67,6 +67,8 @@ Wat de vergelijking oplevert:
 | Bekken | 0,00 cm | 3,00 cm |
 | Voet | 0,00 cm | tot 42 cm |
 
+Sinds fase 2 (16 dec 2026) staat de voet-IK van `ABP_Unarmed` uit tijdens een aanval, via de curve `DisableFootIK` in de aanvalsmontages. Het verschil in bekken en voet met het personage van de game is tijdens een aanval daardoor 0,00 cm geworden; de 3,00 cm en 42 cm in de tabel zijn de meting van de proef zelf, van voor die wijziging. In rust staat het bekken met `ABP_Unarmed` nog 3 cm lager.
+
 Het root-bot van het UAF-personage blijft onder de capsule: de root motion zit niet dubbel in de houding.
 
 Tegenover een Animation Blueprint die hetzelfde doet, is er dus geen verschil, in geen enkel bot dat gemeten is. Het verschil in bekken en voeten met het personage van de game komt van `ABP_Unarmed`: die zet met een Control Rig (`CR_Mannequin_FootIK`) de voeten op de grond en laat daarvoor het bekken zakken. De anim tree van de proef heeft die stap niet. Waarom de voet-IK op de vlakke testvloer zoveel verschil maakt, is niet uitgezocht.

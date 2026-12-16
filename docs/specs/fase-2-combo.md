@@ -221,11 +221,30 @@ Wat taak 2 hierover leerde (gemeten door de C++-builder en nagekeken door de rev
 - Nederlaagmontages zonder Enable Auto Blend Out. Bij het rechtstaan stopt de code de montage met haar eigen blend-out-tijd, dus die tijd is de overgang naar rechtstaan.
 - De test `Combat.Dummy.PlaysMontages` laadt `/Game/Combat/Animations/AM_Attack_01` en `/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple` op naam: verhuis of hernoem die niet.
 
+Wat er in taak 3 bij kwam, buiten de lijst hierboven:
+
+- **Voet-IK uit tijdens een aanval.** De Control Rig voor de voet-IK in `ABP_Unarmed` hield de voet van de trap in slag 3 op 39 cm, zodat hij de pop niet raakte. Elke aanvalsmontage heeft nu een curve `DisableFootIK` met waarde 1, en de Control Rig-node leest zijn alpha uit die curve (alpha-invoertype Curve, `AlphaScaleBiasClamp` met schaal -1 en bias 1; in die modus telt alleen `AlphaScaleBiasClamp`, en de curvenaam moet in de pin staan). Zonder de curve staat de IK volledig aan. Een nieuwe aanvalsmontage heeft de curve dus ook nodig; `fase2_assets.py` zet ze.
+- **Twee raakvensters in `AM_Attack_03`.** De animatie is een hoge trap met `foot_r` en daarna een uitval met een linkse stoot. Van dichtbij raakt de trap, van verder de stoot. De vensters volgen elkaar op, elk op een eigen bot.
+- **Root motion aan op `MM_Death_*_01`**, met de root vast op de referentiepose, zodat de pop bij het inzakken niet van haar capsule schuift.
+- **De geplaatste pop in `Lvl_ThirdPerson`** had uit fase 1 eigen animatiewaarden en volgt nu haar Blueprint.
+
+De vensters zoals ze in de assets staan (seconden):
+
+| Montage | Lengte | Uitfaden vanaf | Warp | Raakvenster | Combovenster |
+|---|---|---|---|---|---|
+| `AM_Attack_01` | 1,0 | 0,90 | 0 tot 0,80 | `hand_r`, 0,30 tot 0,85 | 0,85 tot 0,90 |
+| `AM_Attack_02` | 1,0 | 0,75 | 0 tot 0,50 | `hand_l`, 0,30 tot 0,55 | 0,55 tot 0,75 |
+| `AM_Attack_03` | 1,667 | 1,433 | 0 tot 1,333 | `foot_r`, 0,25 tot 0,70; `hand_l`, 0,70 tot 1,38 | 1,38 tot 1,433 |
+
+Zo ziet het eruit in Play in Editor: de trap van slag 3 die raakt ([`fase-2-combo-treffer.png`](fase-2-combo-treffer.png)) en de pop na haar laatste levenspunt ([`fase-2-combo-neer.png`](fase-2-combo-neer.png)).
+
 Nakijken in de editor: drie keer tikken geeft drie verschillende slagen die elk de pop raken; de pop reageert, valt na genoeg slagen neer en staat weer recht; te vroeg drukken geeft toch de volgende slag. Schermafbeeldingen van een slag die raakt en van de pop die neerligt. De Visual Logger of `git status --short Content` erbij in het rapport.
 
 ### Taak 4: tests op de echte assets en opruimen
 
-- Scenario's op het echte personage met zijn eigen moveset, op beide runtimes: de moveset heeft drie stappen; elke montage heeft precies één warp-venster, een raakvenster dat sluit voor de montage uitfaadt en een combovenster; drie keer drukken tegen een `BP_TrainingDummy` geeft drie treffers en kost haar samen de schade van de drie aanvallen (uit de moveset gelezen, niet als getal in de test); de pop speelt na een treffer een reactiemontage. Een `BP_TrainingDummy` die verslagen wordt, speelt een nederlaagmontage, blijft liggen en staat na `RecoverDelay` weer recht op haar plek.
+- Scenario's op het echte personage met zijn eigen moveset, op beide runtimes: de moveset heeft drie stappen; elke montage heeft precies één warp-venster, minstens één raakvenster dat sluit voor de montage uitfaadt, een combovenster dat pas na het laatste raakvenster opent en de curve `DisableFootIK`; drie keer drukken tegen een `BP_TrainingDummy` geeft drie treffers en kost haar samen de schade van de drie aanvallen (uit de moveset gelezen, niet als getal in de test); de pop speelt na een treffer een reactiemontage. Een `BP_TrainingDummy` die verslagen wordt, speelt een nederlaagmontage, blijft zo staan en is na `RecoverDelay` weer recht op haar plek (verslaan vraagt acht slagen; gebruik `SetMaxHealth` of een rechtstreekse treffer).
+- Slag 3 twee keer: van dichtbij raakt `foot_r` (dat faalt zonder de voet-IK-curve en bewaakt dus die koppeling), van verder dan 200 cm raakt `hand_l`. Slag 1 ook vlak bij `MaxWarpDistance`.
+- `UAFProef.Attack.PoseMatchesAnimBlueprint`: tijdens een aanval staat de voet-IK nu uit, dus bekken en voet van het personage van de game liggen binnen 1 cm van het UAF-personage; maak daar controles van. Voeg een meting in rust toe: het bekken staat met `ABP_Unarmed` minstens 2 cm lager dan bij het vergelijkingspersonage, wat bewijst dat de voet-IK buiten een aanval werkt. Pas de commentaar in `RRUAFProefTests.cpp` aan.
 - `AttackMontage`, `GetAttackMontage()` en de tijdelijke terugval verdwijnen. De tests lezen hun montage sinds de review van taak 1 al uit de moveset, zodat ze groen blijven wanneer taak 3 `AttackMontage` leegmaakt.
 
 ## Tests
@@ -253,7 +272,10 @@ In de editor bekeken: zie taak 3.
 Bekende grenzen:
 
 - De richting van een slag is de lijn van aanvaller naar doelwit, niet de beweging van de vuist. Voor reacties per kant volstaat dat.
-- De reacties uit de template zijn er alleen voor en achter. Een slag van opzij speelt de reactie van voor.
+- De reacties uit de template zijn er alleen voor en achter. Een slag van opzij speelt de reactie van voor. Ze komen uit de map Rifle en hebben een geweerhouding: de handen staan op borsthoogte.
+- De pop valt niet echt neer. De `MM_Death_*`-animaties uit de template zakken voorover in en rekenen daarna op een ragdoll; het bekken blijft op 81 tot 93 cm. Echt neerliggen vraagt een ragdoll in C++ of een andere animatie, en is een goede eerste kandidaat voor een eigen animatie.
+- Slag 1 raakt van ver pas laat (rond 0,78 s), aan het einde van de uitval. De combovensters van slag 1 en 3 zijn daardoor kort (0,05 s); de input buffer en `ComboResetDelay` vangen dat op.
+- Slag 3 speelt in een combo altijd vanaf de aanvalsafstand: de uitval van 216 cm gebeurt dan ter plaatse, en de volgende druk telt pas na 1,38 s.
 - De pop heeft geen healthbar en geen hitflits. Hoeveel levenspunten ze nog heeft, zie je in de Visual Logger.
 - Het warp-punt wordt nog bij de start van elke slag berekend (zie fase 1).
 

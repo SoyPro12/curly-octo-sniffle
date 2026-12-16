@@ -73,3 +73,14 @@
 - Taak 2 (hitdetectie en de pop) gebouwd door `ue-cpp-builder`: 57 van 57 groen. Review: "Akkoord na kleine punten", geen fout in de code, wel vier stukken gedrag zonder test die bijt (de sweep tussen twee updates, het gewone sluiten van een raakvenster, montages op de pop, het afbreken van een sweep). Terug naar dezelfde builder; hij toonde met acht mutaties dat de nieuwe tests falen zonder de logica. Eigen run van de hoofdsessie: 64 van 64 groen. Taak 2 gecommit.
 - Meting voor taak 3: in `AM_Attack_01` komt de vuist (`hand_r`) pas rond 0,8 s bij de pop; de standaardstraal van 20 cm is krap. In de spec gezet.
 - **Hervatten na een onderbreking:** taak 3 (assets in de editor) vraagt een open editor met RobotRoguelite. Start hem zonder `-log`, wacht op poort 8000, en start dan één `ue-blueprint-builder`.
+
+## 16 dec 2026 – fase 2, taak 3 (assets)
+
+- `ue-blueprint-builder` maakte zijn eerste echte assets: `AM_Attack_02` en `_03`, raak- en combovensters in de drie aanvalsmontages, `DA_Moveset_Unarmed`, `ABP_TrainingDummy`, twee reactie- en vier nederlaagmontages, en `BP_TrainingDummy` en `BP_ThirdPersonCharacter` bijgewerkt. Script: `Tools/EditorScripts/fase2_assets.py`.
+- De editor liep drie keer vast bij het bewaren van `AM_HitReact_Back`. De hoofdsessie stopte en herstartte hem telkens (ze had hem zelf gestart). Omweg: het script vergelijkt eerst en bewaart alleen wat verschilt. Oorzaak onbekend, zie `findings.md`.
+- In Play in Editor gezien door de builder en nog eens door de reviewer: drie tikken geven drie slagen die elk raken (100, 90, 80, 60), een te vroege druk geeft toch de volgende slag, de pop reageert, zakt in en staat na 3 s weer recht op haar plek.
+- De voet-IK van `ABP_Unarmed` hield de trap van slag 3 tegen. Opgelost met data: een curve `DisableFootIK` in de aanvalsmontages en de alpha van de Control Rig-node uit die curve. Voor en na naast elkaar gelegd met de DSL: alleen die node verschilt. Lopen, rennen, springen, vallen en landen nagekeken in Play in Editor.
+- Review: "Akkoord na kleine punten", alle cijfers van de builder kloppen met de assets. Punten verwerkt: `ABP_Unarmed` bewezen ongewijzigd buiten de voet-IK, raakvenster van slag 1 naar straal 30 met een marge in de meting, het script robuuster, `fase1_assets.py` herhaalbaar.
+- Eigen headless run van de hoofdsessie op de definitieve assets: 64 van 64 groen. Taak 3 gecommit.
+- Bekende grenzen, in de spec: de pop zakt in maar ligt niet, de reacties hebben een geweerhouding, slag 1 raakt van ver pas laat.
+- **Hervatten na een onderbreking:** taak 4 (tests op de echte assets, `AttackMontage` weg) bij `ue-cpp-builder`; de editor moet dicht zijn.

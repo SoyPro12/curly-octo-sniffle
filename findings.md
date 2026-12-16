@@ -93,3 +93,15 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - De laptop heeft 16 GB werkgeheugen en 4 GB VRAM, en 131 GB vrije schijf. Op papier past het dus, met de eerste keer laden als krapste moment.
 - `AnimGenOffline/Content/Python` bevat `animgenoffline_agent.py` en een toolset `animgenoffline_toolset.workflows.AnimGenOfflineWorkflowToolset` voor agents, plus een gids `AnimGenOfflinePythonGuide.md`.
 - Forum, preview van 5.9: een geëxporteerde animatie liep ter plaatse in plaats van vooruit. Nakijken in de proef, want de aanvallen hebben root motion nodig.
+
+## Fase 2: de editor, montages en de Animation Blueprint (16 dec 2026)
+
+- **De editor liep drie keer vast bij het bewaren** van `AM_HitReact_Back` vanuit `fase2_assets.py`, in drie editorsessies. Het log stopt telkens op `InternalPromptForCheckoutAndSave started...`, voor "Saving Package", zonder fout en zonder CPU-gebruik. Play in Editor speelde geen rol. `AM_HitReact_Front` werd in dezelfde runs wel opnieuw bewaard terwijl het even ongewijzigd was. Een nieuw pakket bewaren lukte altijd. De oorzaak is onbekend; een onzichtbaar modaal venster is een vermoeden. Omweg: het script vergelijkt eerst en bewaart alleen wat verschilt. Bij een volgende vastloper eerst naar het scherm kijken.
+- **Een vastgelopen editor houdt geen werk in het geheugen dat nog te redden is**: wat niet bewaard was, is weg. Laat een script daarom bewaren per stap, met het riskante pakket achteraan.
+- **Alpha van een Control Rig-node uit een curve**: `AlphaInputType` Curve gebruikt alleen `AlphaScaleBiasClamp` (`AnimNode_ControlRig.cpp`), niet `AlphaScaleBias`. `AlphaCurveName` is een pin: de waarde moet in de pin staan (`SetPinValue` of een stringwaarde in de DSL), anders is ze na een herstart weg. Een montagecurve wordt gewogen met het blend-gewicht van de montage, dus de IK gaat geleidelijk uit en aan.
+- **De AnimBlueprint-DSL** (`AnimBlueprintToolset.AnimBlueprintDslToolset`) herschrijft bij een edit soms het hele AnimGraph ("full-rebuild path"). Lees voor en na en vergelijk de tekst.
+- **De voet-IK van `ABP_Unarmed`** houdt een voet bij de grond: een trap kwam niet hoger dan 39 cm. Elke aanvalsmontage heeft daarom de curve `DisableFootIK`.
+- **De `MM_Death_*`-animaties van de template** zijn aanzetten tot een val die op een ragdoll rekenen. De `MM_HitReact_*` staan in de map Rifle en hebben een geweerhouding.
+- **Play in Editor op de laptop** haalt met de standaardkwaliteit ongeveer 8 tot 10 fps (GPU-gebonden). Voor metingen: `sg.*` tijdelijk op 0 en "Use Less CPU when in Background" uit, en beide daarna terugzetten.
+- **Een pop zonder Animation Blueprint** speelt montages met `SetAnimInstanceClass(UAnimInstance::StaticClass())`, maar toont ze niet: daarvoor is een AnimGraph met een slot nodig (`ABP_TrainingDummy`).
+- **Meting van `AM_Attack_01`**: de vuist (`hand_r`) raakt van dichtbij op 0,38 s en van ver pas op 0,77 tot 0,80 s, aan het einde van de uitval.
