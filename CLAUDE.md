@@ -40,6 +40,21 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 - **Subagents** (`.claude/agents/`): `ue-cpp-builder` en `ue-blueprint-builder` bouwen, `ue-qa-reviewer` controleert elke bouwronde en elke C++-wijziging, naast de code review uit agent-skills. Hij vervangt `ue-cpp-reviewer`. Zie [Werkwijze](#werkwijze-fable-regisseert-opus-bouwt).
 - **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.
 
+## Twee machines
+
+Jonas werkt op zijn laptop en, sinds 17 dec 2026, op een desktop. Kijk op welke je zit voor je een pad uit deze notities gebruikt.
+
+| | Laptop | Desktop |
+|---|---|---|
+| Repo | `C:\Users\jonas\projects\Game` | `C:\Users\Gebruiker\projects\Game` |
+| UE 5.9 | `C:\Program Files\Epic Games\UE_5.9` | `D:\Programma's\Unreal Engine\UE_5.9` |
+| Videokaart | RTX 3050, 4 GB | RTX 3090, 24 GB |
+| Werkgeheugen | 16 GB | 16 GB |
+| clang-format | `C:\Users\jonas\.local\bin` | `C:\Users\Gebruiker\.local\bin` |
+| Obsidian-vault | Ja | Nee: schrijf naar `vault-updates/` |
+
+`Tools\build-and-test.ps1` vindt de engine op beide zelf (`Tools\Find-UnrealEngine.ps1`). De laptop blijft de ondergrens voor wat de game mag vragen tot Jonas anders beslist: een pack of instelling die alleen op de desktop draait, is geen oplossing. De eerste editorstart op een nieuwe machine installeert Python-pakketten voor Kimodo en duurt lang: draai de tests dan met `-TimeoutMinutes 60`. Meer in `findings.md` onder "Tweede machine".
+
 ## Werkwijze: Fable regisseert, Opus bouwt
 
 Volledige uitleg, met wat er technisch achter zit: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md).

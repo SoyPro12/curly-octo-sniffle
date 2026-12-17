@@ -242,7 +242,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 
 ### Hulpmiddelen per fase
 
-Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen).
+Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen). Sinds 17 dec 2026 is er een tweede ontwikkel-pc met een RTX 3090 (24 GB videogeheugen, 16 GB werkgeheugen); de laptop blijft de ondergrens tot Jonas anders beslist.
 
 Klaar voor fase 2: Unreal MCP draait in de editor, Epic's Claude Code-plugin staat vast in `.claude/settings.json`, en twee nieuwe hooks bewaken de tests. De Stop-hook laat Claude pas afronden als gewijzigde C++ na de wijziging getest is, en na elke wijziging aan een `.cpp` in de gamemodule volgt een waarschuwing als er geen test bij hoort.
 

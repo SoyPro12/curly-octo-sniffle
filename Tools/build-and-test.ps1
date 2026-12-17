@@ -20,15 +20,10 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "RobotRoguelite.uproject"
 
-# De engine is die uit het .uproject, tenzij UE_ROOT iets anders zegt.
-$engine = $env:UE_ROOT
-if (-not $engine) {
-    $version = (Get-Content $project -Raw | ConvertFrom-Json).EngineAssociation
-    $engine = Join-Path "C:\Program Files\Epic Games" "UE_$version"
-}
-if (-not (Test-Path (Join-Path $engine "Engine\Build\BatchFiles\Build.bat"))) {
-    throw "Unreal Engine niet gevonden in '$engine'. Zet de omgevingsvariabele UE_ROOT op de engine-map."
-}
+# De engine is die uit het .uproject, waar hij op deze machine ook staat, tenzij UE_ROOT iets anders zegt.
+. (Join-Path $PSScriptRoot "Find-UnrealEngine.ps1")
+$engine = Find-UnrealEngine -Project $project
+"Engine: $engine"
 
 if (-not $SkipBuild) {
     & (Join-Path $engine "Engine\Build\BatchFiles\Build.bat") RobotRogueliteEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE

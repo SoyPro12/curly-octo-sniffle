@@ -9,6 +9,21 @@ Wat we onderweg geleerd hebben en bij een volgende fase opnieuw nodig hebben.
 - UE 5.9 vraagt VS 2022 17.14 of VS 2026 18.0. MSVC 14.51 (VS 2026 18.10) staat op de zwarte lijst van de engine (`Engine/Config/Windows/Windows_SDK.json`).
 - `clang-format` staat niet op de machine: de formatteer-hook doet dus niets.
 
+## Tweede machine (Jonas' desktop, 17 dec 2026)
+
+- Windows-gebruiker `Gebruiker`. De repo staat in `C:\Users\Gebruiker\projects\Game`.
+- Unreal Engine 5.9.0 staat in `D:\Programma's\Unreal Engine\UE_5.9`, niet in `C:\Program Files\Epic Games`. `Tools\Find-UnrealEngine.ps1` zoekt de engine op, dus `UE_ROOT` is niet nodig.
+- Deze pc heeft de nieuwe launcher: de installaties staan in `%LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl` (een regel per wijziging, `artifactId` `UE_5.9`). `LauncherInstalled.dat` bestaat hier niet.
+- Hardware: i7-12700KF (12 kernen), 16 GB werkgeheugen, RTX 3090 met 24 GB videogeheugen. Het videogeheugen is hier geen grens, het werkgeheugen is even krap als op de laptop.
+- Visual Studio Build Tools 2022 17.14.47 in `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`, met de workload VCTools, `VC.Tools.x86.x64` (map `14.44.35207`), de Windows 11 SDK 26100, het .NET Framework 4.8 Targeting Pack en de **.NET Framework 4.8 SDK**. Zonder die laatste stopt UnrealBuildTool met "Could not find NetFxSDK install dir" (module SwarmInterface). Op de laptop zat hij er al bij.
+- `uv` 0.13.16 via winget, `clang-format` 23.1.5 als uv-tool in `C:\Users\Gebruiker\.local\bin` (tools in `C:\Users\Gebruiker\.local\share\uv\tools`). `C:\Program Files\Git\bin` en `.local\bin` staan in het gebruikers-PATH.
+- **De eerste start van de editor duurt lang.** De plugin Kimodo trekt `PythonMLPackages` mee, en die installeert met pip PyTorch en de rest in `Intermediate/PipInstall`; daarna compileert de editor shaders. De eerste testrun liep daardoor over de 15 minuten van `build-and-test.ps1` en werd gestopt. Geef de eerste run op een nieuwe machine `-TimeoutMinutes 60`. Daarna duurt een volledige run (build zonder wijzigingen, editorstart, tests) ongeveer 8 minuten.
+- **Tests op de desktop**: 78 van 78 geslaagd in 20 s, twee runs na elkaar. Eén test (de eerste van de run, `Combat.Attack.AttackChoiceByTargetDistance`) krijgt telkens een waarschuwing die niet van ons is: `LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204`, de verbindingstest van de engine. Op de laptop kwam die waarschuwing niet voor. De oorzaak is niet uitgezocht.
+- Installeren vanuit de Claude-app: wat de app zelf in `AppData` schrijft, ziet alleen de app. `uv`, `clang-format` en claude-mem zijn daarom vanuit het Terminal-paneel geïnstalleerd (dat draait buiten de app). Een hulpprogramma dat op invoer wacht, geef je lege invoer mee (`"" | npx ...`), anders blijft het hangen op een vraag die niemand ziet.
+- claude-mem 17.13.0: de worker draait op poort 37765 (op de laptop 37714). De installer zet de plugin aan in de gebruikersinstellingen van Claude, dus voor elk project op deze pc. `npx claude-mem doctor` meldt dat de Claude Code-CLI niet in het PATH staat: zolang die ontbreekt, legt claude-mem geen observaties vast. De CLI in de desktop-app staat op een pad dat bij elke update verandert.
+- De Claude-plugins `obsidian`, `claude-obsidian` en `skill-creator` zijn met `--scope project` geïnstalleerd, met de CLI uit de desktop-app (`%LOCALAPPDATA%\Claude-Data\...\claude-code\<versie>\<hash>\claude.exe`). De marketplaces `obsidian-skills` en `agricidaniel-claude-obsidian` moesten eerst toegevoegd worden met `claude plugin marketplace add <eigenaar>/<repo>`.
+- Obsidian en de vault staan niet op deze pc. Vault-updates gaan naar `vault-updates/` in de repo.
+
 ## Third Person-template in UE 5.9
 
 - De C++-template brengt drie varianten mee (Combat, Platforming, SideScrolling). Wij nemen alleen de basis over; de variantcode blijft als voorbeeld in de engine-map staan (`Templates/TP_ThirdPerson/Source`).
