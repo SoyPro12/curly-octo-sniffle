@@ -118,31 +118,27 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
-	// Zonder doelwit slaat het personage in de lucht, in de richting van de stick. Alleen de yaw draait, en voor de montage
-	// start, zodat haar root motion al in de nieuwe richting loopt. Zonder stick blijft de kijkrichting.
-	const FRotator RotationBeforeAttack = OwnerCharacter->GetActorRotation();
-	const bool bTurnToStick = !Target && !RRCombatTargeting::IsNeutralDirection(Direction);
-	if (bTurnToStick)
-	{
-		OwnerCharacter->SetActorRotation(FRotator(RotationBeforeAttack.Pitch, Direction.Rotation().Yaw, RotationBeforeAttack.Roll));
-	}
-
 	// Een nieuwe montage stopt de vorige, en de melding dat die uitfaadt komt dan binnen Montage_Play. Het volgnummer gaat
 	// daarom vooraf omhoog: die melding hoort dan bij de vorige aanval en sluit de vervolgslag niet af.
 	const uint32 PreviousSerial = AttackSerial;
 	++AttackSerial;
 	if (AnimInstance->Montage_Play(Montage) <= 0.f)
 	{
-		// Er start geen aanval, dus ook geen draai.
-		if (bTurnToStick)
-		{
-			OwnerCharacter->SetActorRotation(RotationBeforeAttack);
-		}
 		// Meestal stopt Montage_Play niets als de montage niet kan spelen, en loopt de vorige aanval gewoon door.
 		// Breekt een handler van de vorige montage de AnimInstance af, dan kan die al gestopt zijn zonder dat haar
 		// melding telde; de controle op IsAttackMontagePlaying bovenaan maakt het personage dan bij de volgende poging vrij.
 		AttackSerial = PreviousSerial;
 		return false;
+	}
+
+	// Zonder doelwit slaat het personage in de lucht, in de richting van de stick. Alleen de yaw draait. Montage_Play
+	// verplaatst nog niets: de root motion van de montage loopt pas bij de volgende tick, en dan al in de nieuwe richting.
+	// Zonder stick blijft de kijkrichting.
+	const bool bTurnToStick = !Target && !RRCombatTargeting::IsNeutralDirection(Direction);
+	if (bTurnToStick)
+	{
+		const FRotator Rotation = OwnerCharacter->GetActorRotation();
+		OwnerCharacter->SetActorRotation(FRotator(Rotation.Pitch, Direction.Rotation().Yaw, Rotation.Roll));
 	}
 
 	// De instantie onderscheidt deze slag van een vorige met dezelfde montage, die misschien nog uitfaadt.
@@ -422,11 +418,19 @@ AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
 
 	TArray<AActor*, TInlineAllocator<8>> Candidates;
 	TArray<FVector, TInlineAllocator<8>> CandidateLocations;
+	// Een actor met meer dan één pawn-component komt meer dan eens voor; hij wordt één keer bekeken en getraceerd.
+	TArray<const AActor*, TInlineAllocator<8>> Seen;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		AActor* Actor = Overlap.GetActor();
+		if (!Actor || Seen.Contains(Actor))
+		{
+			continue;
+		}
+		Seen.Add(Actor);
+
 		const IRRCombatTarget* CombatTarget = Cast<IRRCombatTarget>(Actor);
-		if (!CombatTarget || !CombatTarget->CanBeTargetedBy(*OwnerCharacter) || Candidates.Contains(Actor))
+		if (!CombatTarget || !CombatTarget->CanBeTargetedBy(*OwnerCharacter))
 		{
 			continue;
 		}

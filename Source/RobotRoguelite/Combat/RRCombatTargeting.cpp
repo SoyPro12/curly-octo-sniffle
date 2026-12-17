@@ -31,14 +31,14 @@ bool RRCombatTargeting::IsNeutralDirection(const FVector& Direction)
 double RRCombatTargeting::ComputeHorizontalAngle(const FVector& From, const FVector& Direction, const FVector& To)
 {
 	const FVector Facing = FVector(Direction.X, Direction.Y, 0.0).GetSafeNormal();
-	const FVector ToTarget = FVector(To.X - From.X, To.Y - From.Y, 0.0).GetSafeNormal();
-	if (Facing.IsZero() || ToTarget.IsZero())
+	const FVector ToTarget = FVector(To.X - From.X, To.Y - From.Y, 0.0);
+	if (Facing.IsZero() || ToTarget.SizeSquared() < FMath::Square(SameSpotDistance))
 	{
 		// Geen richting om mee te vergelijken: een doelwit op de plek van de aanvaller ligt in elke kegel.
 		return 0.0;
 	}
 
-	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Facing, ToTarget), -1.0, 1.0)));
+	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Facing, ToTarget.GetSafeNormal()), -1.0, 1.0)));
 }
 
 TOptional<double> RRCombatTargeting::ScoreTargetInDirection(const FVector& AttackerLocation, const FVector& Direction, const FVector& CandidateLocation, const FTargetSelectionSettings& Settings)
@@ -56,13 +56,14 @@ TOptional<double> RRCombatTargeting::ScoreTargetInDirection(const FVector& Attac
 
 	const double Angle = ComputeHorizontalAngle(AttackerLocation, Direction, CandidateLocation);
 	const double ConeHalfAngle = static_cast<double>(Settings.ConeHalfAngle);
-	if (Angle > ConeHalfAngle || ConeHalfAngle <= 0.0)
+	if (Angle > ConeHalfAngle + ConeEdgeTolerance || ConeHalfAngle <= 0.0)
 	{
 		return {};
 	}
 
 	const double MaxDistance = static_cast<double>(Settings.MaxDistance);
-	const double AngleScore = 1.0 - Angle / ConeHalfAngle;
+	// Binnen de marge op de rand telt het doelwit als op de rand: geen negatieve hoekscore.
+	const double AngleScore = FMath::Max(1.0 - Angle / ConeHalfAngle, 0.0);
 	const double DistanceScore = MaxDistance > 0.0 ? 1.0 - Distance / MaxDistance : 1.0;
 	return static_cast<double>(Settings.AngleWeight) * AngleScore + static_cast<double>(Settings.DistanceWeight) * DistanceScore;
 }

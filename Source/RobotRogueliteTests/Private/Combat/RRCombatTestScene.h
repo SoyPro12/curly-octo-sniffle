@@ -180,6 +180,12 @@ namespace RRCombatTest
 	/** Midden in de combo de stick naar de andere pop: de vervolgslag gaat naar die pop. */
 	bool AttackStickSwitchesTargetMidCombo(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
+	/**
+	 * Een druk uit de buffer leest de stick bij de start van de slag, niet bij de druk: stick links bij de druk en rechts als
+	 * het combovenster opent, kiest de rechtse pop. Met de stick opzij en geen pop daar draait de gebufferde slag naar de stick.
+	 */
+	bool AttackBufferedPressReadsStickAtStart(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
 	/** Een aanval met een eigen StandOffDistance eindigt op die afstand van de pop; met 0 op AttackStandOffDistance. */
 	bool AttackStandOffPerAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
@@ -244,9 +250,25 @@ namespace RRCombatTest
 	bool RealThirdStrikeBoneByDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
 	/**
-	 * Elke slag van de combo bereikt een ver doelwit: voor elke stap van de moveset staat een nieuwe BP_TrainingDummy vlak
-	 * binnen MaxWarpDistance, en de slag warpt tot op de aanvalsafstand en raakt ze één keer met de schade van die aanval.
-	 * Een moveset met een vervolgslag zonder root motion of zonder warp-venster bewijst dat de controle dat gebrek ziet.
+	 * Elke aanval van elke stap bereikt een ver doelwit: per stap staat een nieuwe BP_TrainingDummy op de grootste afstand
+	 * binnen MaxWarpDistance waarop de stap die aanval kiest, en de slag warpt tot op de aanvalsafstand van die aanval en
+	 * raakt ze één keer met haar schade. Een moveset met een vervolgslag zonder root motion of zonder warp-venster bewijst
+	 * dat de controle dat gebrek ziet.
 	 */
 	bool RealEveryStrikeReachesFarTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Fase 3: de opener op een echte pop op 300, 450 en 600 cm. De opener wordt gekozen, raakt eerst tussen 0,60 en 0,85 s,
+	 * staat dan hoogstens 15 cm van zijn eindpositie, en staat na de slag op 110 cm van de pop.
+	 */
+	bool RealOpenerConnects(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Fase 3: van 150 cm speelt stap 0 niet de opener maar AM_Attack_01. */
+	bool RealOpenerNotFromClose(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Fase 3: vier echte poppen zoals in het level (fase3_assets.py, DUMMIES). Met de stick naar een pop raakt de slag die pop
+	 * en geen andere, voor elke pop.
+	 */
+	bool RealStickPicksDummy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

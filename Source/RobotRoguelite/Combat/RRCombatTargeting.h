@@ -45,12 +45,18 @@ namespace RRCombatTargeting
 	/** Een stickrichting (horizontaal) die korter is dan dit, telt als neutraal. */
 	constexpr double NeutralDirectionTolerance = 1.e-4;
 
+	/** Een doelwit dat horizontaal dichter dan dit (cm) bij de aanvaller staat, heeft hoek 0: het ligt in elke kegel. */
+	constexpr double SameSpotDistance = 1.0;
+
+	/** Marge (graden) op de rand van de kegel: de afronding van de hoek mag een doelwit precies op de rand niet uitsluiten. */
+	constexpr double ConeEdgeTolerance = 0.01;
+
 	/** True als Direction horizontaal (bijna) nul is: de speler stuurt niet. */
 	ROBOTROGUELITE_API bool IsNeutralDirection(const FVector& Direction);
 
 	/**
 	 * Horizontale hoek (graden, 0 tot 180) tussen Direction en de richting van From naar To.
-	 * Staat To (bijna) op From, of is Direction (bijna) nul, dan is de hoek 0.
+	 * Staat To horizontaal dichter dan SameSpotDistance bij From, of is Direction (bijna) nul, dan is de hoek 0.
 	 */
 	ROBOTROGUELITE_API double ComputeHorizontalAngle(const FVector& From, const FVector& Direction, const FVector& To);
 

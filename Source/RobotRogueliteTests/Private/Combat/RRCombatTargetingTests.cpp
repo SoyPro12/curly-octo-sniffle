@@ -105,12 +105,18 @@ bool FRRSelectTargetInDirectionTest::RunTest(const FString& Parameters)
 	}
 
 	{
-		// Kegel: 60 graden naar elke kant, de grens telt mee.
+		// Kegel: 60 graden naar elke kant, de grens telt mee, met een marge van ConeEdgeTolerance voor de afronding.
 		const TArray<FVector> Inside = {AtAngle(Attacker, 59.0, 300.0)};
 		const TArray<FVector> OnEdge = {AtAngle(Attacker, 60.0, 300.0)};
+		const TArray<FVector> WithinEdgeTolerance = {AtAngle(Attacker, 60.0 + 0.5 * ConeEdgeTolerance, 300.0)};
+		const TArray<FVector> PastEdgeTolerance = {AtAngle(Attacker, 60.0 + 2.0 * ConeEdgeTolerance, 300.0)};
 		const TArray<FVector> Outside = {AtAngle(Attacker, 61.0, 300.0), AtAngle(Attacker, -75.0, 100.0), AtAngle(Attacker, 180.0, 100.0)};
 		TestEqual(TEXT("Binnen de kegel is een kandidaat"), SelectTargetInDirection(Attacker, FVector::ForwardVector, Inside, Settings), 0);
 		TestEqual(TEXT("Op de rand van de kegel is een kandidaat"), SelectTargetInDirection(Attacker, FVector::ForwardVector, OnEdge, Settings), 0);
+		TestEqual(TEXT("Binnen de marge op de rand is een kandidaat"), SelectTargetInDirection(Attacker, FVector::ForwardVector, WithinEdgeTolerance, Settings), 0);
+		TestEqual(TEXT("Voorbij de marge op de rand is geen kandidaat"), SelectTargetInDirection(Attacker, FVector::ForwardVector, PastEdgeTolerance, Settings), NoTarget);
+		const TOptional<double> EdgeScore = ScoreTargetInDirection(Attacker, FVector::ForwardVector, WithinEdgeTolerance[0], Settings);
+		TestTrue(TEXT("Op de rand is de hoekscore 0, niet negatief"), EdgeScore.IsSet() && EdgeScore.GetValue() >= 0.5 * (1.0 - 300.0 / 600.0) - 1.e-9);
 		TestEqual(TEXT("Niets in de kegel geeft geen doelwit, ook als er doelwitten dichtbij staan"), SelectTargetInDirection(Attacker, FVector::ForwardVector, Outside, Settings), NoTarget);
 	}
 
@@ -157,6 +163,14 @@ bool FRRSelectTargetInDirectionTest::RunTest(const FString& Parameters)
 		const TArray<FVector> OnTop = {Attacker + FVector(0.0, 0.0, 50.0)};
 		TestEqual(TEXT("Afstand nul: in de kegel, ook met de stick naar achter"), SelectTargetInDirection(Attacker, -FVector::ForwardVector, OnTop, Settings), 0);
 		TestEqual(TEXT("Afstand nul: de hoek is 0"), ComputeHorizontalAngle(Attacker, -FVector::ForwardVector, OnTop[0]), 0.0, 1.e-9);
+
+		// Bijna op dezelfde plek (onder SameSpotDistance): een halve cm achter de aanvaller met de stick vooruit ligt in de kegel.
+		const TArray<FVector> JustBehind = {Attacker - FVector(0.5 * SameSpotDistance, 0.0, 0.0)};
+		TestEqual(TEXT("Een halve cm achter de aanvaller: hoek 0"), ComputeHorizontalAngle(Attacker, FVector::ForwardVector, JustBehind[0]), 0.0, 1.e-9);
+		TestEqual(TEXT("Een halve cm achter de aanvaller: in de kegel van de stick vooruit"), SelectTargetInDirection(Attacker, FVector::ForwardVector, JustBehind, Settings), 0);
+		const TArray<FVector> FurtherBehind = {Attacker - FVector(2.0 * SameSpotDistance, 0.0, 0.0)};
+		TestEqual(TEXT("Verder dan SameSpotDistance achter de aanvaller: hoek 180"), ComputeHorizontalAngle(Attacker, FVector::ForwardVector, FurtherBehind[0]), 180.0, 1.e-6);
+		TestEqual(TEXT("Verder dan SameSpotDistance achter de aanvaller: buiten de kegel"), SelectTargetInDirection(Attacker, FVector::ForwardVector, FurtherBehind, Settings), NoTarget);
 	}
 
 	{

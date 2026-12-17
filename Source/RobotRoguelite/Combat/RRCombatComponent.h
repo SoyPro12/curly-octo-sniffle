@@ -88,9 +88,6 @@ public:
 	float GetAttackStandOffDistance() const { return AttackStandOffDistance; }
 	float GetInputBufferDuration() const { return InputBufferDuration; }
 	float GetComboResetDelay() const { return ComboResetDelay; }
-	float GetTargetConeHalfAngle() const { return TargetConeHalfAngle; }
-	float GetTargetAngleWeight() const { return TargetAngleWeight; }
-	float GetTargetDistanceWeight() const { return TargetDistanceWeight; }
 
 	/**
 	 * De stickrichting zoals de doelkeuze ze leest: de bewegingsinvoer van deze frame, en is die (bijna) nul, die van de

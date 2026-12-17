@@ -376,6 +376,12 @@ bool FRRUAFProefStickSwitchesTargetMidComboTest::RunTest(const FString& Paramete
 	return AttackStickSwitchesTargetMidCombo(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefBufferedPressReadsStickAtStartTest, "RobotRoguelite.UAFProef.Attack.BufferedPressReadsStickAtStart", RRUAFProefTestFlags)
+bool FRRUAFProefBufferedPressReadsStickAtStartTest::RunTest(const FString& Parameters)
+{
+	return AttackBufferedPressReadsStickAtStart(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefStandOffPerAttackTest, "RobotRoguelite.UAFProef.Attack.StandOffPerAttack", RRUAFProefTestFlags)
 bool FRRUAFProefStandOffPerAttackTest::RunTest(const FString& Parameters)
 {
@@ -465,6 +471,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealEveryStrikeReachesFarTargetTest,
 bool FRRUAFProefRealEveryStrikeReachesFarTargetTest::RunTest(const FString& Parameters)
 {
 	return RealEveryStrikeReachesFarTarget(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealOpenerConnectsTest, "RobotRoguelite.UAFProef.Attack.RealOpenerConnects", RRUAFProefTestFlags)
+bool FRRUAFProefRealOpenerConnectsTest::RunTest(const FString& Parameters)
+{
+	return RealOpenerConnects(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealOpenerNotFromCloseTest, "RobotRoguelite.UAFProef.Attack.RealOpenerNotFromClose", RRUAFProefTestFlags)
+bool FRRUAFProefRealOpenerNotFromCloseTest::RunTest(const FString& Parameters)
+{
+	return RealOpenerNotFromClose(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealStickPicksDummyTest, "RobotRoguelite.UAFProef.Attack.RealStickPicksDummy", RRUAFProefTestFlags)
+bool FRRUAFProefRealStickPicksDummyTest::RunTest(const FString& Parameters)
+{
+	return RealStickPicksDummy(*this, UAFCharacterClassPath);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
