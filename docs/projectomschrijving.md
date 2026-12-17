@@ -69,6 +69,18 @@ Jonas koos op 17 dec 2026 een vaste basisversie van het personage. De volgende u
 
 De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-Been-B/`](referenties/game-references/Robotarm-L01/AssetHub-Been-B/), de vergelijking van de drie beenontwerpen in [`Linkerbeen-LV01.png`](referenties/game-references/Robotarm-L01/Linkerbeen-LV01.png). Gevolg voor het ontwerp (afgeleid, nog te bevestigen): elk onderdeel (elke arm, elk been, de torso) krijgt een eigen upgradeniveau, los van het levelnummer van de run. Het 3D-model in `LV01-UE` is nog de eerdere level 1-versie en moet voor deze basis opnieuw gemaakt worden.
 
+### Volgende upgrade: Beide Benen (ontwerpkeuze, 17 dec 2026)
+
+De stap na Robotbeen B. Ook het rechterbeen wordt een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
+
+| Vrijgespeeld | |
+|---|---|
+| Snelheid | Het personage beweegt sneller |
+| Dodge | Ontwijken komt beschikbaar |
+| Kick | Trappen als aanval |
+
+De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). Open punt: hoe dit past bij de besturing, waar ontwijken nu al vanaf het begin op A (2x tikken) staat. Wordt de dodge pas met deze upgrade beschikbaar, of wordt hij er beter door?
+
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
 ## Klassen

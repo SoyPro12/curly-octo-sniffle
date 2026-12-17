@@ -11,6 +11,8 @@ Kopie van Jonas' map `C:\Users\Gebruiker\Documents\ChatGPT\Game references` (17 
 | `LV01-UE/*.py`, `*.npz`, `depth.png` | Bouw- en controlescripts en hun meetdata. |
 | `Robotarm-L01/` | Conceptbeelden robotarm level 1 tot 3 en AssetHub-aanzichten (voor, achter, zij, boven). Zie de README daar. |
 | `Robotarm-L01/AssetHub-Been-B/` | **Robotbeen B: de basisversie voor de volgende upgrade** (zie hieronder). Zeven aanzichten, gelijk aan `Robotbeen-B.zip`. |
+| `Robotarm-L01/AssetHub-BeideBenen/` | **Upgrade Beide Benen: de stap na Robotbeen B** (zie hieronder). Zeven aanzichten. |
+| `Robotarm-L01/BeideBenen-LV01.png` | Overzichtsbeeld van de upgrade Beide Benen. |
 | `Robotarm-L01/Linkerbeen-LV01.png` | Vergelijking van drie ontwerpen voor het eerste mechanische linkeronderbeen; B is gekozen. |
 | `LV01-UE/Level1/lo/ue/` | Voor Unreal klaargezette export van het gameplaymodel (`SK_LV01_lo.fbx`). |
 | `cel0-4.png`, `timing.txt`, `Unit20*.mp4`, `Pulse*`, `unit.wav`, `sound.wav`, `Unit20-Combat.html` | Unit 20 / Pulse Counter: vechtsequentie als cel-sheets, timing en filmpjes. |
@@ -26,6 +28,12 @@ Deze versie is de basis voor de volgende upgrade van het personage:
 - **Rechterbeen**: menselijk, met ondersteuning.
 - **Torso**: zichtbare implantaten aan voor- en achterkant.
 - **Kleding**: gescheurd onderhemd en kort schort, zonder bretellen.
+
+## Upgrade Beide Benen (Jonas, 17 dec 2026)
+
+De volgende upgrade na Robotbeen B: ook het rechterbeen is nu een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
+
+Wat deze upgrade vrijspeelt: **snelheid, dodge en kick**.
 
 ## Bewust weggelaten
 
