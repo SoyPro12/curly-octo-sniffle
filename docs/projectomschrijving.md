@@ -79,6 +79,8 @@ De stap na Robotbeen B. Ook het rechterbeen wordt een robotbeen, zodat beide ben
 | Dodge | Ontwijken komt beschikbaar |
 | Kick | Trappen als aanval |
 
+Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid en nieuwe bewegingen (dodge, kick).
+
 De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). Open punt: hoe dit past bij de besturing, waar ontwijken nu al vanaf het begin op A (2x tikken) staat. Wordt de dodge pas met deze upgrade beschikbaar, of wordt hij er beter door?
 
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
