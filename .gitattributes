@@ -24,3 +24,7 @@
 *.ini text eol=crlf
 *.uproject text eol=crlf
 *.uplugin  text eol=crlf
+
+# Referentiedata (docs/referenties/game-references)
+*.npz    filter=lfs diff=lfs merge=lfs -text
+*.webp   filter=lfs diff=lfs merge=lfs -text
