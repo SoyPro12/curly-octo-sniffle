@@ -1,6 +1,7 @@
-"""Maakt de assets van roadmapfase 2 (combo, hitdetectie, de pop die reageert) en koppelt ze.
+"""Maakt de assets van roadmapfase 2 (combo, hitdetectie, de pop die reageert) en koppelt ze. Sinds fase 3 ook de
+openingsaanval van ver en een moveset met meer dan één aanval per stap (docs/specs/fase-3-doelselectie.md).
 
-Draai dit in de Unreal Editor nadat fase1_assets.py gedraaid heeft. Het script is herhaalbaar: wat al bestaat, wordt
+Draai dit in de Unreal Editor nadat fase1_assets.py en opener_aanval.py gedraaid hebben. Het script is herhaalbaar: wat al bestaat, wordt
 bijgewerkt in plaats van opnieuw gemaakt. Een fout stopt het script met een melding.
 
 Het script vergelijkt per asset eerst wat er staat met wat er moet staan, en wijzigt en bewaart een pakket alleen als
@@ -33,10 +34,11 @@ blijft hij zoals hij is, anders stopt het script. De voet-IK in ABP_Unarmed blij
 
 Wat het doet:
   1. Root motion aan op de nederlaaganimaties, zodat de pop op haar plek valt (de pop past geen root motion toe).
-  2. De aanvalsmontages uit ATTACKS (de combo: AM_Attack_01, de slag in SECOND_STRIKE, AM_Attack_03) en SPARE_ATTACKS
-     (de andere kandidaat voor slag 2, klaar om terug te zetten): warp-venster voor "AttackTarget", raakvenster (bot,
-     straal), combovenster en de curve DisableFootIK. Het script meet per raakvenster of de bol de capsule van de pop
-     raakt, voor startafstanden van dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, een
+  2. De aanvalsmontages uit ATTACKS (elke aanval uit COMBO: AM_Attack_Opener_01, AM_Attack_01, de slag in
+     SECOND_STRIKE, AM_Attack_03) en SPARE_ATTACKS (de andere kandidaat voor slag 2, klaar om terug te zetten):
+     warp-venster voor "AttackTarget", raakvenster (bot, straal), combovenster en de curve DisableFootIK. Het script
+     meet per raakvenster of de bol de capsule van de pop raakt, voor startafstanden van dichtbij tot MaxWarpDistance
+     (binnen het bereik van de aanval, met haar eigen eindafstand), en stopt als een afstand geen treffer geeft, een
      treffer die minder dan HIT_MARGIN voor het einde van zijn raakvenster valt, of een bot dat niet minstens
      REACH_MARGIN binnen de straal van zijn raakvenster komt. Het stopt ook bij de drie regels die RealMovesetIsComplete
      oplegt: root motion uit op de animatie, minder dan één capsulestraal van de speler eigen afstand in het
@@ -45,7 +47,8 @@ Wat het doet:
      BP_ThirdPersonCharacter en BP_TrainingDummy.
   3. De voet-IK in ABP_Unarmed volgt de curve DisableFootIK, zodat een trap niet naar de vloer getrokken wordt.
   4. Reactiemontages AM_HitReact_Front/_Back en nederlaagmontages AM_Death_Front/_Back/_Left/_Right.
-  5. DA_Moveset_Unarmed: drie stappen met elk één aanval zonder voorwaarden, in de volgorde van ATTACKS.
+  5. DA_Moveset_Unarmed: de stappen uit COMBO. Per stap de aanvallen van specifiek naar algemeen, elk met haar
+     afstandsbereik (voorwaarden) en haar eindafstand.
   6. BP_ThirdPersonCharacter: Moveset naar DA_Moveset_Unarmed.
   7. ABP_TrainingDummy: idle door de DefaultSlot naar de uitvoer.
   8. BP_TrainingDummy: ABP_TrainingDummy op de mesh, de reactie- en nederlaagmontages.
@@ -146,12 +149,41 @@ ATTACK_03 = {
     "hit_windows": [("foot_r", 0.25, 0.70, 20.0), ("hand_l", 0.70, 1.38, 25.0)],
 }
 
+# De openingsaanval van ver (fase 3): een sprong die landt in een rechtse hoek. opener_aanval.py bakt de animatie uit
+# MM_Dash en MM_Attack_01; het recept en de meting staan daar. 1,333 s lang; de root legt 500 cm af van 0 tot 0,733 s
+# en staat daarna stil, en op 0,733 s reikt de vuist het verst (92 cm voor de root). Skew Warp schaalt de sprong naar
+# de echte afstand, dus de vuist raakt op elke afstand op hetzelfde moment: als het personage aankomt.
+#   stand_off: eigen eindafstand (cm). Op 110 cm komt de vuist 23 cm van de as van de pop, op de borst; op de 90 cm
+#     van de andere slagen zou ze door de pop gaan.
+#   min_distance: de aanval speelt alleen voor een doelwit vanaf deze afstand (cm). Dichterbij wordt de sprong een
+#     hupje met dezelfde hoogte.
+ATTACK_OPENER_01 = {
+    "montage": "AM_Attack_Opener_01",
+    "animation": "/Game/Combat/Animations/AS_Attack_Opener_01",
+    "damage": 10.0,
+    "hit_windows": [("hand_r", 0.60, 0.85, 20.0)],
+    "stand_off": 110.0,
+    "min_distance": 300.0,
+}
+
 # Slag 2 van de combo. Terug naar de templateslag: zet hier ATTACK_02 in plaats van ATTACK_KIMODO_01. Meer hoeft niet:
 # SPARE_ATTACKS volgt vanzelf, en de montage die niet gekozen is, blijft bestaan en bijgehouden.
 SECOND_STRIKE = ATTACK_KIMODO_01
 
-# De combo, in volgorde: dit komt in DA_Moveset_Unarmed.
-ATTACKS = [ATTACK_01, SECOND_STRIKE, ATTACK_03]
+# De combo: dit komt in DA_Moveset_Unarmed. Per stap de aanvallen van specifiek naar algemeen: de eerste waarvan de
+# voorwaarden (min_distance, max_distance) kloppen, speelt; de algemeenste staat onderaan en heeft geen voorwaarden.
+# Stap 2 houdt van ver zijn eigen trap: AM_Attack_03 heeft zelf een uitval van 216 cm.
+COMBO = [
+    [ATTACK_OPENER_01, ATTACK_01],
+    [ATTACK_OPENER_01, SECOND_STRIKE],
+    [ATTACK_03],
+]
+# Elke aanval uit de combo, één keer.
+ATTACKS = []
+for _step in COMBO:
+    for _attack in _step:
+        if not any(_attack is known for known in ATTACKS):
+            ATTACKS.append(_attack)
 # Aanvalsmontages die het script bijhoudt (vensters, curve, meting) maar die niet in de moveset staan: de tweede slag
 # die niet gekozen is. Zo blijft AM_Attack_02 klaar om terug te zetten.
 SPARE_ATTACKS = [attack for attack in (ATTACK_02, ATTACK_KIMODO_01) if attack is not SECOND_STRIKE]
@@ -505,6 +537,18 @@ def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, t
     return None
 
 
+def measure_distances(attack, sizes):
+    """De startafstanden (cm) waarop een aanval gemeten wordt: de vaste reeks en MaxWarpDistance, binnen het bereik van
+    de aanval, plus de grenzen van dat bereik zelf."""
+    low = attack.get("min_distance", 0.0)
+    high = attack.get("max_distance", 0.0) or sizes["max_warp"]
+    distances = [distance for distance in MEASURE_START_DISTANCES + [sizes["max_warp"]] if low <= distance <= high]
+    for edge in (low, high):
+        if edge > 0.0 and edge not in distances:
+            distances.append(edge)
+    return sorted(distances)
+
+
 def attack_montage_state(montage):
     """Wat er nu in een aanvalsmontage staat, in dezelfde vorm als desired_attack_state."""
 
@@ -592,10 +636,11 @@ def setup_attack_montage(attack, sizes):
 
     # Raakt elk raakvenster de pop, van dichtbij (vervolgslag) tot de grootste warp-afstand, met marge tot het einde
     # van het venster? Alleen lezen, en voor er iets gewijzigd wordt: de meting hangt alleen af van de animatie en
-    # van ATTACKS.
+    # van ATTACKS. Een aanval met een eigen eindafstand of een eigen bereik wordt daarmee gemeten.
+    sizes = dict(sizes, stand_off=attack.get("stand_off", sizes["stand_off"]))
     report = []
     tracks = {}
-    for start_distance in MEASURE_START_DISTANCES + [sizes["max_warp"]]:
+    for start_distance in measure_distances(attack, sizes):
         hit = measure_first_hit(animation, attack["hit_windows"], warp_end, start_distance, sizes, tracks)
         if hit is None:
             raise RuntimeError(
@@ -619,6 +664,7 @@ def setup_attack_montage(attack, sizes):
         )
 
     measured_report[attack["montage"]] = {
+        "stand_off": r(sizes["stand_off"]),
         "length": r(length),
         "warp": (0.0, r(warp_end)),
         "warp_travel_cm": round(warp_travel, 1),
@@ -830,6 +876,7 @@ def moveset_state(steps):
                 path_of(attack.get_editor_property("montage")),
                 r(attack.get_editor_property("damage")),
                 attack.get_editor_property("conditions").export_text(),
+                r(attack.get_editor_property("stand_off_distance")),
             )
             for attack in step.get_editor_property("attacks")
         ]
@@ -843,13 +890,23 @@ def setup_moveset(montages):
     moveset, created = ensure_asset(DATA_DIR, MOVESET_NAME, unreal.RRMoveset, factory)
 
     steps = []
-    for attack, montage in zip(ATTACKS, montages):
-        definition = unreal.RRAttackDefinition()
-        definition.set_editor_property("montage", montage)
-        definition.set_editor_property("damage", attack["damage"])
-        definition.set_editor_property("conditions", unreal.RRAttackConditions())
+    for attacks in COMBO:
+        if any(key in attacks[-1] for key in ("min_distance", "max_distance")):
+            raise RuntimeError(f"De laatste aanval van een stap ({attacks[-1]['montage']}) mag geen voorwaarden hebben")
+        definitions = []
+        for attack in attacks:
+            conditions = unreal.RRAttackConditions()
+            conditions.set_editor_property("min_target_distance", attack.get("min_distance", 0.0))
+            conditions.set_editor_property("max_target_distance", attack.get("max_distance", 0.0))
+            definition = unreal.RRAttackDefinition()
+            definition.set_editor_property("montage", montages[attack["montage"]])
+            definition.set_editor_property("damage", attack["damage"])
+            definition.set_editor_property("conditions", conditions)
+            # 0: de eindafstand van het component (AttackStandOffDistance).
+            definition.set_editor_property("stand_off_distance", attack.get("stand_off", 0.0))
+            definitions.append(definition)
         step = unreal.RRComboStep()
-        step.set_editor_property("attacks", [definition])
+        step.set_editor_property("attacks", definitions)
         steps.append(step)
 
     desired = moveset_state(steps)
@@ -1047,15 +1104,12 @@ async def main(call_tool=None, dry_run=False):
         enable_defeat_root_motion()
         sizes = measurements()
         # Ook een proefrun meet elke aanval; ontbreekt een montage, dan stopt ze pas nadat alle aanvallen gemeten zijn.
-        montages, missing = [], []
+        montages, missing = {}, []
         for attack in ATTACKS + SPARE_ATTACKS:
             try:
-                montage = setup_attack_montage(attack, sizes)
+                montages[attack["montage"]] = setup_attack_montage(attack, sizes)
             except DryRunStop as absent:
-                montage = None
                 missing.append(str(absent))
-            if any(attack is chosen for chosen in ATTACKS):
-                montages.append(montage)
         if missing:
             raise DryRunStop(", ".join(missing))
         await setup_player_foot_ik(call_tool)

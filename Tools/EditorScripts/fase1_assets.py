@@ -258,6 +258,10 @@ def place_dummy(dummy_blueprint):
     rotation = unreal.MathLibrary.find_look_at_rotation(location, start_location)
 
     dummies = [actor for actor in actors if actor.get_class() == dummy_class]
+    if dummies:
+        # Sinds fase 3 bepaalt fase3_assets.py waar de poppen staan. Een pop die er al staat, blijft waar ze is.
+        unreal.log(f"Klopt al: {len(dummies)} trainingspop(pen) in het level (plaatsing: fase3_assets.py)")
+        return
     created = not dummies
     dummy = dummies[0] if dummies else actor_subsystem.spawn_actor_from_class(dummy_class, location, rotation)
 
