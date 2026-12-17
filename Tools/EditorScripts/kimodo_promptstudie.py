@@ -27,7 +27,9 @@ Wat er per versie gemeten wordt, in centimeter, seconde en graad:
   - het bekken: hoogte in de eerste en laatste frame, laagste en hoogste punt;
   - de voeten: hoogste punt en hoogste snelheid (sprong, trap);
   - de root: afstand vooruit en opzij, afgelegde weg;
-  - de heupen: hoeveel ze draaien (netto en de grootste uitwijking);
+  - de heupen: hoeveel ze draaien (netto en de grootste uitwijking), wanneer ze het snelst draaien en hoeveel
+    eerder dat is dan de piek van de hand (hips_lead_s, positief als de heupen de slag inzetten);
+  - strike_snap: de pieksnelheid van de slaande hand gedeeld door haar gemiddelde snelheid;
   - uit de samenvatting van de plugin: aantal stappen en waarschuwingen.
 """
 
@@ -251,10 +253,16 @@ def measure(section):
     head = [frame["bones"]["head"]["location"]["z"] for frame in frames]
 
     # De draai van de heupen: de stappen tussen opeenvolgende frames opgeteld, zodat een volle toer 360 geeft.
-    turned, largest = 0.0, 0.0
+    turned, largest, turn_speed = 0.0, 0.0, [0.0]
     for a, b in zip(frames, frames[1:]):
-        turned += (b["facing_yaw"] - a["facing_yaw"] + 180.0) % 360.0 - 180.0
+        step = (b["facing_yaw"] - a["facing_yaw"] + 180.0) % 360.0 - 180.0
+        turned += step
         largest = max(largest, abs(turned))
+        turn_speed.append(abs(step) * rate)
+    # Draaien de heupen voor de hand slaat? Het moment waarop de heupen het snelst draaien, tegenover de piek van de
+    # hand. Positief: de heupen gaan eerst.
+    hips_peak = max(range(len(frames)), key=lambda i: turn_speed[i])
+    strike = limbs[striking]
 
     summary = json.loads(scripting.get_generated_motion_summary(section))
     return {
@@ -275,6 +283,11 @@ def measure(section):
         "root_path": round(path, 1),
         "hips_turn_net": round(turned, 1),
         "hips_turn_largest": round(largest, 1),
+        "hips_peak_turn_speed": round(turn_speed[hips_peak], 1),
+        "hips_peak_turn_at_s": round(frames[hips_peak]["time"], 3),
+        "hips_lead_s": round(strike["peak_speed_at_s"] - frames[hips_peak]["time"], 3),
+        # Hoe kort en fel de versnelling is: de pieksnelheid van de slaande hand gedeeld door haar gemiddelde.
+        "strike_snap": round(strike["peak_speed"] / max(strike["mean_speed"], 1e-3), 2),
         "step_count": summary.get("step_count"),
         "motion_warnings": [warning["code"] for warning in (summary.get("motion_warnings") or [])],
     }
@@ -330,6 +343,8 @@ async def run(cases, out_path=None, budget_seconds=70.0):
                     "pelvis": [measured["pelvis_start"], measured["pelvis_min"], measured["pelvis_max"], measured["pelvis_end"]],
                     "root": [measured["root_forward"], measured["root_right"]],
                     "turn": [measured["hips_turn_net"], measured["hips_turn_largest"]],
+                    "hips_lead": measured["hips_lead_s"],
+                    "snap": measured["strike_snap"],
                     "steps": measured["step_count"],
                     "warnings": measured["motion_warnings"],
                 }

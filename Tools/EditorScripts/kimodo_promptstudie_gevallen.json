@@ -58,5 +58,11 @@
   {"id": "H11", "text": "A person quickly jumps backward while thrusting both arms forward and lands in a crouching stance.", "note": "06, Recoil Burst"},
   {"id": "R1", "text": "A person gets hit in the stomach, bends forward and staggers back.", "note": "Vijand na de Gut Strike"},
   {"id": "R2", "text": "A person in a fighting stance jumps in the air, spins, and falls down.", "note": "Vijand die weggeslagen wordt"},
-  {"id": "R3", "text": "A person gets hit hard, stumbles backward and falls on their back.", "note": "Vijand na een zware finisher"}
+  {"id": "R3", "text": "A person gets hit hard, stumbles backward and falls on their back.", "note": "Vijand na een zware finisher"},
+
+  {"id": "P2e", "text": "A person abruptly throws a straight punch with their left arm.", "note": "Korte versnelling"},
+  {"id": "P11a", "text": "A person throws a straight punch with their left arm and then a hook punch with their right arm.", "note": "Twee slagen zonder terugkeer naar de houding, één zin"},
+  {"id": "P11b", "texts": ["A person throws a straight punch with their left arm.", "A person throws a hook punch with their right arm."], "switch_seconds": 1.5, "note": "Twee slagen met een sleutel op 1,5 s"},
+  {"id": "P12a", "text": "A person standing in a combat stance quickly dodges to the left and then throws a hook punch with their right arm.", "duration": 4.0, "note": "Ontwijken dat overgaat in een tegenaanval, één zin"},
+  {"id": "P12b", "texts": ["A person standing in a combat stance quickly dodges to the left.", "A person throws a hook punch with their right arm."], "switch_seconds": 2.0, "duration": 4.0, "note": "Ontwijken en tegenaanval met een sleutel op 2 s"}
 ]

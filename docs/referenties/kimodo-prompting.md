@@ -20,6 +20,29 @@ De regels voor aanvallen zijn nog niet gemeten. Het [testplan](#testplan) ondera
 6. Los afstand, plaats en exacte houding op met een pad, target transforms of een eindeffector, of in het script. Tekst kan dat niet. (gemeten)
 7. Zoek op lage kwaliteit met guidance aan, meet elke generatie met cijfers en maak alleen de winnaar op hoge kwaliteit. (gemeten)
 8. Verander eerst de zin of de duur. Een andere seed is de tweede poging. (officieel)
+9. Vraag Kimodo alleen de beweging van het lichaam. Energie-effecten, de reactie op een treffer en de camera worden apart in Unreal gemaakt. (keuze van Jonas, 17 dec 2026)
+
+## Wat Kimodo doet en wat Unreal doet
+
+Jonas legde op 17 dec 2026 vast wat hij belangrijk vindt voor de combat. De zeven principes staan in de [projectomschrijving](../projectomschrijving.md#principes-voor-beweging-en-gevoel-jonas-17-dec-2026). Kimodo levert daarin de bewegingen van het lichaam; de rest gebeurt in Unreal.
+
+| Onderdeel | Waar het gemaakt wordt |
+|---|---|
+| De beweging van het lichaam: aanval, ontwijking, gang, houding | Kimodo, daarna bijknippen en waar nodig bijwerken |
+| Energie-effecten: de handstraal, de flits, de schokgolf | Niagara, gestart door een notify in de montage |
+| De reactie op een treffer: wanneer, in welke richting, met hoeveel knockback en hitstop | Het combatsysteem in Unreal. De animatie van een wankelende of vallende vijand is een lichaamsbeweging en mag uit Kimodo komen; R1 tot R3 in het testplan meten of dat bruikbaar is |
+| De camera, ook het inzoomen bij een finisher | Unreal |
+| Het hoofd dat naar de volgende tegenstander kijkt | Een kijkrichting op hoofd en nek in het spel zelf. Kimodo weet niet waar een tegenstander staat |
+| De afstand tot het doelwit, ook de 30 cm van een handstraal | Motion Warping en het raakvenster |
+
+Wat de principes veranderen aan een prompt en aan wat we meten:
+
+| Principe | In de prompt | In de meting |
+|---|---|---|
+| Geen terugkeer naar idle tussen aanvallen | Laat een slag in een combo eindigen op de doorzwaai. Een eindhouding ("and returns to a fighting stance") mag in de zin staan als dat een betere slag geeft, maar het bereik dat je uitknipt stopt voor de terugkeer. Twee slagen na elkaar vraag je met twee beschrijvingen en een sleutel ertussen (P11) | Het bereik eindigt op de doorzwaai. Het stuk terug naar de houding wordt een eigen einde dat alleen zonder vervolg speelt |
+| De heupen initiëren krachtige aanvallen | "turning their whole body to the left", "twisting their whole body" | `hips_lead_s`: het moment waarop de heupen het snelst draaien, tegenover de piek van de hand. Positief betekent dat de heupen eerst gaan |
+| Ontwijkingen gaan over in tegenaanvallen | Ontwijking en aanval in één zin met "and then", of als twee beschrijvingen (P12) | De volgorde klopt, en het personage staat tussen de twee niet stil in zijn rusthouding |
+| Atletisch, met korte mechanische versnellingen | Bijwoorden als "quickly", "abruptly" en "suddenly". "Robot" en "mechanical" kent de data alleen als dans ("robot dance") | `strike_snap`: de pieksnelheid van de hand gedeeld door haar gemiddelde. De versnelling zelf kan ook in de montage, met een hogere afspeelsnelheid op de slag |
 
 ## Hoe Kimodo een zin leest
 
@@ -211,7 +234,7 @@ Elke proef verandert één ding tegenover de zin die nu in de combo staat. De ma
 |---|---|---|
 | P0 | Is de meting herhaalbaar? | De huidige zin twee keer genereren |
 | P1 | Helpt een begin- en eindhouding? | De huidige zin tegenover "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance." |
-| P2 | Welk woord geeft snelheid? | Dezelfde zin met quickly, swiftly, aggressively, ruthlessly en zonder bijwoord |
+| P2 | Welk woord geeft snelheid? | Dezelfde zin met quickly, swiftly, aggressively, ruthlessly, abruptly en zonder bijwoord |
 | P3 | Helpt een boos onderwerp? | "A person" tegenover "An angry person" |
 | P4 | Helpt meer gewicht op de tekst? | `CfgTextWeight` 2,0, 3,5 en 5,0 op de beste zin |
 | P5 | Helpt een kortere sectie? | 2, 3 en 4 seconden. Ook de tijd tot de piek meten |
@@ -220,8 +243,10 @@ Elke proef verandert één ding tegenover de zin die nu in de combo staat. De ma
 | P8 | Klopt het advies over reacties? | De zinnen voor geraakt worden, neervallen en de gang op level 1 |
 | P9 | De vechtreferentie | V1 tot V9 |
 | P10 | De handstraal-referentie | H1 tot H11 en R1 tot R3 |
+| P11 | Lukken twee slagen zonder terugkeer naar de houding? | "throws a straight punch with their left arm and then a hook punch with their right arm" in één zin, tegenover twee beschrijvingen met een sleutel op 1,5 s |
+| P12 | Gaat een ontwijking over in een tegenaanval? | "quickly dodges to the left and then throws a hook punch" in één zin, tegenover twee beschrijvingen met een sleutel op 2 s |
 
-Dat zijn vijftig generaties, samen 57 versies. De gevallen staan in `Tools/EditorScripts/kimodo_promptstudie_gevallen.json` en `Tools/EditorScripts/kimodo_promptstudie.py` draait en meet ze. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
+Dat zijn 55 generaties, samen 62 versies. Bij elke generatie meet het script ook `hips_lead_s` en `strike_snap`. De gevallen staan in `Tools/EditorScripts/kimodo_promptstudie_gevallen.json` en `Tools/EditorScripts/kimodo_promptstudie.py` draait en meet ze. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
 
 ## Gemeten prompts
 
