@@ -30,7 +30,7 @@ Eén Engelse zin, tegenwoordige tijd, 8 tot 20 woorden, die begint met "A person
 - Beschrijf alleen wat het lichaam doet. Geen getallen, voorwerpen, tegenstanders, namen, vliegen of stralen.
 - Zoek een twijfelwoord op in de trainingsannotaties. "Duck" is daar een danspas en "block" gaat over geluid.
 
-Voor een beweging uit een video: noteer beginhouding, actie en eindhouding, en vertaal dat naar één menselijk lichaam. Zie `docs/referenties/vechtreferentie-iron-man.md` voor een uitgewerkt voorbeeld.
+Voor een beweging uit een video: noteer beginhouding, actie en eindhouding, en vertaal dat naar één menselijk lichaam. Zie `docs/referenties/vechtreferentie-iron-man.md` en `docs/referenties/vechtreferentie-handstralen.md` voor uitgewerkte voorbeelden.
 
 ## Wat tekst niet oplost
 

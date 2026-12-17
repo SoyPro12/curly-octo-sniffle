@@ -53,6 +53,8 @@ Jonas haalt de inspiratie uit gepantserde superhelden zoals Iron Man, maar het o
 
 Voor beweging en ritme gaf Jonas op 17 dec 2026 een video met de vechtscènes van Iron Man op, met het gevecht rug aan rug uit Iron Man 2 (2:37 tot 3:02) als favoriet. De bewegingen staan beschreven in [`referenties/vechtreferentie-iron-man.md`](referenties/vechtreferentie-iron-man.md), met wat we ervan nemen per fase. Ook hier geldt: de beweging is inspiratie, het ontwerp blijft eigen.
 
+Voor de handstralen gaf Jonas dezelfde dag eigen referentiemateriaal: een stoot naar de buik die overgaat in een straal van dichtbij (met timing, 0,8 seconden), vier finishers en zes concepten waarin de stralen deel zijn van de beweging. De hand raakt de vijand niet; ze vuurt op ongeveer 30 cm. Alles staat in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md), met wat we ervan nemen per fase.
+
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
 ## Klassen
@@ -272,4 +274,5 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
 - [ ] Hoe opent de speler een gevecht van ver? De eerste slag raakt van ver zonder dat de hand de vijand zichtbaar raakt (Jonas, 16 dec 2026). Zijn voorstel: een aparte openingsaanval voor lange afstand (superman punch of springende trap), of eerst een beweging naar de vijand toe en dan de eerste stoot. Te bekijken bij fase 3; nu wordt er niet aan gewerkt.
+- [ ] Komen er launchers en luchtcombo's? Drie aanvallen uit Jonas' [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo (17 dec 2026). Het freeflow-ontwerp kent dat nog niet.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).
