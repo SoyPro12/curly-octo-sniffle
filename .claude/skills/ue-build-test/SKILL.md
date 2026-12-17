@@ -22,7 +22,7 @@ De stappen hieronder beschrijven wat het script doet, voor als je ze los wil dra
 ## Voorbereiding
 
 1. Zoek het `.uproject`-bestand in de repo-root. Noem de naam zonder extensie `<Project>`.
-2. Zoek de engine-map: gebruik `$UE_ROOT` als die gezet is, anders `C:\Program Files\Epic Games\UE_5.x` (kies de nieuwste die bestaat). Vind je niets, vraag Jonas om het pad en stel voor `UE_ROOT` te zetten.
+2. Zoek de engine-map met `Tools\Find-UnrealEngine.ps1`: die neemt `$UE_ROOT` als die gezet is, en zoekt anders de versie uit het `.uproject` op in het installatielogboek van de launcher, het register en `C:\Program Files\Epic Games\UE_5.x`. Zo werkt het op de laptop (engine op C:) en op de desktop (engine op D:). Vind je niets, vraag Jonas om het pad en stel voor `UE_ROOT` te zetten.
 3. Testfilter: het argument van de gebruiker, of anders `<Project>`.
 
 ## Stap 1: bouwen

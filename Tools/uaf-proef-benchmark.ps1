@@ -33,15 +33,9 @@ $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "RobotRoguelite.uproject"
 $logs = Join-Path $repo "Saved\Logs"
 
-$engine = $env:UE_ROOT
-if (-not $engine) {
-    $version = (Get-Content $project -Raw | ConvertFrom-Json).EngineAssociation
-    $engine = Join-Path "C:\Program Files\Epic Games" "UE_$version"
-}
+. (Join-Path $PSScriptRoot "Find-UnrealEngine.ps1")
+$engine = Find-UnrealEngine -Project $project
 $binaries = Join-Path $engine "Engine\Binaries\Win64"
-if (-not (Test-Path (Join-Path $binaries "UnrealEditor-Cmd.exe"))) {
-    throw "Unreal Engine niet gevonden in '$engine'. Zet de omgevingsvariabele UE_ROOT op de engine-map."
-}
 
 # Leest "sleutel=waarde"-paren uit de logregels met het gegeven label. Het label staat in hoofdletters in het log.
 function Read-Results([string]$Log, [string]$Label) {
