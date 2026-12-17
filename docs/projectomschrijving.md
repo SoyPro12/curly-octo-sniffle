@@ -132,6 +132,8 @@ Deze zeven punten gelden voor elke fase. Wie een aanval, een ontwijking of een r
 
 De taakverdeling die Jonas daarbij koos: Kimodo (Guided Animation) maakt de bewegingen van het lichaam. De energie-effecten, de reacties op een treffer en de camerabewegingen worden apart in Unreal uitgewerkt. Hoe je een beweging voor Kimodo beschrijft, staat in [`referenties/kimodo-prompting.md`](referenties/kimodo-prompting.md).
 
+De [promptstudie van 17 dec 2026](referenties/kimodo-promptstudie-2026-12-17.md) zei wat dat voor de bouw betekent. Twee slagen zonder idle ertussen komen uit één beschrijving van Kimodo. Een ontwijking en de counter worden twee animaties, die het combovenster in Unreal aan elkaar koppelt. De korte versnellingen komen uit de afspeelsnelheid in de montage, want geen woord maakt een slag uit Kimodo sneller.
+
 ### Vijandgedrag dat het systeem leesbaar houdt
 
 - **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt.
