@@ -80,7 +80,9 @@ Woorden uit de openbare trainingsannotaties en uit de documentatie van NVIDIA. H
 
 Vechtwoorden die in de openbare set voorkomen: punch, hook punch, straight jab, kick, dodge, shadowboxing, swing, strike, thrusts their arm forward. "Uppercut" komt er niet in voor en "sword" twee keer. De openbare set bevat weinig gevechten (64 rijen met "punch" op 142 000). Het model in de plugin kreeg er meer, maar welke woorden daar werken, weten we pas na het testplan.
 
-Sommige woorden betekenen in de data iets anders dan je bedoelt. "Duck" is er de duck walk uit een dans, dus schrijf "drops into a crouching stance" als je bukken bedoelt. "Lunge" is de fitnessoefening ("performs a forward lunge with their right foot"), wat bruikbaar is voor een lage uitval. "Block" vonden we alleen in de zin van geluid buiten houden; beschrijf een blok daarom als beweging: "raises their left forearm in front of their face". Zoek een woord eerst op in de [annotaties](https://huggingface.co/datasets/nvidia/SEED-Timeline-Annotations) voor je erop bouwt.
+Sommige woorden betekenen in de data iets anders dan je bedoelt. "Duck" is er de duck walk uit een dans, dus schrijf "drops into a crouching stance" als je bukken bedoelt. "Lunge" is de fitnessoefening ("performs a forward lunge with their right foot"), wat bruikbaar is voor een lage uitval. "Block" vonden we alleen in de zin van geluid buiten houden; beschrijf een blok daarom als beweging: "raises their left forearm in front of their face". "Slide" is een danspas ("slides to their right twice") en "push" is een voorwerp wegduwen of opdrukken. "Dive", "somersault" en "shove" komen niet voor. Zoek een woord eerst op in de [annotaties](https://huggingface.co/datasets/nvidia/SEED-Timeline-Annotations) voor je erop bouwt.
+
+Woorden voor acrobatiek en reacties die wel voorkomen: "jumps backward", "does a back flip", "performs a forward flip", "leaps forward", "rolls on the ground to their side and then stands back up", "a kneeling person gets up", "spins their body to avoid bumping" en, voor iemand die weggeslagen wordt, "jumps in the air, spins, and falls down".
 
 ## Wat tekst niet kan
 
@@ -178,6 +180,29 @@ De bewegingen uit Jonas' [vechtreferentie](vechtreferentie-iron-man.md), vertaal
 
 V3 en V6 vragen twee gedragingen in één zin. Als de volgorde niet klopt, worden het twee beschrijvingen met een sleutel ertussen.
 
+## Testgevallen uit de handstraal-referentie
+
+De aanvallen uit Jonas' [referentie voor handstralen](vechtreferentie-handstralen.md), vertaald naar wat één lichaam doet. De straal en de vijand staan niet in de zin: dat zijn VFX en Motion Warping. Ze zijn nog niet gegenereerd.
+
+| Nr | Beweging | Zin | Maat |
+|---|---|---|---|
+| H1 | Repulsor Gut Strike | A person in a fighting stance steps forward and aggressively thrusts their right arm forward with an open palm, then quickly pulls it back. | Pieksnelheid van de rechterhand, hoogte van de hand bij de verste reik, tijd van aanzet tot piek |
+| H2 | A, Rotational Blast | A person quickly crouches, then steps into a forward lunge and thrusts their right arm forward, turning their whole body to the left. | Laagste bekkenhoogte, draai van de heupen, pieksnelheid van de hand |
+| H3 | B, Rising Repulsor | A person quickly drops into a crouching stance and then rises, thrusting their right arm upward in front of them. | Laagste bekkenhoogte, hoogste stand van de hand |
+| H4 | C, Spinning Repulsor | A person quickly spins over their left shoulder and ends in a wide stance, thrusting their right arm out to the right side. | Draai van de heupen, reik van de hand opzij |
+| H5 | D, Double Palm Overload | A person steps into a forward lunge and forcefully thrusts both arms forward with open palms. | Pieksnelheid van beide handen, bekkenhoogte, afstand vooruit |
+| H6 | 01, Slide Launcher | A person runs forward, drops to their knees and then thrusts their right arm upward. | Laagste bekkenhoogte, afstand vooruit, hoogste stand van de hand |
+| H7 | 02, Aerial Corkscrew | A person runs forward, jumps in the air, spins, and lands in a crouching stance. | Hoogste bekkenhoogte, draai van de heupen |
+| H8 | 03, Phantom Counter | A person quickly spins their body to avoid a hit and then thrusts their right arm out to the right side. | Draai van de heupen, reik van de hand opzij |
+| H9 | 04, Rising Shockwave | A person crouches down with one hand on the ground and then quickly stands up, thrusting their right arm upward. | Laagste stand van de hand en het bekken, hoogste stand van de hand |
+| H10 | 05, Repulsor Reversal | A person crosses their arms in front of their chest, then quickly thrusts both arms out to the sides in a wide stance. | Reik van beide handen opzij |
+| H11 | 06, Recoil Burst | A person quickly jumps backward while thrusting both arms forward and lands in a crouching stance. | Afstand achteruit, hoogste bekkenhoogte |
+| R1 | Vijand na de Gut Strike | A person gets hit in the stomach, bends forward and staggers back. | Laagste stand van het hoofd, afstand achteruit |
+| R2 | Vijand die weggeslagen wordt | A person in a fighting stance jumps in the air, spins, and falls down. | Hoogste bekkenhoogte, eindhoogte van het bekken |
+| R3 | Vijand na een zware finisher | A person gets hit hard, stumbles backward and falls on their back. | Afstand achteruit, eindhoogte van het bekken |
+
+De duik van 02 en het glijden van 01 staan er niet in, want die woorden kent de data niet. De zin vraagt het dichtste dat wel voorkomt.
+
 ## Testplan
 
 Elke proef verandert één ding tegenover de zin die nu in de combo staat. De maat is de pieksnelheid van de linkerhand, tenzij anders vermeld. Alles op `LowCfg`, seed 777, 3 seconden.
@@ -194,8 +219,9 @@ Elke proef verandert één ding tegenover de zin die nu in de combo staat. De ma
 | P7 | Hoeveel verschilt een andere seed? | Acht versies van de beste zin (`NumVariations` 8). Is de spreiding groter dan het verschil tussen zinnen, dan loont kiezen uit versies meer dan sleutelen aan de zin |
 | P8 | Klopt het advies over reacties? | De zinnen voor geraakt worden, neervallen en de gang op level 1 |
 | P9 | De vechtreferentie | V1 tot V9 |
+| P10 | De handstraal-referentie | H1 tot H11 en R1 tot R3 |
 
-Dat zijn ongeveer veertig generaties. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
+Dat zijn vijftig generaties, samen 57 versies. De gevallen staan in `Tools/EditorScripts/kimodo_promptstudie_gevallen.json` en `Tools/EditorScripts/kimodo_promptstudie.py` draait en meet ze. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
 
 ## Gemeten prompts
 

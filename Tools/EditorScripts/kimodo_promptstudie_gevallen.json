@@ -43,5 +43,20 @@
   {"id": "V6", "text": "A person in a crouching stance quickly spins over their left shoulder and stands up in a fighting stance.", "note": "Laag wegdraaien"},
   {"id": "V7", "text": "A person in a wide stance aggressively thrusts their right arm forward with an open palm and holds it there.", "note": "Arm strekken en houden"},
   {"id": "V8", "text": "A person raises their arms out to the sides and quickly spins around in a circular motion.", "note": "Volle draai met gespreide armen"},
-  {"id": "V9", "text": "A person raises their right arm overhead and forcefully swings it down in front of them.", "note": "Zware slag van boven"}
+  {"id": "V9", "text": "A person raises their right arm overhead and forcefully swings it down in front of them.", "note": "Zware slag van boven"},
+
+  {"id": "H1", "text": "A person in a fighting stance steps forward and aggressively thrusts their right arm forward with an open palm, then quickly pulls it back.", "note": "Repulsor Gut Strike"},
+  {"id": "H2", "text": "A person quickly crouches, then steps into a forward lunge and thrusts their right arm forward, turning their whole body to the left.", "note": "A, Rotational Blast"},
+  {"id": "H3", "text": "A person quickly drops into a crouching stance and then rises, thrusting their right arm upward in front of them.", "note": "B, Rising Repulsor"},
+  {"id": "H4", "text": "A person quickly spins over their left shoulder and ends in a wide stance, thrusting their right arm out to the right side.", "note": "C, Spinning Repulsor"},
+  {"id": "H5", "text": "A person steps into a forward lunge and forcefully thrusts both arms forward with open palms.", "note": "D, Double Palm Overload"},
+  {"id": "H6", "text": "A person runs forward, drops to their knees and then thrusts their right arm upward.", "note": "01, Slide Launcher"},
+  {"id": "H7", "text": "A person runs forward, jumps in the air, spins, and lands in a crouching stance.", "note": "02, Aerial Corkscrew"},
+  {"id": "H8", "text": "A person quickly spins their body to avoid a hit and then thrusts their right arm out to the right side.", "note": "03, Phantom Counter"},
+  {"id": "H9", "text": "A person crouches down with one hand on the ground and then quickly stands up, thrusting their right arm upward.", "note": "04, Rising Shockwave"},
+  {"id": "H10", "text": "A person crosses their arms in front of their chest, then quickly thrusts both arms out to the sides in a wide stance.", "note": "05, Repulsor Reversal"},
+  {"id": "H11", "text": "A person quickly jumps backward while thrusting both arms forward and lands in a crouching stance.", "note": "06, Recoil Burst"},
+  {"id": "R1", "text": "A person gets hit in the stomach, bends forward and staggers back.", "note": "Vijand na de Gut Strike"},
+  {"id": "R2", "text": "A person in a fighting stance jumps in the air, spins, and falls down.", "note": "Vijand die weggeslagen wordt"},
+  {"id": "R3", "text": "A person gets hit hard, stumbles backward and falls on their back.", "note": "Vijand na een zware finisher"}
 ]
