@@ -89,6 +89,8 @@ Hier zijn de stralen deel van de verplaatsing. Sommige houdingen overdrijven de 
 
 B, 01 en 04 gooien de vijand in de lucht voor een luchtcombo. Jonas besliste op 17 dec 2026 dat launchers en luchtcombo's in de game komen. Hoe ze in het freeflow-systeem passen, is een open vraag in de [projectomschrijving](../projectomschrijving.md#open-vragen).
 
+Bij alles gelden Jonas' [principes voor beweging en gevoel](../projectomschrijving.md#principes-voor-beweging-en-gevoel-jonas-17-dec-2026): geen terugkeer naar idle tussen aanvallen, de heupen zetten de slag in, en een ontwijking gaat rechtstreeks over in een tegenaanval. De finishers A tot D tonen dat laatste al.
+
 ## Wat hiervan met Kimodo kan
 
 Kimodo kent geen stralen, geen tegenstander en geen vliegen. De beschrijving zegt daarom alleen wat één lichaam doet: de arm stoten met een open hand, hurken, uitvallen, draaien, achteruit springen. De straal is VFX en de afstand tot het doelwit is Motion Warping.

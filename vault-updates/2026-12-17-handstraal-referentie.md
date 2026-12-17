@@ -39,4 +39,18 @@ Kern:
 
 - Nieuwe sectie "Testgevallen uit de handstraal-referentie" (H1 tot H11, R1 tot R3).
 - Woordenschat: "slide" is een danspas, "push" is duwen tegen een voorwerp of opdrukken; "dive", "somersault" en "shove" komen niet voor. Wel bruikbaar: "jumps backward", "does a back flip", "rolls on the ground to their side and then stands back up", "jumps in the air, spins, and falls down".
-- Het testplan telt nu vijftig generaties. Het meetscript is `Tools/EditorScripts/kimodo_promptstudie.py`.
+- Het meetscript is `Tools/EditorScripts/kimodo_promptstudie.py`.
+
+## Combat-principes van Jonas (17 dec 2026)
+
+Nieuwe sectie "Principes voor beweging en gevoel" in de projectomschrijving, onder het combatsysteem. Zet ze ook in de notitie over combat en in "Beslissingen":
+
+- Geen terugkeer naar idle tussen opeenvolgende aanvallen.
+- Het hoofd draait alvast naar de volgende tegenstander.
+- De heupen initiëren krachtige aanvallen.
+- Ontwijkingen gaan rechtstreeks over in tegenaanvallen.
+- De handstralen vuren ongeveer 30 cm voor lichamelijk contact.
+- De robot beweegt atletisch, met korte mechanische versnellingen.
+- De camera komt dichterbij tijdens bijzondere finishers.
+
+Taakverdeling: Kimodo maakt de bewegingen van het lichaam; energie-effecten, reacties op een treffer en camerabewegingen worden apart in Unreal uitgewerkt. In "Kimodo prompten": nieuwe regel 9 en de sectie "Wat Kimodo doet en wat Unreal doet", met twee nieuwe metingen (`hips_lead_s`, `strike_snap`) en de proeven P11 en P12. Het testplan telt nu 55 generaties.

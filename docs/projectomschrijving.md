@@ -88,6 +88,22 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 - **Launchers en luchtcombo's** (ontwerpkeuze, 17 dec 2026): sommige aanvallen gooien een vijand in de lucht, waarna de speler hem daar verder kan raken. De voorbeelden staan in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md). Hoe dit in het freeflow-systeem past, is een open vraag.
 - **Hit-impact**: korte hitstop, knockback, camera-shake en geluid maken elke treffer voelbaar.
 
+### Principes voor beweging en gevoel (Jonas, 17 dec 2026)
+
+Deze zeven punten gelden voor elke fase. Wie een aanval, een ontwijking of een reactie bouwt of kiest, toetst ze eraan.
+
+| Principe | Wat dat betekent voor de bouw |
+|---|---|
+| Geen terugkeer naar idle tussen opeenvolgende aanvallen | Een aanval eindigt op haar doorzwaai. Het combovenster opent daar, voor het personage terug naar zijn houding gaat. De terugkeer naar idle speelt alleen als er geen volgende aanval komt |
+| Het hoofd draait alvast naar de volgende tegenstander | Hoofd en nek kijken tijdens de lopende aanval naar het volgende doelwit van de doelselectie. Dat gebeurt in het spel zelf, bovenop de animatie |
+| De heupen initiëren krachtige aanvallen | In een zware aanval draaien de heupen voor de arm of het been versnelt. Een animatie waarin alleen de arm beweegt, is geen zware aanval |
+| Ontwijkingen gaan rechtstreeks over in tegenaanvallen | Een ontwijking eindigt in een houding waaruit een aanval kan starten, en de counter start uit de ontwijking zonder idle ertussen |
+| De handstralen vuren ongeveer 30 cm voor lichamelijk contact | De hand raakt de vijand niet. Motion Warping stopt verder van het doelwit en het raakvenster ligt voor de hand |
+| De robot beweegt atletisch, met korte mechanische versnellingen | Snelle, korte versnellingen in de slag zelf, met rustiger stukken ertussen. Dit is het eindbeeld van de progressie: op level 1 is het personage nog traag en gebroken |
+| De camera komt dichterbij tijdens bijzondere finishers | Alleen bij speciale takedowns en finishers, zodat het een beloning blijft |
+
+De taakverdeling die Jonas daarbij koos: Kimodo (Guided Animation) maakt de bewegingen van het lichaam. De energie-effecten, de reacties op een treffer en de camerabewegingen worden apart in Unreal uitgewerkt. Hoe je een beweging voor Kimodo beschrijft, staat in [`referenties/kimodo-prompting.md`](referenties/kimodo-prompting.md).
+
 ### Vijandgedrag dat het systeem leesbaar houdt
 
 - **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt.
