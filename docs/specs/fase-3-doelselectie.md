@@ -175,6 +175,17 @@ Alles via scripts in `Tools/EditorScripts/`, herhaalbaar, zonder editorvenster (
 - **Geen idle tussen aanvallen** (Jonas' combat-principes, 17 dec 2026). Het combovenster van de openingsaanval opent op 0,85 s, 0,12 s na de treffer en lang voor de montage uitfaadt (1,083 s): de volgende slag start vanuit de uitvalshouding, niet vanuit idle. Dat geldt al voor elke slag sinds fase 2; de openingsaanval volgt dezelfde regel.
 - **Zichtlijn naar één punt.** Eén lijn naar het midden van het doelwit. Een pop die half achter een muur staat, kan dus net wel of net niet gekozen worden.
 
+## Open punten uit de review van taak 3
+
+De reviewer keurde taak 3 goed met opmerkingen: geen fout in de code, wel tests die strenger kunnen. Ze zijn nog niet verwerkt; dat vraagt een nieuwe build en testrun.
+
+- `RealOpenerConnects` meet de 15 cm aan het einde van de frame waarin de treffer telde. De sweep zag de stand van een frame eerder, dus de echte afstand kan tot ongeveer 11 cm groter zijn dan de gemeten 0,6 tot 1,5 cm (een vermoeden van de reviewer, niet gemeten). Ook de stand van voor de tick toetsen.
+- `CheckFarTargetProblemIsSeen` aanvaardt "raakt de pop niet" in één van de twee varianten. Beter: per variant vastleggen wat verwacht is (de ontregelde openingsaanval raakt, de ontregelde Kimodo-slag niet).
+- De synthetische scenario's van fase 1 en 2 draaien nu op een kopie van de openingsaanval, omdat die de eerste aanval van stap 0 is. Beter de laatste aanval van stap 0 kopiëren (de gewone slag); een commentaar zegt nog "gemeten op AM_Attack_01".
+- Geen test laat `Montage_Play` mislukken, dus "geen draai als er niets start" is niet vastgepind.
+- `RealStickPicksDummy` heeft de opstelling van `fase3_assets.py` met de hand overgenomen en leest stap 0 van de moveset zonder te controleren dat ze bestaat.
+- `FindFarDistanceFor` zoekt alleen recht vooruit; een aanval met een hoekgrens laat de test luid falen tot dat is uitgebreid.
+
 ## Open vragen
 
 - [ ] Voelt de openingsaanval goed, of wil Jonas liever een springende trap of een animatie uit een pack? (Na het spelen.)
