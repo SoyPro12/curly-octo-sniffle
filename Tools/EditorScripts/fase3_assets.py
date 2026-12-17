@@ -34,8 +34,10 @@ DUMMIES = [
     ("TrainingDummy_3", 25.0, 330.0),
     ("TrainingDummy_4", 55.0, 520.0),
 ]
-# Zoveel (cm) mag de vloer onder een pop hoger of lager liggen dan onder de PlayerStart.
-FLOOR_TOLERANCE = 5.0
+# Zoveel (cm) mag de vloer onder een pop hoger of lager liggen dan onder de PlayerStart: een trede, geen verdieping.
+FLOOR_STEP = 30.0
+# Zoveel vrije ruimte (cm) rond het midden van een pop, tot de doos van het dichtste obstakel.
+CLEARANCE = 60.0
 
 saved_packages = []
 
@@ -75,26 +77,53 @@ def open_level():
     return world
 
 
-def floor_height(world, location, ignore):
-    """Hoogte (z) van de vloer onder een punt, of None als er geen vloer is."""
-    hit = unreal.SystemLibrary.line_trace_single(
-        world,
-        unreal.Vector(location.x, location.y, location.z + 100.0),
-        unreal.Vector(location.x, location.y, location.z - 400.0),
-        unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
-        False,
-        ignore,
-        unreal.DrawDebugTrace.NONE,
-        True,
+def surroundings(actors, skip, start_location):
+    """De omhullende doos (midden, halve maten) van elke actor met een static mesh die botst: vloer, muren, blokken.
+    Zonder editorvenster heeft de wereld geen botsingen om tegen te tracen; de dozen zijn er altijd.
+    Een doos waar de PlayerStart zelf in staat (de hemelbol, een omhullende vorm) is geen obstakel en telt niet mee."""
+    boxes = []
+    for actor in actors:
+        if actor in skip or not isinstance(actor, unreal.StaticMeshActor):
+            continue
+        component = actor.static_mesh_component
+        if component is None or component.get_collision_enabled() == unreal.CollisionEnabled.NO_COLLISION:
+            continue
+        origin, extent = actor.get_actor_bounds(False)
+        inside = all(
+            abs(getattr(start_location, axis) - getattr(origin, axis)) < getattr(extent, axis) for axis in ("x", "y", "z")
+        )
+        if inside:
+            unreal.log(f"Geen obstakel (de PlayerStart staat erin): {actor.get_actor_label()}")
+            continue
+        boxes.append((actor.get_actor_label(), origin, extent))
+    return boxes
+
+
+def local_floor(label, location, floor, boxes):
+    """Hoogte van de vloer onder een plek: de hoogste bovenkant daar, hoogstens FLOOR_STEP hoger of lager dan de vloer
+    van de PlayerStart (het level heeft lage treden). Stopt als er geen vloer ligt of als er iets in de weg staat."""
+    tops = sorted(
+        round(origin.z + extent.z, 1)
+        for _, origin, extent in boxes
+        if abs(location.x - origin.x) <= extent.x and abs(location.y - origin.y) <= extent.y
     )
-    if hit is None:
-        return None
-    values = hit.to_tuple()
-    # to_tuple: blocking_hit, initial_overlap, time, distance, location, impact_point, ...
-    return values[4].z if values[0] else None
+    usable = [top for top in tops if abs(top - floor) <= FLOOR_STEP]
+    if not usable:
+        raise RuntimeError(
+            f"Onder {label} ligt geen vloer binnen {FLOOR_STEP:.0f} cm van die van de PlayerStart ({floor:.1f}); "
+            f"bovenkanten daar: {tops}. Pas DUMMIES aan"
+        )
+    found = max(usable)
+    for name, origin, extent in boxes:
+        near = abs(location.x - origin.x) <= extent.x + CLEARANCE and abs(location.y - origin.y) <= extent.y + CLEARANCE
+        # Iets dat meer dan een trede boven de vloer uitsteekt en lager begint dan het hoofd van de pop.
+        sticks_out = origin.z + extent.z > found + FLOOR_STEP and origin.z - extent.z < found + 180.0
+        if near and sticks_out:
+            raise RuntimeError(f"{name} staat in de weg van {label}: pas DUMMIES aan")
+    return found
 
 
-def desired_placements(world, start, dummy_class, existing):
+def desired_placements(start, dummy_class, boxes):
     """Per pop: (label, plaats, draaiing). De voeten van elke pop staan op de vloer van de PlayerStart."""
     start_location = start.get_actor_location()
     start_half_height = start.get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height()
@@ -110,12 +139,10 @@ def desired_placements(world, start, dummy_class, existing):
         radians = math.radians(angle)
         offset = forward * (math.cos(radians) * distance) + right * (math.sin(radians) * distance)
         location = unreal.Vector(start_location.x + offset.x, start_location.y + offset.y, floor + dummy_half_height)
-        found = floor_height(world, unreal.Vector(location.x, location.y, floor), [start] + existing)
-        if found is None or abs(found - floor) > FLOOR_TOLERANCE:
-            raise RuntimeError(
-                f"Onder {label} ({angle:.0f} graden, {distance:.0f} cm) ligt de vloer niet op de hoogte van de "
-                f"PlayerStart (gevonden: {found}, verwacht: {floor:.1f}): pas DUMMIES aan"
-            )
+        found = local_floor(label, location, floor, boxes)
+        if abs(found - floor) > 0.1:
+            unreal.log(f"{label} staat op een vloer van {found:.1f}, de PlayerStart op {floor:.1f}")
+        location.z = found + dummy_half_height
         rotation = unreal.MathLibrary.find_look_at_rotation(location, unreal.Vector(start_location.x, start_location.y, location.z))
         placements.append((label, location, rotation))
     return placements
@@ -140,7 +167,8 @@ def main(dry_run=False):
     changes = []
     packages = []
     created_any = False
-    for label, location, rotation in desired_placements(world, player_starts[0], dummy_class, existing):
+    boxes = surroundings(actors, existing + player_starts, player_starts[0].get_actor_location())
+    for label, location, rotation in desired_placements(player_starts[0], dummy_class, boxes):
         dummy = by_label.get(label)
         if dummy is not None and dummy.get_actor_location().is_near_equal(location, 0.1) and dummy.get_actor_rotation().is_near_equal(rotation, 0.1):
             unreal.log(f"Klopt al: {label} op {location}")

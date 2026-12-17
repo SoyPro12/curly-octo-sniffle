@@ -20,6 +20,7 @@ De speler kiest met de stick welke pop hij aanvalt: de aanval gaat naar de pop i
   - Counteren, vijanden die bewegen of terugslaan: fase 4.
   - Lock-on met de camera: geen onderdeel van freeflow combat.
   - Een tweede openingsaanval (springende trap) en aanvallen die van de hoek afhangen (slag naar achteren). De code kan het; de animaties komen later.
+  - Het hoofd dat al naar de volgende tegenstander draait voor de slag start (Jonas' combat-principes, 17 dec 2026). Dat vraagt een look-at in de Animation Blueprint en een doelwit dat elke frame bekend is, niet alleen bij de start van een slag. `FindAttackTarget` met de stickrichting is daarvoor de bouwsteen; het komt in fase 4, als de vijanden bewegen.
 
 ## Begrippen
 
@@ -165,6 +166,7 @@ Alles via scripts in `Tools/EditorScripts/`, herhaalbaar, zonder editorvenster (
 - **De sprong wordt korter op kortere afstand, niet lager.** Skew Warp schaalt alleen de verplaatsing. Op 300 cm is het een sprong van 190 cm met dezelfde hoogte. Daarom begint het bereik pas op 300 cm.
 - **Tussen ongeveer 200 en 300 cm blijft de oude grens.** `AM_Attack_01` raakt daar nog laat (bekende grens uit fase 2). De drempel van de openingsaanval is één getal in `fase2_assets.py`.
 - **Eindafstand 110 cm voor de openingsaanval.** De vuist reikt 92 cm voor de root; op 110 cm komt ze 23 cm van de as van de pop, ongeveer op de borst. Op 90 cm zou ze door de pop gaan.
+- **Geen idle tussen aanvallen** (Jonas' combat-principes, 17 dec 2026). Het combovenster van de openingsaanval opent op 0,85 s, 0,12 s na de treffer en lang voor de montage uitfaadt (1,083 s): de volgende slag start vanuit de uitvalshouding, niet vanuit idle. Dat geldt al voor elke slag sinds fase 2; de openingsaanval volgt dezelfde regel.
 - **Zichtlijn naar één punt.** Eén lijn naar het midden van het doelwit. Een pop die half achter een muur staat, kan dus net wel of net niet gekozen worden.
 
 ## Open vragen
