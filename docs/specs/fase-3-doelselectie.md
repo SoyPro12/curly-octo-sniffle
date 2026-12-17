@@ -69,6 +69,10 @@ De stickrichting wordt gelezen op het moment dat de aanval start, niet op het mo
 | Stap 2 | Altijd `AM_Attack_03`: die heeft zelf een uitval van 216 cm |
 | De openingsaanval raakt | Op het moment dat het personage aankomt: de eerste treffer valt tussen 0,60 en 0,85 s, en de aanvaller staat dan hoogstens 15 cm van zijn eindplek. De combo gaat daarna gewoon verder met de volgende stap |
 
+![De openingsaanval van 450 cm, als stokfiguur van opzij](fase-3-openingsaanval.png)
+
+De gebakken animatie van opzij, met de pop op 450 cm: aanloop, sprong, landing rond 0,67 s en de hoek op 0,73 s. Getekend uit de botposities van `AS_Attack_Opener_01` met de warp van 450 cm erop; het is geen schermopname uit het spel.
+
 ## Grens C++ en Blueprint
 
 Elke builder werkt alleen aan zijn eigen kolom. Wat hier niet staat, wordt niet gebouwd. De asset-kolom bouwt de hoofdsessie zelf met de scripts in `Tools/EditorScripts/`, zonder editorvenster.
