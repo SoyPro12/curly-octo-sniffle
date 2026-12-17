@@ -84,9 +84,10 @@ Hier zijn de stralen deel van de verplaatsing. Sommige houdingen overdrijven de 
 | 05 | Multi-counter tegen twee aanvallers tegelijk: elke arm raakt er één | 4 |
 | 01, 04 en 06 | Varianten van ontwijken die in een aanval eindigen | 5 |
 | 02 en 06 | Bewegingen met de stuwraketten in de voeten, op hogere levels | 7 |
+| B, 01 en 04 | Launchers: de vijand gaat de lucht in en de speler raakt hem daar verder | 5 (voorstel) |
 | De vijand klapt voorover, wankelt of vliegt achteruit | Hitreacties per soort treffer | 4 |
 
-B, 01 en 04 gooien de vijand in de lucht voor een luchtcombo. Luchtcombo's staan niet in het freeflow-ontwerp. Dat is een open vraag in de [projectomschrijving](../projectomschrijving.md#open-vragen).
+B, 01 en 04 gooien de vijand in de lucht voor een luchtcombo. Jonas besliste op 17 dec 2026 dat launchers en luchtcombo's in de game komen. Hoe ze in het freeflow-systeem passen, is een open vraag in de [projectomschrijving](../projectomschrijving.md#open-vragen).
 
 ## Wat hiervan met Kimodo kan
 

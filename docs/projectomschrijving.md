@@ -85,6 +85,7 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 - **Combo-teller**: elke opeenvolgende treffer verhoogt de teller. Een geraakte slag of een miss reset hem.
 - **Speciale moves**: bij een bepaalde combo-waarde komen speciale takedowns vrij die een vijand meteen uitschakelen.
 - **Grondtakedowns**: een neergeslagen vijand kan definitief uitgeschakeld worden voor hij weer rechtstaat.
+- **Launchers en luchtcombo's** (ontwerpkeuze, 17 dec 2026): sommige aanvallen gooien een vijand in de lucht, waarna de speler hem daar verder kan raken. De voorbeelden staan in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md). Hoe dit in het freeflow-systeem past, is een open vraag.
 - **Hit-impact**: korte hitstop, knockback, camera-shake en geluid maken elke treffer voelbaar.
 
 ### Vijandgedrag dat het systeem leesbaar houdt
@@ -274,5 +275,6 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
 - [ ] Hoe opent de speler een gevecht van ver? De eerste slag raakt van ver zonder dat de hand de vijand zichtbaar raakt (Jonas, 16 dec 2026). Zijn voorstel: een aparte openingsaanval voor lange afstand (superman punch of springende trap), of eerst een beweging naar de vijand toe en dan de eerste stoot. Te bekijken bij fase 3; nu wordt er niet aan gewerkt.
-- [ ] Komen er launchers en luchtcombo's? Drie aanvallen uit Jonas' [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo (17 dec 2026). Het freeflow-ontwerp kent dat nog niet.
+- [x] Komen er launchers en luchtcombo's? Ja (Jonas, 17 dec 2026). Drie aanvallen uit zijn [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo.
+- [ ] Hoe passen launchers en luchtcombo's in het freeflow-systeem? Nog te kiezen: welke invoer een launcher start, hoe lang een vijand in de lucht blijft en wat de andere vijanden intussen doen, of de combo-teller doorloopt, en in welke fase het komt. Voorstel: fase 5, samen met de speciale moves.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).

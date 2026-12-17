@@ -28,7 +28,12 @@ Kern:
 ## Projectomschrijving (notitie bijwerken)
 
 - "Uiterlijk en stijl": nieuwe alinea over de referentie voor handstralen.
-- "Open vragen": nieuwe vraag "Komen er launchers en luchtcombo's?"
+- "Kernmechanieken": nieuw punt "Launchers en luchtcombo's" (ontwerpkeuze, 17 dec 2026).
+- "Open vragen": "Komen er launchers en luchtcombo's?" is beantwoord met ja (Jonas, 17 dec 2026). Nieuwe open vraag: hoe passen ze in het freeflow-systeem (invoer, tijd in de lucht, combo-teller, fase)? Voorstel: fase 5.
+
+## Beslissingen (nieuwe ingang)
+
+17 dec 2026: launchers en luchtcombo's komen in de game (Jonas). De uitwerking ligt nog open.
 
 ## Kimodo prompten (notitie bijwerken)
 
