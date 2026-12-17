@@ -1,0 +1,47 @@
+[
+  {"id": "P0a", "text": "A person punches hard with the left fist.", "note": "De zin die nu in de combo staat"},
+  {"id": "P0b", "text": "A person punches hard with the left fist.", "take": 1, "note": "Dezelfde invoer een tweede keer"},
+
+  {"id": "P1a", "text": "A person throws a straight punch with their left arm.", "note": "Basiszin voor P1 tot P3"},
+  {"id": "P1b", "text": "A person in a fighting stance throws a straight punch with their left arm.", "note": "Met beginhouding"},
+  {"id": "P1c", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "note": "Met begin- en eindhouding en bijwoord"},
+
+  {"id": "P2a", "text": "A person quickly throws a straight punch with their left arm."},
+  {"id": "P2b", "text": "A person swiftly throws a straight punch with their left arm."},
+  {"id": "P2c", "text": "A person aggressively throws a straight punch with their left arm."},
+  {"id": "P2d", "text": "A person ruthlessly throws a straight punch with their left arm."},
+
+  {"id": "P3a", "text": "An angry person throws a straight punch with their left arm."},
+
+  {"id": "P4a", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "overrides": {"CfgTextWeight": 3.5}},
+  {"id": "P4b", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "overrides": {"CfgTextWeight": 5.0}},
+
+  {"id": "P5a", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "duration": 2.0},
+  {"id": "P5b", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "duration": 4.0},
+
+  {"id": "P6a", "text": "A person steps forward and then throws a straight punch with their left arm.", "note": "Twee gedragingen in één zin, 3 s"},
+  {"id": "P6b", "text": "A person steps forward and then throws a straight punch with their left arm.", "duration": 4.0, "note": "Dezelfde zin, 4 s"},
+  {"id": "P6c", "texts": ["A person steps forward.", "A person throws a straight punch with their left arm."], "switch_seconds": 2.0, "duration": 4.0, "note": "Twee beschrijvingen met een sleutel op 2 s"},
+
+  {"id": "P7", "text": "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance.", "variations": 8, "note": "Acht versies van dezelfde zin"},
+
+  {"id": "P8a", "text": "A person gets hit on the right shoulder and staggers back.", "note": "Geraakt worden"},
+  {"id": "P8b", "text": "A person standing upright suddenly collapses backward and lands on their back.", "note": "Neervallen"},
+  {"id": "P8c", "text": "A person lying flat on the ground slowly stands up.", "note": "Opstaan"},
+  {"id": "P8d", "text": "An injured person slowly walks forward with a limp, dragging their right leg.", "note": "Gang op level 1"},
+  {"id": "P8e", "text": "A tired person walks forward unsteadily with an uneven gait at a slow pace.", "note": "Gang op level 1, zwaarder"},
+  {"id": "P8f", "text": "A person standing in a combat stance quickly dodges backward and stands in a combat stance again.", "note": "Ontwijken"},
+  {"id": "P8g", "text": "A person in a fighting stance quickly kicks forward with their right leg and stands in a fighting stance again.", "note": "Trap"},
+  {"id": "P8h", "text": "A person runs forward, jumps and quickly delivers a punch with their right arm in the air.", "note": "Openingsaanval van ver"},
+  {"id": "P8i", "text": "A person stands in a fighting stance, shifting their weight from one foot to the other.", "note": "Gevechtshouding"},
+
+  {"id": "V1", "text": "A person in a fighting stance steps forward and aggressively throws a hook punch with their right arm, turning their whole body to the left.", "note": "Rechtse hoek die doordraait"},
+  {"id": "V2", "text": "A person in a fighting stance quickly drops into a crouching stance and then stands back up.", "note": "Bukken onder een aanval"},
+  {"id": "V3", "text": "A person in a crouching stance jumps straight up and lands in a forward lunge, swinging their right arm downward.", "note": "Opspringen en neerkomen met een slag"},
+  {"id": "V4", "text": "A person in a forward lunge quickly swings their right arm out to the right side.", "note": "Armzwaai opzij uit een lage uitval"},
+  {"id": "V5", "text": "A person quickly raises their left forearm in front of their face and staggers back.", "note": "Blok met de onderarm"},
+  {"id": "V6", "text": "A person in a crouching stance quickly spins over their left shoulder and stands up in a fighting stance.", "note": "Laag wegdraaien"},
+  {"id": "V7", "text": "A person in a wide stance aggressively thrusts their right arm forward with an open palm and holds it there.", "note": "Arm strekken en houden"},
+  {"id": "V8", "text": "A person raises their arms out to the sides and quickly spins around in a circular motion.", "note": "Volle draai met gespreide armen"},
+  {"id": "V9", "text": "A person raises their right arm overhead and forcefully swings it down in front of them.", "note": "Zware slag van boven"}
+]
