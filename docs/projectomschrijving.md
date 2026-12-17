@@ -51,6 +51,10 @@ Jonas haalt de inspiratie uit gepantserde superhelden zoals Iron Man, maar het o
 - **Stuwraketten in de voeten** voor dash en salto op hogere levels, met Rocket Thruster Exhaust FX (Fab-bibliotheek).
 - **Eigen kleurenpalet**, dus geen rood met goud.
 
+Voor beweging en ritme gaf Jonas op 17 dec 2026 een video met de vechtscènes van Iron Man op, met het gevecht rug aan rug uit Iron Man 2 (2:37 tot 3:02) als favoriet. De bewegingen staan beschreven in [`referenties/vechtreferentie-iron-man.md`](referenties/vechtreferentie-iron-man.md), met wat we ervan nemen per fase. Ook hier geldt: de beweging is inspiratie, het ontwerp blijft eigen.
+
+Voor de handstralen gaf Jonas dezelfde dag eigen referentiemateriaal: een stoot naar de buik die overgaat in een straal van dichtbij (met timing, 0,8 seconden), vier finishers en zes concepten waarin de stralen deel zijn van de beweging. De hand raakt de vijand niet; ze vuurt op ongeveer 30 cm. Alles staat in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md), met wat we ervan nemen per fase.
+
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
 ## Klassen
@@ -81,7 +85,24 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 - **Combo-teller**: elke opeenvolgende treffer verhoogt de teller. Een geraakte slag of een miss reset hem.
 - **Speciale moves**: bij een bepaalde combo-waarde komen speciale takedowns vrij die een vijand meteen uitschakelen.
 - **Grondtakedowns**: een neergeslagen vijand kan definitief uitgeschakeld worden voor hij weer rechtstaat.
+- **Launchers en luchtcombo's** (ontwerpkeuze, 17 dec 2026): sommige aanvallen gooien een vijand in de lucht, waarna de speler hem daar verder kan raken. De voorbeelden staan in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md). Hoe dit in het freeflow-systeem past, is een open vraag.
 - **Hit-impact**: korte hitstop, knockback, camera-shake en geluid maken elke treffer voelbaar.
+
+### Principes voor beweging en gevoel (Jonas, 17 dec 2026)
+
+Deze zeven punten gelden voor elke fase. Wie een aanval, een ontwijking of een reactie bouwt of kiest, toetst ze eraan.
+
+| Principe | Wat dat betekent voor de bouw |
+|---|---|
+| Geen terugkeer naar idle tussen opeenvolgende aanvallen | Een aanval eindigt op haar doorzwaai. Het combovenster opent daar, voor het personage terug naar zijn houding gaat. De terugkeer naar idle speelt alleen als er geen volgende aanval komt |
+| Het hoofd draait alvast naar de volgende tegenstander | Hoofd en nek kijken tijdens de lopende aanval naar het volgende doelwit van de doelselectie. Dat gebeurt in het spel zelf, bovenop de animatie |
+| De heupen initiëren krachtige aanvallen | In een zware aanval draaien de heupen voor de arm of het been versnelt. Een animatie waarin alleen de arm beweegt, is geen zware aanval |
+| Ontwijkingen gaan rechtstreeks over in tegenaanvallen | Een ontwijking eindigt in een houding waaruit een aanval kan starten, en de counter start uit de ontwijking zonder idle ertussen |
+| De handstralen vuren ongeveer 30 cm voor lichamelijk contact | De hand raakt de vijand niet. Motion Warping stopt verder van het doelwit en het raakvenster ligt voor de hand |
+| De robot beweegt atletisch, met korte mechanische versnellingen | Snelle, korte versnellingen in de slag zelf, met rustiger stukken ertussen. Dit is het eindbeeld van de progressie: op level 1 is het personage nog traag en gebroken |
+| De camera komt dichterbij tijdens bijzondere finishers | Alleen bij speciale takedowns en finishers, zodat het een beloning blijft |
+
+De taakverdeling die Jonas daarbij koos: Kimodo (Guided Animation) maakt de bewegingen van het lichaam. De energie-effecten, de reacties op een treffer en de camerabewegingen worden apart in Unreal uitgewerkt. Hoe je een beweging voor Kimodo beschrijft, staat in [`referenties/kimodo-prompting.md`](referenties/kimodo-prompting.md).
 
 ### Vijandgedrag dat het systeem leesbaar houdt
 
@@ -157,7 +178,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
-- **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt. De proef met Guided Animation liep op 16 dec 2026 ([spec en verslag](specs/kimodo-proef.md)): het draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Kimodo maakt geloofwaardige bewegingen van mensen, maar geen aanvallen met de snelheid en de uitval van een freeflow-game: de stap vooruit voegt ons script toe. Het is daarom het meest geschikt voor reacties, vallen en de gang per robotniveau, en voor aanvallen een ruwe basis.
+- **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt. De proef met Guided Animation liep op 16 dec 2026 ([spec en verslag](specs/kimodo-proef.md)): het draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Kimodo maakt geloofwaardige bewegingen van mensen, maar geen aanvallen met de snelheid en de uitval van een freeflow-game: de stap vooruit voegt ons script toe. Het is daarom het meest geschikt voor reacties, vallen en de gang per robotniveau, en voor aanvallen een ruwe basis. Hoe je de beschrijving voor Kimodo schrijft, staat sinds 17 dec 2026 in [`referenties/kimodo-prompting.md`](referenties/kimodo-prompting.md); de regels voor aanvallen daarin zijn nog niet gemeten.
 - **Bestaande animaties** blijven bruikbaar: de aanvallen en reacties uit de Third Person-template (fase 2 begint ermee), packs uit Jonas' Fab-bibliotheek, Mixamo en Epic's Game Animation Sample Project. Een animatie vervangen is één regel in de moveset, dus de code wacht niet op de keuze.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)
@@ -283,4 +304,6 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welk platform eerst: pc of console?
 - [x] Hoe opent de speler een gevecht van ver? Met een aparte openingsaanval voor lange afstand, zoals Jonas voorstelde (16 dec 2026): een sprong die landt in een rechtse hoek, vanaf 300 cm (fase 3, 17 dec 2026, zie [spec](specs/fase-3-doelselectie.md#de-openingsaanval)). Jonas moet ze nog spelen en zeggen of ze goed voelt.
 - [ ] Voelt de openingsaanval goed, of komt er een springende trap of een animatie uit een pack of van Kimodo in de plaats? En krijgt het gekozen doelwit een markering (Hyper Outliner uit de Fab-bibliotheek)?
+- [x] Komen er launchers en luchtcombo's? Ja (Jonas, 17 dec 2026). Drie aanvallen uit zijn [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo.
+- [ ] Hoe passen launchers en luchtcombo's in het freeflow-systeem? Nog te kiezen: welke invoer een launcher start, hoe lang een vijand in de lucht blijft en wat de andere vijanden intussen doen, of de combo-teller doorloopt, en in welke fase het komt. Voorstel: fase 5, samen met de speciale moves.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).
