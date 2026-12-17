@@ -40,7 +40,8 @@ public:
 	URRCombatComponent();
 
 	/**
-	 * Start de volgende aanval van de combo als dat nu mag, op het dichtste doelwit binnen bereik, en warpt ernaartoe.
+	 * Start de volgende aanval van de combo als dat nu mag, op het doelwit in de stickrichting (zonder stick het dichtste
+	 * binnen bereik), en warpt ernaartoe. Zonder doelwit en met de stick in een richting draait het personage eerst naar de stick.
 	 * Mag: het personage is vrij en op de grond, of het combovenster van de lopende aanval staat open.
 	 * Onthoudt niets: lukt het niet, dan gebeurt er niets.
 	 * @return true als de aanval gestart is.
@@ -87,6 +88,15 @@ public:
 	float GetAttackStandOffDistance() const { return AttackStandOffDistance; }
 	float GetInputBufferDuration() const { return InputBufferDuration; }
 	float GetComboResetDelay() const { return ComboResetDelay; }
+	float GetTargetConeHalfAngle() const { return TargetConeHalfAngle; }
+	float GetTargetAngleWeight() const { return TargetAngleWeight; }
+	float GetTargetDistanceWeight() const { return TargetDistanceWeight; }
+
+	/**
+	 * De stickrichting zoals de doelkeuze ze leest: de bewegingsinvoer van deze frame, en is die (bijna) nul, die van de
+	 * vorige frame. Horizontaal en niet genormaliseerd; nul als de speler niet stuurt.
+	 */
+	FVector GetAttackDirection() const;
 
 	/**
 	 * Door URRAnimNotifyState_ComboWindow: het combovenster van de montage-instantie MontageInstanceID opent of sluit.
@@ -146,6 +156,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Combo", meta = (ClampMin = "0.0", Units = "s"))
 	float ComboResetDelay = 0.4f;
 
+	/** Halve openingshoek (graden) van de kegel rond de stickrichting waarin een doelwit moet liggen. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Targeting", meta = (ClampMin = "1.0", ClampMax = "180.0", Units = "Degrees"))
+	float TargetConeHalfAngle = 60.f;
+
+	/** Gewicht van de hoek met de stickrichting in de score van een doelwit. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Targeting", meta = (ClampMin = "0.0"))
+	float TargetAngleWeight = 1.f;
+
+	/** Gewicht van de afstand tot het doelwit in zijn score. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Targeting", meta = (ClampMin = "0.0"))
+	float TargetDistanceWeight = 0.5f;
+
 private:
 	/** Een open raakvenster: het bot dat het volgt en waar dat bot bij de vorige sweep was. */
 	struct FHitWindow
@@ -156,8 +178,14 @@ private:
 		FVector LastLocation = FVector::ZeroVector;
 	};
 
-	/** Dichtste doelwit binnen bereik, of null. */
-	AActor* FindAttackTarget() const;
+	/**
+	 * Het doelwit voor een aanval in de stickrichting Direction (nul: het dichtste), of null. Wie niet in zicht staat,
+	 * telt niet.
+	 */
+	AActor* FindAttackTarget(const FVector& Direction) const;
+
+	/** True als niets dat het zicht blokkeert tussen het midden van de aanvaller en TargetLocation staat. Pawns en doelwitten tellen niet. */
+	bool HasLineOfSight(const FVector& TargetLocation) const;
 
 	/** Sweept het raakvenster van zijn vorige plek naar de huidige plek van het bot, en geeft de treffers door. */
 	void SweepHitWindow(FHitWindow& Window);
@@ -169,8 +197,8 @@ private:
 	void ForceBoneRefresh();
 	void RestoreBoneRefresh();
 
-	/** Zet het warp target voor de aanval, of haalt het weg als er geen doelwit is. */
-	void UpdateWarpTarget(const AActor* Target);
+	/** Zet het warp target voor de aanval op StandOffDistance van het doelwit, of haalt het weg als er geen doelwit is. */
+	void UpdateWarpTarget(const AActor* Target, float StandOffDistance);
 
 	/** True als de montage-instantie van de lopende aanval nog speelt en niet uitfaadt. */
 	bool IsAttackMontagePlaying(const UAnimInstance& AnimInstance) const;

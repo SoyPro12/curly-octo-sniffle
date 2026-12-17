@@ -6,13 +6,19 @@
 
 class UAnimMontage;
 
-/** Wat een aanval over de toestand weet wanneer hij gekozen wordt. Fase 3 voegt de hoek naar het doelwit toe. */
+/** Wat een aanval over de toestand weet wanneer hij gekozen wordt. */
 struct FRRAttackContext
 {
 	bool bHasTarget = false;
 
 	/** Horizontale afstand (cm) tot het doelwit. Telt alleen als er een doelwit is. */
 	float TargetDistance = 0.f;
+
+	/**
+	 * Horizontale hoek (graden, 0 tot 180) tussen de kijkrichting van de aanvaller en de richting naar het doelwit,
+	 * gemeten voor de aanval draait of warpt. Telt alleen als er een doelwit is.
+	 */
+	float TargetAngle = 0.f;
 };
 
 /** Wanneer een aanval mag spelen. Zonder grenzen past ze altijd. */
@@ -29,7 +35,18 @@ struct ROBOTROGUELITE_API FRRAttackConditions
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", Units = "cm"))
 	float MaxTargetDistance = 0.f;
 
-	/** True als de aanval in deze context mag spelen. Een afstandsgrens vraagt een doelwit. */
+	/**
+	 * Kleinste hoek (graden) tussen de kijkrichting van de aanvaller en de richting naar het doelwit.
+	 * Samen met MaxTargetAngle 0: geen hoekgrens.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", ClampMax = "180.0", Units = "Degrees"))
+	float MinTargetAngle = 0.f;
+
+	/** Grootste hoek (graden) tussen de kijkrichting van de aanvaller en de richting naar het doelwit. 0 betekent geen bovengrens. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", ClampMax = "180.0", Units = "Degrees"))
+	float MaxTargetAngle = 0.f;
+
+	/** True als de aanval in deze context mag spelen. Een afstands- of hoekgrens vraagt een doelwit; alle grenzen moeten kloppen. */
 	bool Matches(const FRRAttackContext& Context) const;
 };
 
@@ -48,6 +65,13 @@ struct ROBOTROGUELITE_API FRRAttackDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
 	FRRAttackConditions Conditions;
+
+	/**
+	 * Afstand (cm) tussen aanvaller en doelwit aan het einde van de warp van deze aanval.
+	 * 0: de AttackStandOffDistance van het combat-component.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", Units = "cm"))
+	float StandOffDistance = 0.f;
 };
 
 /** Eén plaats in de combo. Van de aanvallen speelt de eerste waarvan de voorwaarden kloppen; past er geen, dan de laatste. */

@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Pawn.h"
 #include "MotionWarpingComponent.h"
 #include "RobotRoguelite.h"
 #include "VisualLogger/VisualLogger.h"
@@ -96,13 +97,18 @@ bool URRCombatComponent::TryAttack()
 	const bool bComboContinues = bFollowUp || GetComboStep() != INDEX_NONE;
 	const int32 Step = RRCombo::ResolveComboStep(ComboStep, ActiveMoveset->GetNumSteps(), bComboContinues);
 
-	// Elke slag kiest opnieuw een doelwit, ook een vervolgslag.
-	AActor* Target = FindAttackTarget();
+	// Elke slag kiest opnieuw een doelwit, ook een vervolgslag, met de stickrichting van dit moment.
+	const FVector Direction = GetAttackDirection();
+	AActor* Target = FindAttackTarget(Direction);
 	FRRAttackContext Context;
 	if (const IRRCombatTarget* CombatTarget = Cast<IRRCombatTarget>(Target))
 	{
+		// Hoek en afstand van voor de draai en de warp: de aanval kiest op hoe het doelwit nu staat.
+		const FVector AttackerLocation = OwnerCharacter->GetActorLocation();
+		const FVector TargetLocation = CombatTarget->GetCombatTargetLocation();
 		Context.bHasTarget = true;
-		Context.TargetDistance = FVector::Dist2D(OwnerCharacter->GetActorLocation(), CombatTarget->GetCombatTargetLocation());
+		Context.TargetDistance = FVector::Dist2D(AttackerLocation, TargetLocation);
+		Context.TargetAngle = RRCombatTargeting::ComputeHorizontalAngle(AttackerLocation, OwnerCharacter->GetActorForwardVector(), TargetLocation);
 	}
 
 	const FRRAttackDefinition* Attack = ActiveMoveset->SelectAttack(Step, Context);
@@ -112,12 +118,26 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
+	// Zonder doelwit slaat het personage in de lucht, in de richting van de stick. Alleen de yaw draait, en voor de montage
+	// start, zodat haar root motion al in de nieuwe richting loopt. Zonder stick blijft de kijkrichting.
+	const FRotator RotationBeforeAttack = OwnerCharacter->GetActorRotation();
+	const bool bTurnToStick = !Target && !RRCombatTargeting::IsNeutralDirection(Direction);
+	if (bTurnToStick)
+	{
+		OwnerCharacter->SetActorRotation(FRotator(RotationBeforeAttack.Pitch, Direction.Rotation().Yaw, RotationBeforeAttack.Roll));
+	}
+
 	// Een nieuwe montage stopt de vorige, en de melding dat die uitfaadt komt dan binnen Montage_Play. Het volgnummer gaat
 	// daarom vooraf omhoog: die melding hoort dan bij de vorige aanval en sluit de vervolgslag niet af.
 	const uint32 PreviousSerial = AttackSerial;
 	++AttackSerial;
 	if (AnimInstance->Montage_Play(Montage) <= 0.f)
 	{
+		// Er start geen aanval, dus ook geen draai.
+		if (bTurnToStick)
+		{
+			OwnerCharacter->SetActorRotation(RotationBeforeAttack);
+		}
 		// Meestal stopt Montage_Play niets als de montage niet kan spelen, en loopt de vorige aanval gewoon door.
 		// Breekt een handler van de vorige montage de AnimInstance af, dan kan die al gestopt zijn zonder dat haar
 		// melding telde; de controle op IsAttackMontagePlaying bovenaan maakt het personage dan bij de volgende poging vrij.
@@ -135,7 +155,7 @@ bool URRCombatComponent::TryAttack()
 	bComboWindowOpen = false;
 	CombatState = ERRCombatState::Attacking;
 	InputBuffer.Clear();
-	UpdateWarpTarget(Target);
+	UpdateWarpTarget(Target, Attack->StandOffDistance > 0.f ? Attack->StandOffDistance : AttackStandOffDistance);
 
 	// Elke slag begint met een lege lijst geraakte doelwitten. Een raakvenster van de vorige slag telt niet meer.
 	CloseAllHitWindows(TEXT("een nieuwe slag begint"));
@@ -148,7 +168,7 @@ bool URRCombatComponent::TryAttack()
 	FOnMontageEnded Ended = FOnMontageEnded::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial);
 	AnimInstance->Montage_SetEndDelegate(Ended, Montage);
 
-	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Aanval stap %d%s: %s, doelwit %s"), Step, bFollowUp ? TEXT(" (vervolgslag)") : TEXT(""), *GetNameSafe(Montage), *GetNameSafe(Target));
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Aanval stap %d%s: %s, doelwit %s, hoek %.0f graden%s"), Step, bFollowUp ? TEXT(" (vervolgslag)") : TEXT(""), *GetNameSafe(Montage), *GetNameSafe(Target), Context.TargetAngle, bTurnToStick ? TEXT(", draait naar de stick") : TEXT(""));
 	UE_VLOG_WORLDTEXT(GetOwner(), LogRRCombat, Log, OwnerCharacter->GetActorLocation() + FVector(0.0, 0.0, 120.0), FColor::Orange, TEXT("Stap %d"), Step);
 	return true;
 }
@@ -367,7 +387,24 @@ void URRCombatComponent::RestoreBoneRefresh()
 	}
 }
 
-AActor* URRCombatComponent::FindAttackTarget() const
+FVector URRCombatComponent::GetAttackDirection() const
+{
+	if (!OwnerCharacter)
+	{
+		return FVector::ZeroVector;
+	}
+
+	// De invoer van deze frame. Een druk kan voor de bewegingsinvoer van dezelfde frame verwerkt worden; dan telt die van
+	// de vorige frame. De pawn zet beide vanzelf op nul als de stick los is.
+	FVector Input = OwnerCharacter->GetPendingMovementInputVector();
+	if (RRCombatTargeting::IsNeutralDirection(Input))
+	{
+		Input = OwnerCharacter->GetLastMovementInputVector();
+	}
+	return FVector(Input.X, Input.Y, 0.0);
+}
+
+AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
 {
 	const UWorld* World = GetWorld();
 	if (!World || !OwnerCharacter)
@@ -378,7 +415,7 @@ AActor* URRCombatComponent::FindAttackTarget() const
 	const FVector Origin = OwnerCharacter->GetActorLocation();
 
 	// Doelwitten botsen als pawn: de dummy nu, vijanden en klonen later.
-	// De bol is een ruwe voorselectie; SelectNearestTarget past daarna de echte grenzen toe.
+	// De bol is een ruwe voorselectie; SelectTargetInDirection past daarna de echte grenzen toe.
 	TArray<FOverlapResult> Overlaps;
 	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RRFindAttackTarget), false, OwnerCharacter);
 	World->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(MaxWarpDistance), QueryParams);
@@ -389,18 +426,115 @@ AActor* URRCombatComponent::FindAttackTarget() const
 	{
 		AActor* Actor = Overlap.GetActor();
 		const IRRCombatTarget* CombatTarget = Cast<IRRCombatTarget>(Actor);
-		if (CombatTarget && CombatTarget->CanBeTargetedBy(*OwnerCharacter) && !Candidates.Contains(Actor))
+		if (!CombatTarget || !CombatTarget->CanBeTargetedBy(*OwnerCharacter) || Candidates.Contains(Actor))
 		{
-			Candidates.Add(Actor);
-			CandidateLocations.Add(CombatTarget->GetCombatTargetLocation());
+			continue;
 		}
+
+		// Een doelwit achter een muur is geen kandidaat.
+		const FVector TargetLocation = CombatTarget->GetCombatTargetLocation();
+		if (!HasLineOfSight(TargetLocation))
+		{
+			UE_VLOG_SEGMENT(GetOwner(), LogRRCombat, Verbose, Origin, TargetLocation, FColor::Silver, TEXT("Geen zicht: %s"), *GetNameSafe(Actor));
+			continue;
+		}
+
+		Candidates.Add(Actor);
+		CandidateLocations.Add(TargetLocation);
 	}
 
-	const int32 BestIndex = RRCombatTargeting::SelectNearestTarget(Origin, CandidateLocations, MaxWarpDistance, MaxTargetHeightDifference);
+	RRCombatTargeting::FTargetSelectionSettings Settings;
+	Settings.MaxDistance = MaxWarpDistance;
+	Settings.MaxHeightDifference = MaxTargetHeightDifference;
+	Settings.ConeHalfAngle = TargetConeHalfAngle;
+	Settings.AngleWeight = TargetAngleWeight;
+	Settings.DistanceWeight = TargetDistanceWeight;
+
+	const int32 BestIndex = RRCombatTargeting::SelectTargetInDirection(Origin, Direction, CandidateLocations, Settings);
+
+#if ENABLE_VISUAL_LOG
+	// De keuze in de Visual Logger: de stickrichting, elke kandidaat met zijn score (of waarom hij afvalt) en het doelwit.
+	if (FVisualLogger::IsRecording())
+	{
+		const bool bNeutral = RRCombatTargeting::IsNeutralDirection(Direction);
+		if (bNeutral)
+		{
+			UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Doelkeuze: stick neutraal, het dichtste van %d kandidaten"), Candidates.Num());
+		}
+		else
+		{
+			const FVector StickEnd = Origin + Direction.GetSafeNormal2D() * 150.0;
+			UE_VLOG_ARROW(GetOwner(), LogRRCombat, Log, Origin, StickEnd, FColor::Cyan, TEXT("Stick"));
+			UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Doelkeuze: stick naar %.0f graden, kegel %.0f graden, %d kandidaten"), Direction.Rotation().Yaw, TargetConeHalfAngle, Candidates.Num());
+		}
+
+		for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+		{
+			const FVector& Location = CandidateLocations[Index];
+			const double Distance = FVector::Dist2D(Origin, Location);
+			const FColor Color = Index == BestIndex ? FColor::Green : FColor::Yellow;
+			if (bNeutral)
+			{
+				UE_VLOG_SEGMENT(GetOwner(), LogRRCombat, Log, Origin, Location, Color, TEXT("%s: %.0f cm"), *GetNameSafe(Candidates[Index]), Distance);
+				continue;
+			}
+
+			const TOptional<double> Score = RRCombatTargeting::ScoreTargetInDirection(Origin, Direction, Location, Settings);
+			const double Angle = RRCombatTargeting::ComputeHorizontalAngle(Origin, Direction, Location);
+			if (Score.IsSet())
+			{
+				UE_VLOG_SEGMENT(GetOwner(), LogRRCombat, Log, Origin, Location, Color, TEXT("%s: score %.2f (%.0f graden, %.0f cm)"), *GetNameSafe(Candidates[Index]), Score.GetValue(), Angle, Distance);
+			}
+			else
+			{
+				UE_VLOG_SEGMENT(GetOwner(), LogRRCombat, Log, Origin, Location, FColor::Silver, TEXT("%s: buiten kegel of bereik (%.0f graden, %.0f cm)"), *GetNameSafe(Candidates[Index]), Angle, Distance);
+			}
+		}
+
+		UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Doelkeuze: %s"), Candidates.IsValidIndex(BestIndex) ? *GetNameSafe(Candidates[BestIndex]) : TEXT("geen doelwit"));
+	}
+#endif
+
 	return Candidates.IsValidIndex(BestIndex) ? Candidates[BestIndex] : nullptr;
 }
 
-void URRCombatComponent::UpdateWarpTarget(const AActor* Target)
+bool URRCombatComponent::HasLineOfSight(const FVector& TargetLocation) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !OwnerCharacter)
+	{
+		return false;
+	}
+
+	// Pawns en doelwitten (de aanvaller, het doelwit zelf, andere doelwitten en omstaanders) houden het zicht niet tegen.
+	// Raakt de lijn er een, dan loopt ze opnieuw zonder die actor. Na MaxPassedActors zulke actors geldt de lijn als geblokkeerd.
+	constexpr int32 MaxPassedActors = 8;
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RRAttackLineOfSight), false, OwnerCharacter);
+	const FVector Start = OwnerCharacter->GetActorLocation();
+	for (int32 Passed = 0; Passed <= MaxPassedActors; ++Passed)
+	{
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, Start, TargetLocation, ECC_Visibility, QueryParams))
+		{
+			return true;
+		}
+
+		const AActor* HitActor = Hit.GetActor();
+		const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+		const bool bPassesThrough = HitActor
+			&& (HitActor->IsA<APawn>() || HitActor->Implements<URRCombatTarget>() || (HitComponent && HitComponent->GetCollisionObjectType() == ECC_Pawn));
+		if (!bPassesThrough)
+		{
+			UE_VLOG_LOCATION(GetOwner(), LogRRCombat, Verbose, Hit.ImpactPoint, 8.f, FColor::Silver, TEXT("Zicht geblokkeerd door %s"), *GetNameSafe(HitActor));
+			return false;
+		}
+		QueryParams.AddIgnoredActor(HitActor);
+	}
+
+	return false;
+}
+
+void URRCombatComponent::UpdateWarpTarget(const AActor* Target, float StandOffDistance)
 {
 	if (!MotionWarping || !OwnerCharacter)
 	{
@@ -418,7 +552,7 @@ void URRCombatComponent::UpdateWarpTarget(const AActor* Target)
 		OwnerCharacter->GetActorLocation(),
 		OwnerCharacter->GetActorRotation(),
 		CombatTarget->GetCombatTargetLocation(),
-		AttackStandOffDistance);
+		StandOffDistance);
 
 	MotionWarping->AddOrUpdateWarpTargetFromLocationAndRotation(AttackWarpTargetName, WarpPoint.Location, WarpPoint.Rotation);
 }
@@ -454,7 +588,7 @@ void URRCombatComponent::HandleAttackMontageFinished(UAnimMontage* Montage, bool
 
 void URRCombatComponent::FinishAttack()
 {
-	UpdateWarpTarget(nullptr);
+	UpdateWarpTarget(nullptr, AttackStandOffDistance);
 	CurrentTarget = nullptr;
 	CombatState = ERRCombatState::Free;
 	CurrentAttackMontage = nullptr;

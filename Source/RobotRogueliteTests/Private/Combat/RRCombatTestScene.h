@@ -160,6 +160,35 @@ namespace RRCombatTest
 	 */
 	bool AttackChoiceByTargetDistance(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
+	// Fase 3: doelselectie met de stick. De test zet de stick met AddMovementInput vlak voor de druk.
+
+	/**
+	 * Twee poppen links en rechts, de linkse dichter. Neutraal kiest de dichtste; de stick kiest de pop in zijn richting,
+	 * ook de verre; een stick naar geen van beide kiest niets. GetAttackDirection leest de stick en vergeet hem na een frame.
+	 */
+	bool AttackStickPicksTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Stick naar een kant zonder pop: het personage draait (alleen de yaw) naar de stick en slaat zonder doelwit en zonder warp. */
+	bool AttackStickWithoutTargetTurns(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een muur tussen het personage en de dichtste pop sluit die pop uit, ook met de stick ernaar. Een omstaander, een
+	 * doelwit dat weigert en een verslagen BP_TrainingDummy in de lijn houden het zicht niet tegen.
+	 */
+	bool AttackLineOfSight(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Midden in de combo de stick naar de andere pop: de vervolgslag gaat naar die pop. */
+	bool AttackStickSwitchesTargetMidCombo(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een aanval met een eigen StandOffDistance eindigt op die afstand van de pop; met 0 op AttackStandOffDistance. */
+	bool AttackStandOffPerAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een stap met een aanval voor doelwitten achter het personage (MinTargetAngle) en daaronder de algemene. Een pop achter
+	 * krijgt de eerste, een pop voor en een aanval zonder doelwit krijgen de algemene. De hoek is die van voor de warp.
+	 */
+	bool AttackChoiceByTargetAngle(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
 	// Fase 2: hitdetectie. De scenario's zetten zelf een raakvenster in een kopie van de aanvalsmontage.
 
 	/**
