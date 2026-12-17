@@ -158,6 +158,8 @@ Alles via scripts in `Tools/EditorScripts/`, herhaalbaar, zonder editorvenster (
 
 - Zonder wereld: `SelectTargetInDirection`, `Matches` met hoek.
 - In een testwereld, op beide personages (Animation Blueprint en UAF-proef): de scenario's van taak 1 en taak 3.
+- Stand op 17 dec 2026: 100 Automation Tests, alle groen (78 voor fase 3, 22 erbij). Per personage erbij: `StickPicksTarget`, `StickWithoutTargetTurns`, `LineOfSightExcludesTarget`, `StickSwitchesTargetMidCombo`, `StandOffPerAttack`, `AttackChoiceByTargetAngle`, `BufferedPressReadsStickAtStart`, `RealOpenerConnects`, `RealOpenerNotFromClose` en `RealStickPicksDummy`; zonder wereld `Targeting.SelectTargetInDirection` en `Moveset.ConditionsMatchAngle`.
+- Gemeten op de echte assets: de openingsaanval raakt van 300, 450 en 600 cm op 0,717 s; de aanvaller staat dan 0,6 tot 1,5 cm van zijn eindplek en eindigt op 110,0 cm van de pop. Van 150 cm speelt `AM_Attack_01`. Met vier poppen raakt de slag telkens alleen de pop waar de stick naar wijst.
 - In de editor (Jonas): in `Lvl_ThirdPerson` met de stick tussen de vier poppen wisselen, en van ver openen. Voelt de sprong goed, raakt de vuist zichtbaar?
 
 ## Ontwerpkeuzes en bekende grenzen
