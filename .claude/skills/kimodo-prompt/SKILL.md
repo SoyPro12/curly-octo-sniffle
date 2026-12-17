@@ -27,10 +27,11 @@ Eén Engelse zin, tegenwoordige tijd, 8 tot 20 woorden, die begint met "A person
 - Eén gedrag, hoogstens twee.
 - "their" voor het lichaam: "with their right arm".
 - Stijl in het onderwerp ("An injured person") of in een bijwoord ("quickly", "aggressively", "unsteadily").
-- Beschrijf alleen wat het lichaam doet. Geen getallen, voorwerpen, tegenstanders, namen, vliegen of stralen.
+- Beschrijf alleen wat het lichaam doet. Geen getallen, voorwerpen, tegenstanders, namen, vliegen of stralen. Energie-effecten, de reactie op een treffer en de camera worden apart in Unreal gemaakt (keuze van Jonas, 17 dec 2026).
+- Een slag in een combo eindigt op de doorzwaai: knip het bereik af voor de terugkeer naar de houding. Voor een zware aanval zetten de heupen in ("turning their whole body").
 - Zoek een twijfelwoord op in de trainingsannotaties. "Duck" is daar een danspas en "block" gaat over geluid.
 
-Voor een beweging uit een video: noteer beginhouding, actie en eindhouding, en vertaal dat naar één menselijk lichaam. Zie `docs/referenties/vechtreferentie-iron-man.md` voor een uitgewerkt voorbeeld.
+Voor een beweging uit een video: noteer beginhouding, actie en eindhouding, en vertaal dat naar één menselijk lichaam. Zie `docs/referenties/vechtreferentie-iron-man.md` en `docs/referenties/vechtreferentie-handstralen.md` voor uitgewerkte voorbeelden.
 
 ## Wat tekst niet oplost
 

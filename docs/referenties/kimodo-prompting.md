@@ -20,6 +20,29 @@ De regels voor aanvallen zijn nog niet gemeten. Het [testplan](#testplan) ondera
 6. Los afstand, plaats en exacte houding op met een pad, target transforms of een eindeffector, of in het script. Tekst kan dat niet. (gemeten)
 7. Zoek op lage kwaliteit met guidance aan, meet elke generatie met cijfers en maak alleen de winnaar op hoge kwaliteit. (gemeten)
 8. Verander eerst de zin of de duur. Een andere seed is de tweede poging. (officieel)
+9. Vraag Kimodo alleen de beweging van het lichaam. Energie-effecten, de reactie op een treffer en de camera worden apart in Unreal gemaakt. (keuze van Jonas, 17 dec 2026)
+
+## Wat Kimodo doet en wat Unreal doet
+
+Jonas legde op 17 dec 2026 vast wat hij belangrijk vindt voor de combat. De zeven principes staan in de [projectomschrijving](../projectomschrijving.md#principes-voor-beweging-en-gevoel-jonas-17-dec-2026). Kimodo levert daarin de bewegingen van het lichaam; de rest gebeurt in Unreal.
+
+| Onderdeel | Waar het gemaakt wordt |
+|---|---|
+| De beweging van het lichaam: aanval, ontwijking, gang, houding | Kimodo, daarna bijknippen en waar nodig bijwerken |
+| Energie-effecten: de handstraal, de flits, de schokgolf | Niagara, gestart door een notify in de montage |
+| De reactie op een treffer: wanneer, in welke richting, met hoeveel knockback en hitstop | Het combatsysteem in Unreal. De animatie van een wankelende of vallende vijand is een lichaamsbeweging en mag uit Kimodo komen; R1 tot R3 in het testplan meten of dat bruikbaar is |
+| De camera, ook het inzoomen bij een finisher | Unreal |
+| Het hoofd dat naar de volgende tegenstander kijkt | Een kijkrichting op hoofd en nek in het spel zelf. Kimodo weet niet waar een tegenstander staat |
+| De afstand tot het doelwit, ook de 30 cm van een handstraal | Motion Warping en het raakvenster |
+
+Wat de principes veranderen aan een prompt en aan wat we meten:
+
+| Principe | In de prompt | In de meting |
+|---|---|---|
+| Geen terugkeer naar idle tussen aanvallen | Laat een slag in een combo eindigen op de doorzwaai. Een eindhouding ("and returns to a fighting stance") mag in de zin staan als dat een betere slag geeft, maar het bereik dat je uitknipt stopt voor de terugkeer. Twee slagen na elkaar vraag je met twee beschrijvingen en een sleutel ertussen (P11) | Het bereik eindigt op de doorzwaai. Het stuk terug naar de houding wordt een eigen einde dat alleen zonder vervolg speelt |
+| De heupen initiëren krachtige aanvallen | "turning their whole body to the left", "twisting their whole body" | `hips_lead_s`: het moment waarop de heupen het snelst draaien, tegenover de piek van de hand. Positief betekent dat de heupen eerst gaan |
+| Ontwijkingen gaan over in tegenaanvallen | Ontwijking en aanval in één zin met "and then", of als twee beschrijvingen (P12) | De volgorde klopt, en het personage staat tussen de twee niet stil in zijn rusthouding |
+| Atletisch, met korte mechanische versnellingen | Bijwoorden als "quickly", "abruptly" en "suddenly". "Robot" en "mechanical" kent de data alleen als dans ("robot dance") | `strike_snap`: de pieksnelheid van de hand gedeeld door haar gemiddelde. De versnelling zelf kan ook in de montage, met een hogere afspeelsnelheid op de slag |
 
 ## Hoe Kimodo een zin leest
 
@@ -80,7 +103,9 @@ Woorden uit de openbare trainingsannotaties en uit de documentatie van NVIDIA. H
 
 Vechtwoorden die in de openbare set voorkomen: punch, hook punch, straight jab, kick, dodge, shadowboxing, swing, strike, thrusts their arm forward. "Uppercut" komt er niet in voor en "sword" twee keer. De openbare set bevat weinig gevechten (64 rijen met "punch" op 142 000). Het model in de plugin kreeg er meer, maar welke woorden daar werken, weten we pas na het testplan.
 
-Sommige woorden betekenen in de data iets anders dan je bedoelt. "Duck" is er de duck walk uit een dans, dus schrijf "drops into a crouching stance" als je bukken bedoelt. "Lunge" is de fitnessoefening ("performs a forward lunge with their right foot"), wat bruikbaar is voor een lage uitval. "Block" vonden we alleen in de zin van geluid buiten houden; beschrijf een blok daarom als beweging: "raises their left forearm in front of their face". Zoek een woord eerst op in de [annotaties](https://huggingface.co/datasets/nvidia/SEED-Timeline-Annotations) voor je erop bouwt.
+Sommige woorden betekenen in de data iets anders dan je bedoelt. "Duck" is er de duck walk uit een dans, dus schrijf "drops into a crouching stance" als je bukken bedoelt. "Lunge" is de fitnessoefening ("performs a forward lunge with their right foot"), wat bruikbaar is voor een lage uitval. "Block" vonden we alleen in de zin van geluid buiten houden; beschrijf een blok daarom als beweging: "raises their left forearm in front of their face". "Slide" is een danspas ("slides to their right twice") en "push" is een voorwerp wegduwen of opdrukken. "Dive", "somersault" en "shove" komen niet voor. Zoek een woord eerst op in de [annotaties](https://huggingface.co/datasets/nvidia/SEED-Timeline-Annotations) voor je erop bouwt.
+
+Woorden voor acrobatiek en reacties die wel voorkomen: "jumps backward", "does a back flip", "performs a forward flip", "leaps forward", "rolls on the ground to their side and then stands back up", "a kneeling person gets up", "spins their body to avoid bumping" en, voor iemand die weggeslagen wordt, "jumps in the air, spins, and falls down".
 
 ## Wat tekst niet kan
 
@@ -178,6 +203,29 @@ De bewegingen uit Jonas' [vechtreferentie](vechtreferentie-iron-man.md), vertaal
 
 V3 en V6 vragen twee gedragingen in één zin. Als de volgorde niet klopt, worden het twee beschrijvingen met een sleutel ertussen.
 
+## Testgevallen uit de handstraal-referentie
+
+De aanvallen uit Jonas' [referentie voor handstralen](vechtreferentie-handstralen.md), vertaald naar wat één lichaam doet. De straal en de vijand staan niet in de zin: dat zijn VFX en Motion Warping. Ze zijn nog niet gegenereerd.
+
+| Nr | Beweging | Zin | Maat |
+|---|---|---|---|
+| H1 | Repulsor Gut Strike | A person in a fighting stance steps forward and aggressively thrusts their right arm forward with an open palm, then quickly pulls it back. | Pieksnelheid van de rechterhand, hoogte van de hand bij de verste reik, tijd van aanzet tot piek |
+| H2 | A, Rotational Blast | A person quickly crouches, then steps into a forward lunge and thrusts their right arm forward, turning their whole body to the left. | Laagste bekkenhoogte, draai van de heupen, pieksnelheid van de hand |
+| H3 | B, Rising Repulsor | A person quickly drops into a crouching stance and then rises, thrusting their right arm upward in front of them. | Laagste bekkenhoogte, hoogste stand van de hand |
+| H4 | C, Spinning Repulsor | A person quickly spins over their left shoulder and ends in a wide stance, thrusting their right arm out to the right side. | Draai van de heupen, reik van de hand opzij |
+| H5 | D, Double Palm Overload | A person steps into a forward lunge and forcefully thrusts both arms forward with open palms. | Pieksnelheid van beide handen, bekkenhoogte, afstand vooruit |
+| H6 | 01, Slide Launcher | A person runs forward, drops to their knees and then thrusts their right arm upward. | Laagste bekkenhoogte, afstand vooruit, hoogste stand van de hand |
+| H7 | 02, Aerial Corkscrew | A person runs forward, jumps in the air, spins, and lands in a crouching stance. | Hoogste bekkenhoogte, draai van de heupen |
+| H8 | 03, Phantom Counter | A person quickly spins their body to avoid a hit and then thrusts their right arm out to the right side. | Draai van de heupen, reik van de hand opzij |
+| H9 | 04, Rising Shockwave | A person crouches down with one hand on the ground and then quickly stands up, thrusting their right arm upward. | Laagste stand van de hand en het bekken, hoogste stand van de hand |
+| H10 | 05, Repulsor Reversal | A person crosses their arms in front of their chest, then quickly thrusts both arms out to the sides in a wide stance. | Reik van beide handen opzij |
+| H11 | 06, Recoil Burst | A person quickly jumps backward while thrusting both arms forward and lands in a crouching stance. | Afstand achteruit, hoogste bekkenhoogte |
+| R1 | Vijand na de Gut Strike | A person gets hit in the stomach, bends forward and staggers back. | Laagste stand van het hoofd, afstand achteruit |
+| R2 | Vijand die weggeslagen wordt | A person in a fighting stance jumps in the air, spins, and falls down. | Hoogste bekkenhoogte, eindhoogte van het bekken |
+| R3 | Vijand na een zware finisher | A person gets hit hard, stumbles backward and falls on their back. | Afstand achteruit, eindhoogte van het bekken |
+
+De duik van 02 en het glijden van 01 staan er niet in, want die woorden kent de data niet. De zin vraagt het dichtste dat wel voorkomt.
+
 ## Testplan
 
 Elke proef verandert één ding tegenover de zin die nu in de combo staat. De maat is de pieksnelheid van de linkerhand, tenzij anders vermeld. Alles op `LowCfg`, seed 777, 3 seconden.
@@ -186,7 +234,7 @@ Elke proef verandert één ding tegenover de zin die nu in de combo staat. De ma
 |---|---|---|
 | P0 | Is de meting herhaalbaar? | De huidige zin twee keer genereren |
 | P1 | Helpt een begin- en eindhouding? | De huidige zin tegenover "A person in a fighting stance quickly throws a straight punch with their left arm and returns to a fighting stance." |
-| P2 | Welk woord geeft snelheid? | Dezelfde zin met quickly, swiftly, aggressively, ruthlessly en zonder bijwoord |
+| P2 | Welk woord geeft snelheid? | Dezelfde zin met quickly, swiftly, aggressively, ruthlessly, abruptly en zonder bijwoord |
 | P3 | Helpt een boos onderwerp? | "A person" tegenover "An angry person" |
 | P4 | Helpt meer gewicht op de tekst? | `CfgTextWeight` 2,0, 3,5 en 5,0 op de beste zin |
 | P5 | Helpt een kortere sectie? | 2, 3 en 4 seconden. Ook de tijd tot de piek meten |
@@ -194,8 +242,11 @@ Elke proef verandert één ding tegenover de zin die nu in de combo staat. De ma
 | P7 | Hoeveel verschilt een andere seed? | Acht versies van de beste zin (`NumVariations` 8). Is de spreiding groter dan het verschil tussen zinnen, dan loont kiezen uit versies meer dan sleutelen aan de zin |
 | P8 | Klopt het advies over reacties? | De zinnen voor geraakt worden, neervallen en de gang op level 1 |
 | P9 | De vechtreferentie | V1 tot V9 |
+| P10 | De handstraal-referentie | H1 tot H11 en R1 tot R3 |
+| P11 | Lukken twee slagen zonder terugkeer naar de houding? | "throws a straight punch with their left arm and then a hook punch with their right arm" in één zin, tegenover twee beschrijvingen met een sleutel op 1,5 s |
+| P12 | Gaat een ontwijking over in een tegenaanval? | "quickly dodges to the left and then throws a hook punch" in één zin, tegenover twee beschrijvingen met een sleutel op 2 s |
 
-Dat zijn ongeveer veertig generaties. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
+Dat zijn 55 generaties, samen 62 versies. Bij elke generatie meet het script ook `hips_lead_s` en `strike_snap`. De gevallen staan in `Tools/EditorScripts/kimodo_promptstudie_gevallen.json` en `Tools/EditorScripts/kimodo_promptstudie.py` draait en meet ze. Op lage kwaliteit duurt er één enkele seconden, plus 11 seconden per nieuwe zin op de laptop.
 
 ## Gemeten prompts
 

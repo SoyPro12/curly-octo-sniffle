@@ -80,4 +80,6 @@ Eén beeld per twee seconden. De tijden zijn afgerond en losse slagen kunnen ont
 
 Kimodo maakt bewegingen van één mens zonder voorwerpen. Vliegen, stralen, raketten en een tegenstander kent het model niet. Beschrijf daarom alleen wat het lichaam doet, in de stijl van [`kimodo-prompting.md`](kimodo-prompting.md). De stralen en vonken zijn VFX, de afstand tot het doelwit regelt Motion Warping.
 
+Jonas' eigen referentie voor aanvallen met handstralen staat in [`vechtreferentie-handstralen.md`](vechtreferentie-handstralen.md).
+
 De bewegingen uit het fragment staan als testgevallen in [`kimodo-prompting.md`](kimodo-prompting.md#testgevallen-uit-de-vechtreferentie), elk met een prompt en met wat we meten. Ze zijn nog niet gegenereerd.
