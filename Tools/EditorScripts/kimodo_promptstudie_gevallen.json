@@ -64,5 +64,14 @@
   {"id": "P11a", "text": "A person throws a straight punch with their left arm and then a hook punch with their right arm.", "note": "Twee slagen zonder terugkeer naar de houding, één zin"},
   {"id": "P11b", "texts": ["A person throws a straight punch with their left arm.", "A person throws a hook punch with their right arm."], "switch_seconds": 1.5, "note": "Twee slagen met een sleutel op 1,5 s"},
   {"id": "P12a", "text": "A person standing in a combat stance quickly dodges to the left and then throws a hook punch with their right arm.", "duration": 4.0, "note": "Ontwijken dat overgaat in een tegenaanval, één zin"},
-  {"id": "P12b", "texts": ["A person standing in a combat stance quickly dodges to the left.", "A person throws a hook punch with their right arm."], "switch_seconds": 2.0, "duration": 4.0, "note": "Ontwijken en tegenaanval met een sleutel op 2 s"}
+  {"id": "P12b", "texts": ["A person standing in a combat stance quickly dodges to the left.", "A person throws a hook punch with their right arm."], "switch_seconds": 2.0, "duration": 4.0, "note": "Ontwijken en tegenaanval met een sleutel op 2 s"},
+
+  {"id": "P13a", "text": "A person in a fighting stance throws a straight punch with their left arm and then a hook punch with their right arm.", "note": "Combo in één zin, met gevechtshouding"},
+  {"id": "P13b", "text": "A person in a fighting stance throws a straight punch with their left arm and then a hook punch with their right arm.", "duration": 2.0, "note": "Dezelfde combo in 2 s"},
+  {"id": "P13c", "text": "A person in a fighting stance throws a straight punch with their left arm, a hook punch with their right arm and then another straight punch with their left arm.", "note": "Drie slagen in één zin"},
+  {"id": "P14a", "text": "A person in a fighting stance quickly leans to the left and then throws a hook punch with their right arm.", "note": "Ontwijken met leans"},
+  {"id": "P14b", "text": "A person in a fighting stance quickly crouches to avoid a hit and then throws a hook punch with their right arm.", "note": "Ontwijken door te bukken"},
+  {"id": "P14c", "text": "A person in a fighting stance quickly steps to the left and then throws a hook punch with their right arm.", "note": "Ontwijken met een zijstap"},
+  {"id": "P15a", "text": "A person in a fighting stance aggressively thrusts their right arm forward with an open palm.", "note": "Handstraal vanuit gevechtshouding"},
+  {"id": "P15b", "text": "A person in a fighting stance aggressively thrusts their left arm forward with an open palm and holds it there.", "note": "Handstraal links, vastgehouden"}
 ]
