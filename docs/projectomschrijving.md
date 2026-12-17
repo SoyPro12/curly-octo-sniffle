@@ -172,7 +172,7 @@ De game gebruikt veel animaties, maar welke animatie speelt, hangt af van de sit
 Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 
 - **Fase 2 (combo)**: de moveset-data krijgt al ruimte voor contextvoorwaarden, ook al gebruikt de combo ze nog niet.
-- **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek. Daar hoort Jonas' bevinding van 16 dec 2026 bij: de eerste slag van ver "connect" niet: de pop reageert, maar je ziet de hand haar niet raken. Zijn voorstel is een openingsaanval die alleen van ver speelt (een superman punch of een springende trap), of eerst een beweging die het personage dichterbij brengt en dan de eerste stoot. Genoteerd, nog niet ingepland.
+- **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek. Gebouwd op 17 dec 2026: een aanval kan een afstandsbereik, een hoekbereik en een eigen eindafstand hebben. Jonas' bevinding van 16 dec 2026 (de eerste slag van ver "connect" niet: de pop reageert, maar je ziet de hand haar niet raken) is opgelost met een openingsaanval die alleen van ver speelt: een sprong die landt in een rechtse hoek (`AM_Attack_Opener_01`, vanaf 300 cm). Aanvallen die van de hoek afhangen (een slag naar achteren) kan de code al; de animaties komen later.
 - **Fase 4 (vijanden)**: gepaarde counteranimaties.
 - **Fase 5 (freeflow compleet)**: gepaarde takedowns, grondtakedowns en finishers op basis van de combo-teller.
 - **Fase 7 (robotprogressie)**: Motion Matching of Linked Anim Layers per robotniveau voor de locomotion.
@@ -208,7 +208,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 |---|---|---|---|
 | 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
 | 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Klaar (16 dec 2026), zie [spec](specs/fase-2-combo.md) |
-| 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Gepland |
+| 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Klaar (17 dec 2026), zie [spec](specs/fase-3-doelselectie.md) |
 | 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
 | 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
 | 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
@@ -240,6 +240,18 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Sinds de Kimodo-proef (16 dec 2026) is de tweede slag een gegenereerde linkse stoot (`AM_Attack_Kimodo_01`); de templateslag `AM_Attack_02` blijft als reserve, één regel ver in `fase2_assets.py`. Jonas heeft beslist dat ze voorlopig blijft (16 dec 2026). Een test speelt elke slag van de combo op een pop vlak binnen `MaxWarpDistance`.
 - Bekende grenzen: de animaties komen uit de template. De pop zakt voorover in maar ligt niet neer, haar reacties hebben een geweerhouding, en de eerste slag raakt van ver pas laat. Dat zijn de eerste kandidaten voor eigen animaties (zie [Animatie](#animatie)).
 
+### Wat er staat na fase 3
+
+- De stick kiest het doelwit. Bij elke slag gaat het personage naar de pop in de richting van de stick (ten opzichte van de camera); elke pop in een kegel van 60 graden naar elke kant krijgt een score op hoek en afstand en de beste wint. Zonder sturen kiest het de dichtste pop, zoals voorheen. Midden in een combo de stick naar een andere pop duwen, stuurt de volgende slag daarheen.
+- Staat er in de richting van de stick geen pop, dan draait het personage naar de stick en slaat het in de lucht.
+- Een pop achter een muur is geen doelwit (zichtlijn).
+- Van ver (300 cm of meer) opent het personage in stap 0 en stap 1 van de combo met `AM_Attack_Opener_01`: een sprong naar het doelwit die landt in een rechtse hoek. De vuist raakt op het moment dat het personage aankomt, op elke afstand rond 0,72 s. De derde slag houdt van ver zijn eigen trap.
+- De openingsaanval is samengesteld uit twee animaties van de template (`MM_Dash` en `MM_Attack_01`) door `Tools/EditorScripts/opener_aanval.py`; `fase2_assets.py` maakt de montage en zet ze in de moveset, `fase3_assets.py` zet vier poppen in `Lvl_ThirdPerson`. Alle drie draaien zonder editorvenster.
+- Een aanval in de moveset kan nu een afstandsbereik, een hoekbereik en een eigen eindafstand hebben. De gewichten van de doelkeuze (`TargetConeHalfAngle`, `TargetAngleWeight`, `TargetDistanceWeight`) staan op het combat-component van `BP_ThirdPersonCharacter` om af te stellen.
+- De keuze (stickrichting, kandidaten met hun score, het gekozen doelwit) staat in de Visual Logger (categorie `LogRRCombat`).
+- Het aantal Automation Tests staat in de [spec](specs/fase-3-doelselectie.md#tests).
+- Bekende grenzen: de openingsaanval is een samengestelde animatie, geen werk van een animator: bij de landing glijdt de achterste voet ongeveer 27 cm, en op 300 cm is de sprong even hoog als op 600 cm. Tussen ongeveer 200 en 300 cm raakt de gewone eerste slag nog laat. Het gekozen doelwit heeft geen markering, en het hoofd draait nog niet vooraf naar de volgende tegenstander (fase 4).
+
 ### Hulpmiddelen per fase
 
 Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen). Sinds 17 dec 2026 is er een tweede ontwikkel-pc met een RTX 3090 (24 GB videogeheugen, 16 GB werkgeheugen); de laptop blijft de ondergrens tot Jonas anders beslist.
@@ -269,5 +281,6 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
-- [ ] Hoe opent de speler een gevecht van ver? De eerste slag raakt van ver zonder dat de hand de vijand zichtbaar raakt (Jonas, 16 dec 2026). Zijn voorstel: een aparte openingsaanval voor lange afstand (superman punch of springende trap), of eerst een beweging naar de vijand toe en dan de eerste stoot. Te bekijken bij fase 3; nu wordt er niet aan gewerkt.
+- [x] Hoe opent de speler een gevecht van ver? Met een aparte openingsaanval voor lange afstand, zoals Jonas voorstelde (16 dec 2026): een sprong die landt in een rechtse hoek, vanaf 300 cm (fase 3, 17 dec 2026, zie [spec](specs/fase-3-doelselectie.md#de-openingsaanval)). Jonas moet ze nog spelen en zeggen of ze goed voelt.
+- [ ] Voelt de openingsaanval goed, of komt er een springende trap of een animatie uit een pack of van Kimodo in de plaats? En krijgt het gekozen doelwit een markering (Hyper Outliner uit de Fab-bibliotheek)?
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).
