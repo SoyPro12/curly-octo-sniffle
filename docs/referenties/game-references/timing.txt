@@ -1,0 +1,32 @@
+UNIT 20 / PULSE COUNTER
+24 fps | frame numbers start at 0 | 181 frames
+Read each sheet left to right then down. The film intercuts the five sheets.
+
+cel0  Mask lift, optic flare and duck
+cel1  Heavy mech wind-up and swing
+cel2  Wide dodge, hip drop and hand plant
+cel3  Palm counter and discharge
+cel4  Recoil, debris and recovery
+
+EDIT
+000  Wide standoff
+021  Mask lifts
+044  Mech winds up
+062  Eye lights
+073  Weight shifts
+078  Fist crosses lens
+084  Head drops
+087  Slip under swing
+102  Rise into counter
+116  Charge builds
+123  Palm fires
+131  Impact flash
+145  Debris lands
+155  Recovery
+
+KIMODO BLOCKING TESTS
+A person steps forward, ducks under a wide hook and settles into a deep side lunge with one hand near the floor.
+A person rises from a low lunge, rotates the hips and drives the right palm forward at stomach height.
+A person braces after a palm strike, retracts the right hand and returns to a staggered guard.
+
+Use these as separate motion studies. Keep the planted foot fixed through the counter. For the game, align the palm with the target about 30 cm short of contact and trigger the blast there. The film exaggerates the gap for visibility. Keep camera shake, beam and hit reaction separate from player root motion. These prompts are untested. The drawings are visual references, not rig data.
