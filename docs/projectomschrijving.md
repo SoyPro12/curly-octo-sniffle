@@ -55,6 +55,20 @@ Voor beweging en ritme gaf Jonas op 17 dec 2026 een video met de vechtscènes va
 
 Voor de handstralen gaf Jonas dezelfde dag eigen referentiemateriaal: een stoot naar de buik die overgaat in een straal van dichtbij (met timing, 0,8 seconden), vier finishers en zes concepten waarin de stralen deel zijn van de beweging. De hand raakt de vijand niet; ze vuurt op ongeveer 30 cm. Alles staat in [`referenties/vechtreferentie-handstralen.md`](referenties/vechtreferentie-handstralen.md), met wat we ervan nemen per fase.
 
+### Basisversie voor de volgende upgrade: Robotbeen B (ontwerpkeuze, 17 dec 2026)
+
+Jonas koos op 17 dec 2026 een vaste basisversie van het personage. De volgende upgrade bouwt hierop verder:
+
+| Onderdeel | Toestand |
+|---|---|
+| Robotarmen | Beide op level 3 |
+| Linkerbeen | Level 1: het eerste mechanische onderbeen (variant B) |
+| Rechterbeen | Menselijk, met ondersteuning |
+| Torso | Zichtbare implantaten aan voor- en achterkant |
+| Kleding | Gescheurd onderhemd en kort schort, zonder bretellen |
+
+De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-Been-B/`](referenties/game-references/Robotarm-L01/AssetHub-Been-B/), de vergelijking van de drie beenontwerpen in [`Linkerbeen-LV01.png`](referenties/game-references/Robotarm-L01/Linkerbeen-LV01.png). Gevolg voor het ontwerp (afgeleid, nog te bevestigen): elk onderdeel (elke arm, elk been, de torso) krijgt een eigen upgradeniveau, los van het levelnummer van de run. Het 3D-model in `LV01-UE` is nog de eerdere level 1-versie en moet voor deze basis opnieuw gemaakt worden.
+
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
 ## Klassen
