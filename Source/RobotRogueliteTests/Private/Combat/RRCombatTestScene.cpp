@@ -16,9 +16,11 @@
 #include "Combat/RRHealthTestListener.h"
 #include "Combat/RRTestCombatTarget.h"
 #include "Combat/RRMoveset.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/CollisionProfile.h"
 #include "Misc/AutomationTest.h"
 #include "MotionWarpingComponent.h"
 #include "UObject/Package.h"
@@ -36,6 +38,30 @@ namespace RRCombatTest
 
 	namespace
 	{
+		/** True voor een draai-aanval: een aanval die alleen past bij een doelwit onder een hoek of aan een kant. */
+		bool HasDirectionCondition(const FRRAttackDefinition& Attack)
+		{
+			const FRRAttackConditions& Conditions = Attack.Conditions;
+			return Conditions.MinTargetAngle > 0.f || Conditions.MaxTargetAngle > 0.f || Conditions.TargetSide != ERRTargetSide::Any;
+		}
+
+		/** De aanvallen van stap Step zonder hoek- of kantvoorwaarde, in volgorde. */
+		TArray<const FRRAttackDefinition*> GetStraightAttacks(const URRMoveset& Moveset, int32 Step)
+		{
+			TArray<const FRRAttackDefinition*> Attacks;
+			if (Moveset.ComboSteps.IsValidIndex(Step))
+			{
+				for (const FRRAttackDefinition& Attack : Moveset.ComboSteps[Step].Attacks)
+				{
+					if (!HasDirectionCondition(Attack))
+					{
+						Attacks.Add(&Attack);
+					}
+				}
+			}
+			return Attacks;
+		}
+
 		// Een UAF-personage krijgt zijn montage-instantie pas na de eerste update van het UAF-systeem.
 		constexpr int32 MaxAnimInstanceFrames = 30;
 
@@ -66,6 +92,46 @@ namespace RRCombatTest
 			const double Height = FMath::Max(Player.GetActorLocation().Z - RestZ, 0.0);
 			const double DownSpeed = -Movement->Velocity.Z;
 			return (-DownSpeed + FMath::Sqrt(DownSpeed * DownSpeed + 2.0 * Gravity * Height)) / Gravity;
+		}
+
+		/** De eerste aanval van stap Step zonder hoek- of kantvoorwaarde (dus geen draai-aanval), of null. */
+		const FRRAttackDefinition* GetStepAttack(const URRMoveset* Moveset, int32 Step)
+		{
+			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(Step))
+			{
+				return nullptr;
+			}
+			for (const FRRAttackDefinition& Attack : Moveset->ComboSteps[Step].Attacks)
+			{
+				if (!HasDirectionCondition(Attack))
+				{
+					return &Attack;
+				}
+			}
+			return nullptr;
+		}
+
+		/** De aanval van stap Step waarvan de montage nu speelt, of null. */
+		const FRRAttackDefinition* FindPlayingAttack(const UAnimInstance& AnimInstance, const URRMoveset& Moveset, int32 Step)
+		{
+			if (!Moveset.ComboSteps.IsValidIndex(Step))
+			{
+				return nullptr;
+			}
+			for (const FRRAttackDefinition& Attack : Moveset.ComboSteps[Step].Attacks)
+			{
+				if (Attack.Montage && AnimInstance.Montage_IsActive(Attack.Montage))
+				{
+					return &Attack;
+				}
+			}
+			return nullptr;
+		}
+
+		/** De aanvalsafstand (cm) waarop Attack eindigt: haar eigen StandOffDistance, of anders die van het component. */
+		double GetStandOff(const URRCombatComponent& Combat, const FRRAttackDefinition& Attack)
+		{
+			return Attack.StandOffDistance > 0.f ? Attack.StandOffDistance : Combat.GetAttackStandOffDistance();
 		}
 	}
 
@@ -136,12 +202,9 @@ namespace RRCombatTest
 
 	UAnimMontage* FCombatTestScene::FindFirstAttackMontage() const
 	{
-		const URRMoveset* Moveset = Combat->GetMoveset();
-		if (!Moveset || Moveset->ComboSteps.IsEmpty() || Moveset->ComboSteps[0].Attacks.IsEmpty())
-		{
-			return nullptr;
-		}
-		return Moveset->ComboSteps[0].Attacks[0].Montage;
+		// Een draai-aanval draait de root zelf; de tests met een eigen montage verwachten een slag recht vooruit.
+		const FRRAttackDefinition* Attack = GetStepAttack(Combat->GetMoveset(), 0);
+		return Attack ? Attack->Montage.Get() : nullptr;
 	}
 
 	UAnimMontage* FCombatTestScene::GetFirstAttackMontage(FAutomationTestBase& Test) const
@@ -264,11 +327,25 @@ namespace RRCombatTest
 		}
 
 		URRCombatComponent* Combat = Scene.Combat;
-		UAnimMontage* Montage = Scene.GetFirstAttackMontage(Test);
-		if (!Montage)
+		const FVector StartLocation = Scene.Player->GetActorLocation();
+		const FRotator StartRotation = Scene.Player->GetActorRotation();
+		const FVector DummyLocation = Dummy->GetCombatTargetLocation();
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack()))
 		{
 			return false;
 		}
+
+		// De moveset kiest de aanval uit de afstand tot de pop; die aanval bepaalt de montage en de aanvalsafstand.
+		const FRRAttackDefinition* Attack = Combat->GetMoveset() ? FindPlayingAttack(*Scene.GetAnimInstance(), *Combat->GetMoveset(), 0) : nullptr;
+		if (!Test.TestNotNull(TEXT("Er speelt een aanval van stap 0"), Attack))
+		{
+			return false;
+		}
+		const UAnimMontage* Montage = Attack->Montage;
+		const float StandOff = static_cast<float>(GetStandOff(*Combat, *Attack));
+		Test.AddInfo(FString::Printf(TEXT("De pop staat op %.1f cm; de aanval is %s met aanvalsafstand %.0f cm."), FVector::Dist2D(StartLocation, DummyLocation), *Montage->GetName(), StandOff));
+		const FRRWarpPoint ExpectedWarpPoint = RRCombatTargeting::ComputeWarpPoint(StartLocation, StartRotation, DummyLocation, StandOff);
 
 		TArray<FMotionWarpingWindowData> WarpWindows;
 		UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(Montage, Combat->GetAttackWarpTargetName(), WarpWindows);
@@ -282,15 +359,6 @@ namespace RRCombatTest
 		const float BlendOutStartTime = Montage->GetPlayLength() - Montage->GetDefaultBlendOutTime();
 		Test.TestTrue(TEXT("Het warp-venster eindigt voor de montage begint uit te faden"), WarpEndTime <= BlendOutStartTime);
 
-		const FVector StartLocation = Scene.Player->GetActorLocation();
-		const FVector DummyLocation = Dummy->GetCombatTargetLocation();
-		const float StandOff = Combat->GetAttackStandOffDistance();
-		const FRRWarpPoint ExpectedWarpPoint = RRCombatTargeting::ComputeWarpPoint(StartLocation, Scene.Player->GetActorRotation(), DummyLocation, StandOff);
-
-		if (!Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack()))
-		{
-			return false;
-		}
 		Test.TestEqual(TEXT("Het personage is aan het aanvallen"), Combat->GetCombatState(), ERRCombatState::Attacking);
 		Test.TestTrue(TEXT("De pop is het doelwit"), Combat->GetCurrentTarget() == Dummy);
 		Test.TestFalse(TEXT("Tijdens een aanval start geen tweede aanval"), Combat->TryAttack());
@@ -355,14 +423,18 @@ namespace RRCombatTest
 		Test.TestNull(TEXT("Er is geen doelwit"), Combat->GetCurrentTarget());
 		Test.TestNull(TEXT("Er is geen warp target"), Scene.MotionWarping->FindWarpTarget(Combat->GetAttackWarpTargetName()));
 
-		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
-
-		// Zonder warp legt het personage precies de afstand af die de animatie zelf meebrengt, in zijn eigen kijkrichting.
-		const UAnimMontage* Montage = Scene.GetFirstAttackMontage(Test);
-		if (!Montage)
+		// Zonder doelwit kiest de moveset de algemene aanval van stap 0 (de laatste), niet een aanval met een afstandsvoorwaarde.
+		const FRRAttackDefinition* Attack = Combat->GetMoveset() ? FindPlayingAttack(*Scene.GetAnimInstance(), *Combat->GetMoveset(), 0) : nullptr;
+		if (!Test.TestNotNull(TEXT("Er speelt een aanval van stap 0"), Attack))
 		{
 			return false;
 		}
+		const UAnimMontage* Montage = Attack->Montage;
+		Test.TestTrue(TEXT("Zonder doelwit speelt de laatste aanval van stap 0"), Attack == &Combat->GetMoveset()->ComboSteps[0].Attacks.Last());
+
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+
+		// Zonder warp legt het personage precies de afstand af die de animatie zelf meebrengt, in zijn eigen kijkrichting.
 		const double AnimationDistance = UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, 0.f, Montage->GetPlayLength()).GetTranslation().Size2D();
 		const double DistanceTravelled = FVector::Dist2D(Scene.Player->GetActorLocation(), StartLocation);
 		Test.TestEqual(TEXT("Het personage legt alleen de afstand van de animatie af"), DistanceTravelled, AnimationDistance, 10.0);
@@ -1270,6 +1342,534 @@ namespace RRCombatTest
 		CheckChoice(TEXT("pop dichtbij"), CloseRange - 100.0, true, CloseMontage, GeneralMontage);
 		CheckChoice(TEXT("pop verder dan de bovengrens"), CloseRange + 50.0, true, GeneralMontage, CloseMontage);
 		CheckChoice(TEXT("geen doelwit"), Combat->GetMaxWarpDistance() + 300.0, false, GeneralMontage, CloseMontage);
+
+		return true;
+	}
+
+	namespace
+	{
+		/** Zet het personage terug op de oorsprong, kijkend langs +X en stil. */
+		void ResetPlayer(FCombatTestScene& Scene, double Height)
+		{
+			Scene.Player->SetActorLocationAndRotation(FVector(0.0, 0.0, Height), FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+			Scene.Player->GetCharacterMovement()->StopMovementImmediately();
+		}
+
+		/** Zet de stick in Direction (wereld, horizontaal), zoals ARRPlayerCharacter::DoMove dat doet. */
+		void PushStick(FCombatTestScene& Scene, const FVector& Direction)
+		{
+			Scene.Player->AddMovementInput(Direction, 1.f);
+		}
+
+		/** Een muur die het zicht blokkeert (BlockAll, dus ook ECC_Visibility), met het midden op Center. */
+		AActor* SpawnWall(FCombatTestScene& Scene, const FVector& Center, const FVector& HalfExtent)
+		{
+			AActor* Wall = Scene.TestWorld.SpawnActor<AActor>(AActor::StaticClass(), Center);
+			if (!Wall)
+			{
+				return nullptr;
+			}
+			UBoxComponent* Box = NewObject<UBoxComponent>(Wall, TEXT("WallBox"));
+			Box->SetBoxExtent(HalfExtent);
+			Box->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+			Wall->SetRootComponent(Box);
+			Box->RegisterComponent();
+			Box->SetWorldLocation(Center);
+			return Wall;
+		}
+
+		/** Tikt tot het warp-venster van Montage voorbij is of de aanval afloopt. @return true als de montage tot voorbij het venster speelde. */
+		bool TickPastWarpWindow(FCombatTestScene& Scene, FAutomationTestBase& Test, const UAnimMontage* Montage)
+		{
+			TArray<FMotionWarpingWindowData> WarpWindows;
+			UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(Montage, Scene.Combat->GetAttackWarpTargetName(), WarpWindows);
+			if (!Test.TestEqual(TEXT("De montage heeft een Motion Warping-venster voor het aanvalsdoelwit"), WarpWindows.Num(), 1))
+			{
+				return false;
+			}
+			const float WarpEndTime = WarpWindows[0].EndTime;
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+			float LastPosition = 0.f;
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Scene.Combat->GetCombatState() == ERRCombatState::Attacking && LastPosition < WarpEndTime; ++Frame)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				LastPosition = FMath::Max(LastPosition, AnimInstance->Montage_GetPosition(Montage));
+			}
+			return Test.TestTrue(TEXT("De montage speelt tot voorbij het warp-venster"), LastPosition >= WarpEndTime);
+		}
+	}
+
+	bool AttackStickPicksTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		URRCombatComponent* Combat = Scene.Combat;
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		ARRTrainingDummy* LeftDummy = Scene.SpawnAt(FVector2D(0.0, -250.0));
+		ARRTrainingDummy* RightDummy = Scene.SpawnAt(FVector2D(0.0, 400.0));
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Test.TestNotNull(TEXT("De linkse pop spawnt"), LeftDummy) || !Test.TestNotNull(TEXT("De rechtse pop spawnt"), RightDummy))
+		{
+			return false;
+		}
+		Scene.UseMoveset({Montage});
+		const double Height = Scene.Player->GetActorLocation().Z;
+		const FVector Right(0.0, 1.0, 0.0);
+
+		// De stick zoals het component hem leest: deze frame, dan nog één frame als vorige invoer, daarna niets meer.
+		Test.TestTrue(TEXT("Zonder stick is de richting nul"), Combat->GetAttackDirection().IsNearlyZero());
+		PushStick(Scene, Right + FVector(0.0, 0.0, 0.5));
+		Test.TestEqual(TEXT("De richting is de stick van deze frame, horizontaal"), Combat->GetAttackDirection(), Right, 1.e-4f);
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestEqual(TEXT("Een frame later is de richting die van de vorige frame"), Combat->GetAttackDirection(), Right, 1.e-4f);
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestTrue(TEXT("Twee frames later is de stick vergeten"), Combat->GetAttackDirection().IsNearlyZero());
+		ResetPlayer(Scene, Height);
+		Scene.TestWorld.Tick(1, FrameTime);
+
+		// Speelt één aanval met de stick in Stick (nul: neutraal) en kijkt welk doelwit ze kiest.
+		const auto CheckChoice = [&](const TCHAR* Situation, const FVector& Stick, const AActor* Expected) {
+			if (!Stick.IsZero())
+			{
+				PushStick(Scene, Stick);
+			}
+			if (!Test.TestTrue(*FString::Printf(TEXT("De aanval start (%s)"), Situation), Combat->RequestAttack()))
+			{
+				return;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: het juiste doelwit (%s, verwacht %s)"), Situation, *GetNameSafe(Combat->GetCurrentTarget()), *GetNameSafe(Expected)), Combat->GetCurrentTarget() == Expected);
+			Test.TestTrue(*FString::Printf(TEXT("De aanval loopt af (%s)"), Situation), Scene.TickUntilFree());
+			Scene.TickSeconds(0.5f);
+			ResetPlayer(Scene, Height);
+			Scene.TestWorld.Tick(1, FrameTime);
+		};
+
+		CheckChoice(TEXT("stick neutraal"), FVector::ZeroVector, LeftDummy);
+		CheckChoice(TEXT("stick naar rechts, de verre pop"), Right, RightDummy);
+		CheckChoice(TEXT("stick naar links"), -Right, LeftDummy);
+		CheckChoice(TEXT("stick schuin rechtsvoor, binnen de kegel van de rechtse pop"), FVector(0.5, 1.0, 0.0), RightDummy);
+		CheckChoice(TEXT("stick vooruit, beide poppen buiten de kegel"), FVector::ForwardVector, nullptr);
+
+		// De stick van deze frame gaat voor op die van de vorige frame: vorige frame links, nu rechts, dan de druk.
+		PushStick(Scene, -Right);
+		Scene.TestWorld.Tick(1, FrameTime);
+		ResetPlayer(Scene, Height);
+		Test.TestEqual(TEXT("Na een frame is de vorige stick nog leesbaar"), Combat->GetAttackDirection(), -Right, 1.e-4f);
+		PushStick(Scene, Right);
+		Test.TestEqual(TEXT("Vorige frame links, deze frame rechts: de richting is rechts"), Combat->GetAttackDirection(), Right, 1.e-4f);
+		// De stick van deze frame staat al; CheckChoice duwt hem niet nog eens.
+		CheckChoice(TEXT("vorige frame links, deze frame rechts"), FVector::ZeroVector, RightDummy);
+
+		return true;
+	}
+
+	bool AttackStickWithoutTargetTurns(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// De pop staat recht vooruit; de stick wijst opzij, buiten de kegel.
+		URRCombatComponent* Combat = Scene.Combat;
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		ARRTrainingDummy* Dummy = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Test.TestNotNull(TEXT("De pop spawnt"), Dummy))
+		{
+			return false;
+		}
+		Scene.UseMoveset({Montage});
+		const FVector StartLocation = Scene.Player->GetActorLocation();
+		const FVector Stick(0.0, 1.0, 0.0);
+
+		PushStick(Scene, Stick);
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestNull(TEXT("Er is geen doelwit"), Combat->GetCurrentTarget());
+		Test.TestNull(TEXT("Er is geen warp target"), Scene.MotionWarping->FindWarpTarget(Combat->GetAttackWarpTargetName()));
+		const FRotator Rotation = Scene.Player->GetActorRotation();
+		Test.TestEqual(TEXT("Het personage draait meteen naar de stick"), Rotation.Yaw, 90.0, 0.5);
+		Test.TestEqual(TEXT("Alleen de yaw draait (pitch)"), Rotation.Pitch, 0.0, 0.01);
+		Test.TestEqual(TEXT("Alleen de yaw draait (roll)"), Rotation.Roll, 0.0, 0.01);
+
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+
+		// Zonder warp legt het personage de afstand van de animatie af, in de richting van de stick.
+		const double AnimationDistance = UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, 0.f, Montage->GetPlayLength()).GetTranslation().Size2D();
+		const FVector Travelled = Scene.Player->GetActorLocation() - StartLocation;
+		Test.TestEqual(TEXT("Het personage legt alleen de afstand van de animatie af"), Travelled.Size2D(), AnimationDistance, 10.0);
+		if (AnimationDistance > 20.0)
+		{
+			Test.TestTrue(TEXT("Het personage beweegt in de richting van de stick"), Travelled.Y > 0.8 * Travelled.Size2D());
+		}
+		Test.TestEqual(TEXT("Na de aanval kijkt het personage nog naar de stick"), Scene.Player->GetActorRotation().Yaw, 90.0, 1.0);
+
+		return true;
+	}
+
+	bool AttackLineOfSight(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		{
+			// Een muur tussen het personage en de dichtste pop. Zonder stick wordt de andere pop gekozen.
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			const double Height = Scene.Player->GetActorLocation().Z;
+			UAnimMontage* Montage = Scene.MakeAttackMontage();
+			ARRTrainingDummy* HiddenDummy = Scene.SpawnAt(FVector2D(300.0, 0.0));
+			ARRTrainingDummy* VisibleDummy = Scene.SpawnAt(FVector2D(0.0, 400.0));
+			AActor* Wall = SpawnWall(Scene, FVector(150.0, 0.0, Height), FVector(10.0, 150.0, 200.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Test.TestNotNull(TEXT("De pop achter de muur spawnt"), HiddenDummy) || !Test.TestNotNull(TEXT("De zichtbare pop spawnt"), VisibleDummy) || !Test.TestNotNull(TEXT("De muur spawnt"), Wall))
+			{
+				return false;
+			}
+			Scene.UseMoveset({Montage});
+
+			if (Test.TestTrue(TEXT("De aanval start (neutraal)"), Scene.Combat->RequestAttack()))
+			{
+				Test.TestTrue(TEXT("Een pop achter een muur is geen doelwit: de zichtbare pop wordt gekozen"), Scene.Combat->GetCurrentTarget() == VisibleDummy);
+			}
+		}
+
+		{
+			// De stick wijst naar de pop achter de muur: geen doelwit, ook al is ze de enige in de kegel.
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			const double Height = Scene.Player->GetActorLocation().Z;
+			UAnimMontage* Montage = Scene.MakeAttackMontage();
+			ARRTrainingDummy* HiddenDummy = Scene.SpawnAt(FVector2D(300.0, 0.0));
+			ARRTrainingDummy* VisibleDummy = Scene.SpawnAt(FVector2D(0.0, 400.0));
+			AActor* Wall = SpawnWall(Scene, FVector(150.0, 0.0, Height), FVector(10.0, 150.0, 200.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Test.TestNotNull(TEXT("De pop achter de muur spawnt"), HiddenDummy) || !Test.TestNotNull(TEXT("De zichtbare pop spawnt"), VisibleDummy) || !Test.TestNotNull(TEXT("De muur spawnt"), Wall))
+			{
+				return false;
+			}
+			Scene.UseMoveset({Montage});
+
+			PushStick(Scene, FVector::ForwardVector);
+			if (Test.TestTrue(TEXT("De aanval start (stick naar de muur)"), Scene.Combat->RequestAttack()))
+			{
+				Test.TestNull(TEXT("Stick naar een pop achter een muur: geen doelwit"), Scene.Combat->GetCurrentTarget());
+			}
+		}
+
+		{
+			// Pawns en andere doelwitten in de lijn houden het zicht niet tegen: een omstaander, een doelwit dat weigert en
+			// een verslagen BP_TrainingDummy staan tussen het personage en de pop.
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			UAnimMontage* Montage = Scene.MakeAttackMontage();
+			ARRTrainingDummy* Target = Scene.SpawnTrainingDummyAt(Test, FVector2D(450.0, 0.0), 180.0);
+			ARRTrainingDummy* DefeatedDummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(330.0, 0.0), 180.0);
+			ARRTestCombatTarget* Refusing = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(230.0, 0.0));
+			ACharacter* Bystander = Scene.SpawnAt<ACharacter>(FVector2D(130.0, 0.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Target || !DefeatedDummy || !Test.TestNotNull(TEXT("Het weigerende doelwit spawnt"), Refusing) || !Test.TestNotNull(TEXT("De omstaander spawnt"), Bystander))
+			{
+				return false;
+			}
+			Scene.UseMoveset({Montage});
+			Refusing->bTargetable = false;
+
+			// Zonder meer blokkeren capsules het zicht niet. Hier wel, zoals een vijand met zo'n botsingsprofiel: de lijn moet
+			// er dan nog altijd door, omdat het pawns en doelwitten zijn.
+			for (const AActor* InLine : {static_cast<AActor*>(Refusing), static_cast<AActor*>(Bystander)})
+			{
+				UCapsuleComponent* InLineCapsule = InLine->FindComponentByClass<UCapsuleComponent>();
+				if (Test.TestNotNull(TEXT("Het obstakel in de lijn heeft een capsule"), InLineCapsule))
+				{
+					InLineCapsule->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+				}
+			}
+			URRHealthComponent* DefeatedHealth = DefeatedDummy->GetHealthComponent();
+			if (!Test.TestNotNull(TEXT("De pop heeft levenspunten"), DefeatedHealth))
+			{
+				return false;
+			}
+			DefeatedHealth->ApplyHealthChange(Scene.Player, -DefeatedHealth->GetMaxHealth());
+			Scene.TestWorld.Tick(5, FrameTime);
+			Test.TestFalse(TEXT("De verslagen pop is geen doelwit"), DefeatedDummy->CanBeTargetedBy(*Scene.Player));
+
+			if (Test.TestTrue(TEXT("De aanval start (neutraal, iets in de lijn)"), Scene.Combat->RequestAttack()))
+			{
+				Test.TestTrue(TEXT("Pawns en doelwitten in de lijn blokkeren het zicht niet"), Scene.Combat->GetCurrentTarget() == Target);
+			}
+		}
+
+		return true;
+	}
+
+	bool AttackStickSwitchesTargetMidCombo(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		URRCombatComponent* Combat = Scene.Combat;
+		const UAnimMontage* Source = Scene.MakeAttackMontage();
+		ARRTrainingDummy* LeftDummy = Scene.SpawnAt(FVector2D(0.0, -250.0));
+		ARRTrainingDummy* RightDummy = Scene.SpawnAt(FVector2D(0.0, 250.0));
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source) || !Test.TestNotNull(TEXT("De linkse pop spawnt"), LeftDummy) || !Test.TestNotNull(TEXT("De rechtse pop spawnt"), RightDummy))
+		{
+			return false;
+		}
+
+		const float WindowEnd = GetBlendOutStart(*Source);
+		const float WindowStart = WindowEnd * 0.5f;
+		UAnimMontage* FirstMontage = Scene.MakeAttackMontage(WindowStart, WindowEnd);
+		UAnimMontage* SecondMontage = Scene.MakeAttackMontage(WindowStart, WindowEnd);
+		Scene.UseMoveset({FirstMontage, SecondMontage});
+		const FVector Right(0.0, 1.0, 0.0);
+
+		PushStick(Scene, -Right);
+		if (!Test.TestTrue(TEXT("De eerste slag start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De eerste slag gaat naar de linkse pop"), Combat->GetCurrentTarget() == LeftDummy);
+
+		if (!Test.TestTrue(TEXT("Het combovenster opent"), Scene.TickUntil([Combat] { return Combat->IsComboWindowOpen(); })))
+		{
+			return false;
+		}
+
+		PushStick(Scene, Right);
+		if (!Test.TestTrue(TEXT("De vervolgslag start in het combovenster"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De vervolgslag is stap 1"), Combat->GetComboStep(), 1);
+		Test.TestTrue(TEXT("De vervolgslag gaat naar de rechtse pop"), Combat->GetCurrentTarget() == RightDummy);
+		const FMotionWarpingTarget* WarpTarget = Scene.MotionWarping->FindWarpTarget(Combat->GetAttackWarpTargetName());
+		if (Test.TestNotNull(TEXT("De vervolgslag heeft een warp target"), WarpTarget))
+		{
+			Test.TestEqual(TEXT("Het warp target ligt op de aanvalsafstand van de rechtse pop"), FVector::Dist2D(WarpTarget->GetLocation(), RightDummy->GetActorLocation()), static_cast<double>(Combat->GetAttackStandOffDistance()), 1.0);
+		}
+		Test.TestTrue(TEXT("De vervolgslag loopt af"), Scene.TickUntilFree());
+
+		return true;
+	}
+
+	bool AttackBufferedPressReadsStickAtStart(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		const FVector Right(0.0, 1.0, 0.0);
+
+		// Speelt de eerste slag, drukt kort voor het combovenster (dat op WindowStart opent) met PressStick en zet daarna elke frame StartStick tot de
+		// gebufferde druk de volgende slag start. @return false als de volgende slag niet start.
+		const auto PlayBufferedPress = [&Test](FCombatTestScene& Scene, float WindowStart, const FVector& PressStick, const FVector& StartStick) {
+			URRCombatComponent* Combat = Scene.Combat;
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+			const UAnimMontage* FirstMontage = Combat->GetMoveset()->ComboSteps[0].Attacks[0].Montage;
+			// De druk valt binnen de buffertijd voor het venster.
+			const float PressTime = FMath::Max(WindowStart - 0.5f * Combat->GetInputBufferDuration(), FrameTime);
+			if (!Test.TestTrue(TEXT("De druk komt voor het combovenster"), Scene.TickUntil([AnimInstance, FirstMontage, PressTime] { return AnimInstance->Montage_GetPosition(FirstMontage) >= PressTime; })))
+			{
+				return false;
+			}
+			Test.TestFalse(TEXT("Bij de druk is het combovenster nog dicht"), Combat->IsComboWindowOpen());
+			if (!PressStick.IsZero())
+			{
+				PushStick(Scene, PressStick);
+			}
+			Test.TestFalse(TEXT("De druk wacht in de buffer"), Combat->RequestAttack());
+
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetComboStep() == 0 && Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
+			{
+				if (!StartStick.IsZero())
+				{
+					PushStick(Scene, StartStick);
+				}
+				Scene.TestWorld.Tick(1, FrameTime);
+			}
+			return Test.TestEqual(TEXT("De gebufferde druk start de volgende slag"), Combat->GetComboStep(), 1);
+		};
+
+		{
+			// Stick links bij de druk, rechts als het venster opent: de vervolgslag gaat naar rechts.
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			const UAnimMontage* Source = Scene.MakeAttackMontage();
+			ARRTrainingDummy* LeftDummy = Scene.SpawnAt(FVector2D(0.0, -250.0));
+			ARRTrainingDummy* RightDummy = Scene.SpawnAt(FVector2D(0.0, 250.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source) || !Test.TestNotNull(TEXT("De linkse pop spawnt"), LeftDummy) || !Test.TestNotNull(TEXT("De rechtse pop spawnt"), RightDummy))
+			{
+				return false;
+			}
+			const float WindowEnd = GetBlendOutStart(*Source);
+			const float WindowStart = WindowEnd * 0.5f;
+			Scene.UseMoveset({Scene.MakeAttackMontage(WindowStart, WindowEnd), Scene.MakeAttackMontage(WindowStart, WindowEnd)});
+
+			PushStick(Scene, -Right);
+			if (!Test.TestTrue(TEXT("De eerste slag start"), Scene.Combat->RequestAttack()) || !Test.TestTrue(TEXT("De eerste slag gaat naar de linkse pop"), Scene.Combat->GetCurrentTarget() == LeftDummy))
+			{
+				return false;
+			}
+			if (PlayBufferedPress(Scene, WindowStart, -Right, Right))
+			{
+				Test.TestTrue(TEXT("De gebufferde slag kiest met de stick van de start: de rechtse pop"), Scene.Combat->GetCurrentTarget() == RightDummy);
+			}
+			Test.TestTrue(TEXT("De vervolgslag loopt af"), Scene.TickUntilFree());
+		}
+
+		{
+			// Zonder stick bij de druk, de stick opzij (geen pop daar) als het venster opent: de vervolgslag draait naar de stick.
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			const UAnimMontage* Source = Scene.MakeAttackMontage();
+			ARRTrainingDummy* Dummy = Scene.SpawnAt(FVector2D(300.0, 0.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source) || !Test.TestNotNull(TEXT("De pop spawnt"), Dummy))
+			{
+				return false;
+			}
+			const float WindowEnd = GetBlendOutStart(*Source);
+			const float WindowStart = WindowEnd * 0.5f;
+			Scene.UseMoveset({Scene.MakeAttackMontage(WindowStart, WindowEnd), Scene.MakeAttackMontage(WindowStart, WindowEnd)});
+
+			if (!Test.TestTrue(TEXT("De eerste slag start"), Scene.Combat->RequestAttack()) || !Test.TestTrue(TEXT("De eerste slag gaat naar de pop"), Scene.Combat->GetCurrentTarget() == Dummy))
+			{
+				return false;
+			}
+			const double YawBefore = Scene.Player->GetActorRotation().Yaw;
+			if (PlayBufferedPress(Scene, WindowStart, FVector::ZeroVector, Right))
+			{
+				Test.TestNull(TEXT("Met de stick opzij heeft de gebufferde slag geen doelwit"), Scene.Combat->GetCurrentTarget());
+				Test.TestEqual(TEXT("Bij de start uit de buffer draait het personage naar de stick"), Scene.Player->GetActorRotation().Yaw, 90.0, 0.5);
+				Test.AddInfo(FString::Printf(TEXT("Yaw voor de gebufferde slag: %.1f graden."), YawBefore));
+			}
+			Test.TestTrue(TEXT("De vervolgslag loopt af"), Scene.TickUntilFree());
+		}
+
+		return true;
+	}
+
+	bool AttackStandOffPerAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		constexpr float OwnStandOff = 150.f;
+		for (const bool bOwnStandOff : {true, false})
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+
+			URRCombatComponent* Combat = Scene.Combat;
+			UAnimMontage* Montage = Scene.MakeAttackMontage();
+			ARRTrainingDummy* Dummy = Scene.SpawnAt(FVector2D(450.0, 0.0));
+			if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage) || !Test.TestNotNull(TEXT("De pop spawnt"), Dummy))
+			{
+				return false;
+			}
+			URRMoveset* Moveset = Scene.UseMoveset({Montage});
+			Moveset->ComboSteps[0].Attacks[0].StandOffDistance = bOwnStandOff ? OwnStandOff : 0.f;
+			const double Expected = bOwnStandOff ? OwnStandOff : Combat->GetAttackStandOffDistance();
+			const TCHAR* Situation = bOwnStandOff ? TEXT("eigen eindafstand") : TEXT("eindafstand 0");
+			if (!Test.TestTrue(TEXT("Beide eindafstanden verschillen"), !FMath::IsNearlyEqual(OwnStandOff, Combat->GetAttackStandOffDistance(), 10.f)))
+			{
+				return false;
+			}
+
+			const FVector DummyLocation = Dummy->GetCombatTargetLocation();
+			if (!Test.TestTrue(*FString::Printf(TEXT("De aanval start (%s)"), Situation), Combat->RequestAttack()))
+			{
+				return false;
+			}
+			const FMotionWarpingTarget* WarpTarget = Scene.MotionWarping->FindWarpTarget(Combat->GetAttackWarpTargetName());
+			if (Test.TestNotNull(*FString::Printf(TEXT("Het warp target is gezet (%s)"), Situation), WarpTarget))
+			{
+				Test.TestEqual(*FString::Printf(TEXT("Het warp target ligt op de eindafstand van de aanval (%s)"), Situation), FVector::Dist2D(WarpTarget->GetLocation(), DummyLocation), Expected, 0.1);
+			}
+			if (TickPastWarpWindow(Scene, Test, Montage))
+			{
+				Test.TestEqual(*FString::Printf(TEXT("Het personage eindigt op de eindafstand van de aanval (%s)"), Situation), FVector::Dist2D(Scene.Player->GetActorLocation(), DummyLocation), Expected, 3.0);
+			}
+			Test.TestTrue(*FString::Printf(TEXT("De aanval loopt af (%s)"), Situation), Scene.TickUntilFree());
+		}
+
+		return true;
+	}
+
+	bool AttackChoiceByTargetAngle(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		URRCombatComponent* Combat = Scene.Combat;
+		UAnimMontage* BehindMontage = Scene.MakeAttackMontage();
+		UAnimMontage* GeneralMontage = Scene.MakeAttackMontage();
+		ARRTrainingDummy* Dummy = Scene.SpawnAt(FVector2D(250.0, 0.0));
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), BehindMontage) || !Test.TestNotNull(TEXT("De pop spawnt"), Dummy))
+		{
+			return false;
+		}
+
+		// Eén stap met twee aanvallen: eerst die voor doelwitten achter het personage, daaronder de algemene.
+		constexpr float BehindAngle = 120.f;
+		URRMoveset* Moveset = NewObject<URRMoveset>(GetTransientPackage());
+		Scene.TestObjects.Emplace(Moveset);
+		FRRComboStep& Step = Moveset->ComboSteps.AddDefaulted_GetRef();
+		FRRAttackDefinition& BehindAttack = Step.Attacks.AddDefaulted_GetRef();
+		BehindAttack.Montage = BehindMontage;
+		BehindAttack.Conditions.MinTargetAngle = BehindAngle;
+		Step.Attacks.AddDefaulted_GetRef().Montage = GeneralMontage;
+		Combat->SetMoveset(Moveset);
+		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+		const double Height = Scene.Player->GetActorLocation().Z;
+
+		// Speelt één aanval met de pop op Location2D, het personage op de oorsprong kijkend langs +X, en kijkt welke montage speelt.
+		const auto CheckChoice = [&](const TCHAR* Situation, const FVector2D& Location2D, bool bExpectTarget, const UAnimMontage* Expected, const UAnimMontage* Other, const FVector& Stick = FVector::ZeroVector) {
+			ResetPlayer(Scene, Height);
+			Scene.TestWorld.Tick(1, FrameTime);
+			Dummy->SetActorLocation(FVector(Location2D.X, Location2D.Y, Dummy->GetActorLocation().Z));
+			if (!Stick.IsZero())
+			{
+				PushStick(Scene, Stick);
+			}
+			if (!Test.TestTrue(*FString::Printf(TEXT("De aanval start (%s)"), Situation), Combat->RequestAttack()))
+			{
+				return;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("De pop is %s (%s)"), bExpectTarget ? TEXT("het doelwit") : TEXT("geen doelwit"), Situation), (Combat->GetCurrentTarget() == Dummy) == bExpectTarget);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de juiste aanval speelt"), Situation), AnimInstance->Montage_IsActive(Expected));
+			Test.TestFalse(*FString::Printf(TEXT("%s: de andere aanval speelt niet"), Situation), AnimInstance->Montage_IsActive(Other));
+			Test.TestTrue(*FString::Printf(TEXT("De aanval loopt af (%s)"), Situation), Scene.TickUntilFree());
+			Scene.TickSeconds(0.5f);
+		};
+
+		// De hoek is die tussen de kijkrichting en de pop, van voor de warp: na de warp kijkt het personage altijd naar de pop.
+		CheckChoice(TEXT("pop recht achter"), FVector2D(-250.0, 0.0), true, BehindMontage, GeneralMontage);
+		CheckChoice(TEXT("pop schuin achter, net binnen de hoekgrens"), FVector2D(-150.0, 240.0), true, BehindMontage, GeneralMontage);
+		CheckChoice(TEXT("pop opzij, onder de hoekgrens"), FVector2D(0.0, 250.0), true, GeneralMontage, BehindMontage);
+		CheckChoice(TEXT("pop recht vooruit"), FVector2D(250.0, 0.0), true, GeneralMontage, BehindMontage);
+		CheckChoice(TEXT("geen doelwit"), FVector2D(Combat->GetMaxWarpDistance() + 300.0, 0.0), false, GeneralMontage, BehindMontage);
+
+		// Ook met de stick: de hoek blijft die met de kijkrichting, niet die met de stick. Stick naar achteren, pop achter:
+		// de pop ligt recht in de stick (hoek 0 met de stick), maar 180 graden van de kijkrichting.
+		CheckChoice(TEXT("stick naar achteren, pop achter"), FVector2D(-250.0, 0.0), true, BehindMontage, GeneralMontage, -FVector::ForwardVector);
 
 		return true;
 	}
@@ -2294,33 +2894,6 @@ namespace RRCombatTest
 			});
 		}
 
-		/** De eerste aanval van stap Step, of null. */
-		const FRRAttackDefinition* GetStepAttack(const URRMoveset* Moveset, int32 Step)
-		{
-			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(Step) || Moveset->ComboSteps[Step].Attacks.IsEmpty())
-			{
-				return nullptr;
-			}
-			return &Moveset->ComboSteps[Step].Attacks[0];
-		}
-
-		/** De aanval van stap Step waarvan de montage nu speelt, of null. */
-		const FRRAttackDefinition* FindPlayingAttack(const UAnimInstance& AnimInstance, const URRMoveset& Moveset, int32 Step)
-		{
-			if (!Moveset.ComboSteps.IsValidIndex(Step))
-			{
-				return nullptr;
-			}
-			for (const FRRAttackDefinition& Attack : Moveset.ComboSteps[Step].Attacks)
-			{
-				if (Attack.Montage && AnimInstance.Montage_IsActive(Attack.Montage))
-				{
-					return &Attack;
-				}
-			}
-			return nullptr;
-		}
-
 		using FDummyMontageMap = TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>;
 
 		/**
@@ -2402,7 +2975,10 @@ namespace RRCombatTest
 				{
 					continue;
 				}
-				Test.AddInfo(FString::Printf(TEXT("Stap %d: %s, schade %.0f."), Step, *DescribeAttackMontage(*Montage, WarpTargetName), Attack.Damage));
+				const FRRAttackConditions& Conditions = Attack.Conditions;
+				Test.AddInfo(FString::Printf(TEXT("Stap %d: %s, schade %.0f, afstand %.0f tot %.0f cm, hoek %.0f tot %.0f graden, aanvalsafstand %.0f cm."), Step,
+					*DescribeAttackMontage(*Montage, WarpTargetName), Attack.Damage, Conditions.MinTargetDistance, Conditions.MaxTargetDistance, Conditions.MinTargetAngle,
+					Conditions.MaxTargetAngle, GetStandOff(*Scene.Combat, Attack)));
 				for (const FString& Problem : FindAttackMontageProblems(*Montage, Mesh, WarpTargetName, MinWarpRootTravel))
 				{
 					Test.AddError(FString::Printf(TEXT("Stap %d, %s: %s."), Step, *Montage->GetName(), *Problem));
@@ -2864,17 +3440,57 @@ namespace RRCombatTest
 		// Zoveel keer de schade van de zwaarste aanval van een stap krijgt de pop als levenspunten: ze overleeft de slag ruim.
 		constexpr float DummyHealthInStrikes = 4.f;
 
+		// Stap (cm) waarmee FindFarDistanceFor van ver naar dichtbij zoekt.
+		constexpr double FarDistanceSearchStep = 5.0;
+
+		/** Aantal combo's dat nodig is om elke aanval van elke stap één keer te spelen: het grootste aantal aanvallen in een stap. */
+		int32 GetNumAttackVariants(const URRMoveset& Moveset)
+		{
+			int32 NumVariants = 0;
+			for (int32 Step = 0; Step < Moveset.ComboSteps.Num(); ++Step)
+			{
+				NumVariants = FMath::Max(NumVariants, GetStraightAttacks(Moveset, Step).Num());
+			}
+			return NumVariants;
+		}
+
 		/**
-		 * Speelt de moveset van het personage als één combo, met voor elke slag een nieuwe BP_TrainingDummy vlak binnen
-		 * MaxWarpDistance recht voor het personage. Zodra het combovenster van een slag opent, verdwijnt de pop van die slag,
-		 * staat de volgende ver weg, en start een druk de volgende stap. Die stap moet dus zelf de afstand overbruggen.
+		 * Grootste afstand (cm), hoogstens MaxDistance, waarop stap Step van Moveset de aanval Wanted kiest voor een doelwit
+		 * recht voor het personage, ook NearMaxWarpMargin dichterbij en verderaf. Zo valt een kleine meetfout op de afstand
+		 * niet over de rand van haar voorwaarden. Negatief als zo'n afstand niet bestaat.
+		 */
+		double FindFarDistanceFor(const URRMoveset& Moveset, int32 Step, const FRRAttackDefinition& Wanted, double MaxDistance)
+		{
+			const auto Picks = [&](double Distance) {
+				FRRAttackContext Context;
+				Context.bHasTarget = true;
+				Context.TargetDistance = static_cast<float>(Distance);
+				Context.TargetAngle = 0.f;
+				return Moveset.SelectAttack(Step, Context) == &Wanted;
+			};
+			for (double Distance = MaxDistance; Distance > NearMaxWarpMargin; Distance -= FarDistanceSearchStep)
+			{
+				if (Picks(Distance) && Picks(Distance - NearMaxWarpMargin) && Picks(Distance + NearMaxWarpMargin))
+				{
+					return Distance;
+				}
+			}
+			return -1.0;
+		}
+
+		/**
+		 * Speelt de moveset van het personage als één combo, met voor elke slag een nieuwe BP_TrainingDummy recht voor het
+		 * personage. Per stap speelt de aanval met index Variant (of de laatste als de stap er minder heeft): de pop staat op
+		 * de grootste afstand binnen MaxWarpDistance waarop de stap die aanval kiest (FindFarDistanceFor). Zodra het
+		 * combovenster van een slag opent, verdwijnt de pop van die slag, staat de volgende ver weg, en start een druk de
+		 * volgende stap. Die stap moet dus zelf de afstand overbruggen, tot de aanvalsafstand van zijn eigen aanval.
 		 * Stopt bij de eerste slag die niet klopt: zonder treffer staat de pop nog en kiest de volgende slag haar.
 		 * @param OutMeasurements per slag wat er gemeten is, voor het testverslag.
 		 * @return wat niet klopt, met de stap erin; leeg als elke slag op de aanvalsafstand aankomt en zijn pop één keer raakt
 		 *         met de schade van zijn aanval. Een lijst in plaats van testfouten, zodat de test met een ontregelde
 		 *         moveset kan nagaan dat de controle het gebrek ziet.
 		 */
-		TArray<FString> PlayComboOnFarTargets(FAutomationTestBase& Test, FCombatTestScene& Scene, TArray<FString>& OutMeasurements)
+		TArray<FString> PlayComboOnFarTargets(FAutomationTestBase& Test, FCombatTestScene& Scene, int32 Variant, TArray<FString>& OutMeasurements)
 		{
 			TArray<FString> Problems;
 			URRCombatComponent* Combat = Scene.Combat;
@@ -2888,14 +3504,29 @@ namespace RRCombatTest
 
 			const int32 NumSteps = Moveset->GetNumSteps();
 			const FName WarpTargetName = Combat->GetAttackWarpTargetName();
-			const double StandOff = Combat->GetAttackStandOffDistance();
-			const double TargetDistance = Combat->GetMaxWarpDistance() - NearMaxWarpMargin;
+			const double MaxTargetDistance = Combat->GetMaxWarpDistance() - NearMaxWarpMargin;
 
 			ARRTrainingDummy* PreviousDummy = nullptr;
 			for (int32 Step = 0; Step < NumSteps; ++Step)
 			{
 				const int32 Strike = Step + 1;
 				const FString Label = FString::Printf(TEXT("Slag %d (stap %d)"), Strike, Step);
+				// De pop staat recht vooruit: draai-aanvallen (hoek- of kantvoorwaarde) kiest de stap dan nooit. Die hebben hun
+				// eigen test (RealTurnAttackPerSector).
+				const TArray<const FRRAttackDefinition*> StepAttacks = GetStraightAttacks(*Moveset, Step);
+				if (StepAttacks.IsEmpty())
+				{
+					Problems.Add(FString::Printf(TEXT("%s: de stap heeft geen aanval recht vooruit"), *Label));
+					return Problems;
+				}
+				const FRRAttackDefinition& WantedAttack = *StepAttacks[FMath::Min(Variant, StepAttacks.Num() - 1)];
+				const FString WantedName = WantedAttack.Montage ? WantedAttack.Montage->GetName() : FString(TEXT("(geen montage)"));
+				const double TargetDistance = FindFarDistanceFor(*Moveset, Step, WantedAttack, MaxTargetDistance);
+				if (TargetDistance < 0.0)
+				{
+					Problems.Add(FString::Printf(TEXT("%s, %s: geen afstand binnen %.0f cm waarop de stap deze aanval kiest"), *Label, *WantedName, MaxTargetDistance));
+					return Problems;
+				}
 
 				// De pop van de vorige slag is weg: de enige pop binnen bereik is de verre.
 				if (PreviousDummy)
@@ -2950,6 +3581,12 @@ namespace RRCombatTest
 					Problems.Add(FString::Printf(TEXT("%s, %s: de pop op %.1f cm is niet het doelwit"), *Label, *Montage->GetName(), StartDistance));
 					return Problems;
 				}
+				if (Attack != &WantedAttack)
+				{
+					Problems.Add(FString::Printf(TEXT("%s: de pop op %.1f cm geeft %s in plaats van %s"), *Label, StartDistance, *Montage->GetName(), *WantedName));
+					return Problems;
+				}
+				const double StandOff = GetStandOff(*Combat, *Attack);
 
 				TArray<FMotionWarpingWindowData> WarpWindows;
 				UMotionWarpingUtilities::GetMotionWarpingWindowsForWarpTargetFromAnimation(Montage, WarpTargetName, WarpWindows);
@@ -3077,63 +3714,81 @@ namespace RRCombatTest
 
 		/**
 		 * Speelt de combo op verre doelwitten met een kopie van de moveset van het personage waarin elke aanval van BrokenStep
-		 * ontregeld is, en kijkt na dat de controle precies die stap afkeurt met elk van ExpectedProblems.
+		 * ontregeld is, en kijkt na dat de controle precies die stap afkeurt met elk van ExpectedProblems. Elke variant
+		 * (PlayComboOnFarTargets) speelt in een eigen scène, zodat elke aanval van BrokenStep ontregeld aan de beurt komt.
+		 * ExpectedProblems moet elke variant zien; ExpectedInSomeVariant minstens één, voor een gebrek dat niet bij elke
+		 * aanval hetzelfde gevolg heeft.
 		 */
-		void CheckFarTargetProblemIsSeen(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, int32 BrokenStep, const TCHAR* What,
-			TFunctionRef<UAnimMontage*(FCombatTestScene&, const UAnimMontage&)> Break, TFunctionRef<bool(const UAnimMontage&)> IsBroken, const TArray<const TCHAR*>& ExpectedProblems)
+		void CheckFarTargetProblemIsSeen(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, int32 NumVariants, int32 BrokenStep, const TCHAR* What,
+			TFunctionRef<UAnimMontage*(FCombatTestScene&, const UAnimMontage&)> Break, TFunctionRef<bool(const UAnimMontage&)> IsBroken, const TArray<const TCHAR*>& ExpectedProblems,
+			const TArray<const TCHAR*>& ExpectedInSomeVariant = {})
 		{
-			FCombatTestScene Scene;
-			if (!Scene.Setup(Test, CharacterClassPath))
+			TArray<FString> AllProblems;
+			for (int32 Variant = 0; Variant < NumVariants; ++Variant)
 			{
-				return;
-			}
-			const URRMoveset* RealMoveset = Scene.Combat->GetMoveset();
-			if (!RealMoveset || !RealMoveset->ComboSteps.IsValidIndex(BrokenStep))
-			{
-				Test.AddError(FString::Printf(TEXT("De moveset heeft geen stap %d om te ontregelen"), BrokenStep));
-				return;
-			}
-
-			const FName Name = MakeUniqueObjectName(GetTransientPackage(), URRMoveset::StaticClass(), TEXT("RRTestBrokenMoveset"));
-			URRMoveset* Broken = DuplicateObject<URRMoveset>(RealMoveset, GetTransientPackage(), Name);
-			Broken->ClearFlags(RF_Public | RF_Standalone);
-			Scene.TestObjects.Emplace(Broken);
-			for (FRRAttackDefinition& Attack : Broken->ComboSteps[BrokenStep].Attacks)
-			{
-				if (!Attack.Montage)
-				{
-					continue;
-				}
-				Attack.Montage = Break(Scene, *Attack.Montage);
-				if (!Test.TestTrue(*FString::Printf(TEXT("Een montage %s is te maken uit een kopie van %s"), What, *Attack.Montage->GetName()), IsBroken(*Attack.Montage)))
+				FCombatTestScene Scene;
+				if (!Scene.Setup(Test, CharacterClassPath))
 				{
 					return;
 				}
+				const URRMoveset* RealMoveset = Scene.Combat->GetMoveset();
+				if (!RealMoveset || !RealMoveset->ComboSteps.IsValidIndex(BrokenStep))
+				{
+					Test.AddError(FString::Printf(TEXT("De moveset heeft geen stap %d om te ontregelen"), BrokenStep));
+					return;
+				}
+
+				const FName Name = MakeUniqueObjectName(GetTransientPackage(), URRMoveset::StaticClass(), TEXT("RRTestBrokenMoveset"));
+				URRMoveset* Broken = DuplicateObject<URRMoveset>(RealMoveset, GetTransientPackage(), Name);
+				Broken->ClearFlags(RF_Public | RF_Standalone);
+				Scene.TestObjects.Emplace(Broken);
+				for (FRRAttackDefinition& Attack : Broken->ComboSteps[BrokenStep].Attacks)
+				{
+					if (!Attack.Montage)
+					{
+						continue;
+					}
+					Attack.Montage = Break(Scene, *Attack.Montage);
+					if (!Test.TestTrue(*FString::Printf(TEXT("Een montage %s is te maken uit een kopie van %s"), What, *Attack.Montage->GetName()), IsBroken(*Attack.Montage)))
+					{
+						return;
+					}
+				}
+				Scene.Combat->SetMoveset(Broken);
+
+				TArray<FString> Measurements;
+				const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Variant, Measurements);
+				const FString Seen = FString::Join(Problems, TEXT("; "));
+				AllProblems.Append(Problems);
+				Test.AddInfo(FString::Printf(TEXT("Variant %d, stap %d %s: %s Afgekeurd: %s."), Variant, BrokenStep, What, *FString::Join(Measurements, TEXT(" ")), *Seen));
+
+				// De stappen ervoor zijn echt en slagen; de controle keurt alleen de ontregelde stap af.
+				const FString StepTag = FString::Printf(TEXT("(stap %d)"), BrokenStep);
+				Test.TestFalse(*FString::Printf(TEXT("Variant %d: de controle keurt een stap %d %s af"), Variant, BrokenStep, What), Problems.IsEmpty());
+				Test.TestTrue(*FString::Printf(TEXT("Variant %d: de controle keurt alleen stap %d %s af (gezien: %s)"), Variant, BrokenStep, What, *Seen),
+					Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return Problem.Contains(StepTag); })
+						&& !Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return !Problem.Contains(StepTag); }));
+				for (const TCHAR* Expected : ExpectedProblems)
+				{
+					Test.TestTrue(*FString::Printf(TEXT("Variant %d: de controle ziet bij stap %d %s: \"%s\" (gezien: %s)"), Variant, BrokenStep, What, Expected, *Seen),
+						Problems.ContainsByPredicate([Expected](const FString& Problem) { return Problem.Contains(Expected); }));
+				}
 			}
-			Scene.Combat->SetMoveset(Broken);
-
-			TArray<FString> Measurements;
-			const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Measurements);
-			const FString Seen = FString::Join(Problems, TEXT("; "));
-			Test.AddInfo(FString::Printf(TEXT("Stap %d %s: %s Afgekeurd: %s."), BrokenStep, What, *FString::Join(Measurements, TEXT(" ")), *Seen));
-
-			// De stappen ervoor zijn echt en slagen; de controle keurt alleen de ontregelde stap af.
-			const FString StepTag = FString::Printf(TEXT("(stap %d)"), BrokenStep);
-			Test.TestFalse(*FString::Printf(TEXT("De controle keurt een stap %d %s af"), BrokenStep, What), Problems.IsEmpty());
-			Test.TestTrue(*FString::Printf(TEXT("De controle keurt alleen stap %d %s af (gezien: %s)"), BrokenStep, What, *Seen),
-				Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return Problem.Contains(StepTag); })
-					&& !Problems.ContainsByPredicate([&StepTag](const FString& Problem) { return !Problem.Contains(StepTag); }));
-			for (const TCHAR* Expected : ExpectedProblems)
+			for (const TCHAR* Expected : ExpectedInSomeVariant)
 			{
-				Test.TestTrue(*FString::Printf(TEXT("De controle ziet bij stap %d %s: \"%s\" (gezien: %s)"), BrokenStep, What, Expected, *Seen),
-					Problems.ContainsByPredicate([Expected](const FString& Problem) { return Problem.Contains(Expected); }));
+				Test.TestTrue(*FString::Printf(TEXT("Een variant: de controle ziet bij stap %d %s: \"%s\" (gezien: %s)"), BrokenStep, What, Expected, *FString::Join(AllProblems, TEXT("; "))),
+					AllProblems.ContainsByPredicate([Expected](const FString& Problem) { return Problem.Contains(Expected); }));
 			}
 		}
 	}
 
 	bool RealEveryStrikeReachesFarTarget(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
 	{
+		// Variant V speelt per stap de aanval met index V (of de laatste); samen spelen de varianten elke aanval van elke stap,
+		// elk op een afstand binnen haar eigen voorwaarden en tot haar eigen aanvalsafstand.
 		int32 NumSteps = 0;
+		int32 NumVariants = 1;
+		for (int32 Variant = 0; Variant < NumVariants; ++Variant)
 		{
 			FCombatTestScene Scene;
 			if (!Scene.Setup(Test, CharacterClassPath))
@@ -3146,18 +3801,19 @@ namespace RRCombatTest
 				return false;
 			}
 			NumSteps = Moveset->GetNumSteps();
+			NumVariants = GetNumAttackVariants(*Moveset);
 
 			TArray<FString> Measurements;
-			const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Measurements);
+			const TArray<FString> Problems = PlayComboOnFarTargets(Test, Scene, Variant, Measurements);
 			for (const FString& Measurement : Measurements)
 			{
-				Test.AddInfo(Measurement);
+				Test.AddInfo(FString::Printf(TEXT("Variant %d: %s"), Variant, *Measurement));
 			}
 			for (const FString& Problem : Problems)
 			{
-				Test.AddError(Problem);
+				Test.AddError(FString::Printf(TEXT("Variant %d: %s"), Variant, *Problem));
 			}
-			Test.TestEqual(TEXT("Elke stap van de moveset is gespeeld op een ver doelwit"), Measurements.Num(), NumSteps);
+			Test.TestEqual(*FString::Printf(TEXT("Variant %d: elke stap van de moveset is gespeeld op een ver doelwit"), Variant), Measurements.Num(), NumSteps);
 		}
 
 		// De controle bijt: een vervolgslag zonder root motion, of zonder warp-venster, haalt de verre pop niet. Beide in een
@@ -3169,10 +3825,12 @@ namespace RRCombatTest
 			return false;
 		}
 		ExpectSequenceCopyWarnings(Test);
-		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("zonder root motion"), CopyWithoutRootMotion,
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumVariants, 1, TEXT("zonder root motion"), CopyWithoutRootMotion,
 			[](const UAnimMontage& Montage) { return !Montage.HasRootMotion(); },
-			{TEXT("in plaats van op de aanvalsafstand"), TEXT("raakt de pop niet")});
-		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumSteps - 1, TEXT("zonder warp-venster"), CopyWithoutWarpWindow,
+			// De opener raakt ook zonder root motion: de root blijft dan in de pose, de mesh legt de 500 cm van de animatie zelf
+			// af en de hand haalt de pop terwijl de capsule stilstaat. Alleen een aanval met een korte stap mist dan.
+			{TEXT("in plaats van op de aanvalsafstand")}, {TEXT("raakt de pop niet")});
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumVariants, NumSteps - 1, TEXT("zonder warp-venster"), CopyWithoutWarpWindow,
 			[](const UAnimMontage& Montage) {
 				return Montage.HasRootMotion() && !Montage.Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event) {
 					return Event.NotifyStateClass && Event.NotifyStateClass->IsA<UAnimNotifyState_MotionWarping>();
@@ -3181,13 +3839,350 @@ namespace RRCombatTest
 			{TEXT("raakt de pop niet")});
 		// Opent het combovenster terwijl de warp nog loopt, dan start de volgende slag voor het personage aankomt. De melding
 		// zegt dat, en niet dat de aanval afliep.
-		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, 1, TEXT("met een combovenster voor het einde van de warp"), CopyWithEarlyComboWindow,
+		CheckFarTargetProblemIsSeen(Test, CharacterClassPath, NumVariants, 1, TEXT("met een combovenster voor het einde van de warp"), CopyWithEarlyComboWindow,
 			[](const UAnimMontage& Montage) {
 				const TArray<FWindowTimes> ComboWindows = GetComboWindows(Montage);
 				return !ComboWindows.IsEmpty() && ComboWindows[0].Start < GetLastWarpEnd(Montage);
 			},
 			{TEXT("het combovenster opende op")});
 
+		return true;
+	}
+
+	namespace
+	{
+		// Fase 3: de opener van stap 0 raakt binnen zijn raakvenster (0,60 tot 0,85 s) en eindigt op 110 cm van de pop.
+		constexpr float OpenerHitStart = 0.60f;
+		constexpr float OpenerHitEnd = 0.85f;
+		constexpr double OpenerStandOff = 110.0;
+
+		// Zo ver (cm) mag de aanvaller bij de treffer nog van zijn eindpositie staan: de slag landt als hij aankomt.
+		constexpr double OpenerArrivalAtHit = 15.0;
+
+		/** Geeft Dummy zoveel levenspunten dat een paar slagen met Damage haar niet verslaan, en volgt haar treffers. */
+		const URRHealthTestListener* PrepareRealDummy(FCombatTestScene& Scene, ARRTrainingDummy& Dummy, float Damage)
+		{
+			URRHealthComponent* Health = Dummy.GetHealthComponent();
+			Health->SetMaxHealth(DummyHealthInStrikes * FMath::Max(Damage, 1.f));
+			Health->ResetHealth();
+			return ListenTo(Scene, Dummy);
+		}
+
+		/** De opener van de echte moveset: de eerste aanval van stap 0, met een kleinste afstand. Null met een testfout als die ontbreekt. */
+		const FRRAttackDefinition* GetOpener(FAutomationTestBase& Test, const URRMoveset* Moveset)
+		{
+			const FRRAttackDefinition* Opener = GetStepAttack(Moveset, 0);
+			if (!Test.TestNotNull(TEXT("Stap 0 heeft een aanval"), Opener) || !Test.TestNotNull(TEXT("De opener heeft een montage"), Opener->Montage.Get()))
+			{
+				return nullptr;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("De eerste aanval van stap 0 (%s) is de opener"), *Opener->Montage->GetName()), Opener->Montage->GetName().Contains(TEXT("Opener")));
+			Test.TestTrue(TEXT("De opener heeft een kleinste afstand"), Opener->Conditions.MinTargetDistance > 0.f);
+			Test.TestEqual(TEXT("De opener eindigt op zijn eigen aanvalsafstand"), static_cast<double>(Opener->StandOffDistance), OpenerStandOff, 0.01);
+			return Opener;
+		}
+
+		/** Eén opener op een echte pop op Distance cm recht voor het personage. */
+		void CheckOpenerConnectsFrom(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, double Distance)
+		{
+			const FString Label = FString::Printf(TEXT("Van %.0f cm"), Distance);
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return;
+			}
+			URRCombatComponent* Combat = Scene.Combat;
+			const URRMoveset* Moveset = Combat->GetMoveset();
+			const FRRAttackDefinition* Opener = GetOpener(Test, Moveset);
+			ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(Distance, 0.0), 180.0);
+			if (!Opener || !Dummy)
+			{
+				return;
+			}
+			const URRHealthTestListener* Events = PrepareRealDummy(Scene, *Dummy, Opener->Damage);
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+			const FVector StartLocation = Scene.Player->GetActorLocation();
+			const FVector DummyLocation = Dummy->GetCombatTargetLocation();
+			const FRRWarpPoint EndPoint = RRCombatTargeting::ComputeWarpPoint(StartLocation, Scene.Player->GetActorRotation(), DummyLocation, OpenerStandOff);
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), *Label), Combat->TryAttack()))
+			{
+				return;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: de pop is het doelwit"), *Label), Combat->GetCurrentTarget() == Dummy);
+			const FRRAttackDefinition* Attack = FindPlayingAttack(*AnimInstance, *Moveset, 0);
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de opener speelt (gezien: %s)"), *Label, Attack && Attack->Montage ? *Attack->Montage->GetName() : TEXT("niets")), Attack == Opener))
+			{
+				return;
+			}
+
+			const UAnimMontage* Montage = Opener->Montage;
+			float HitPosition = -1.f;
+			float HitElapsed = -1.f;
+			double FromEndAtHit = -1.0;
+			float Elapsed = 0.f;
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				Elapsed += FrameTime;
+				if (HitPosition < 0.f && Events->ChangedCount > 0)
+				{
+					HitPosition = AnimInstance->Montage_GetPosition(Montage);
+					HitElapsed = Elapsed;
+					FromEndAtHit = FVector::Dist2D(Scene.Player->GetActorLocation(), EndPoint.Location);
+				}
+			}
+			const double FinalDistance = FVector::Dist2D(Scene.Player->GetActorLocation(), DummyLocation);
+			Test.AddInfo(FString::Printf(TEXT("%s: eerste treffer op %.3f s in de montage (%.3f s na de start), dan %.1f cm van de eindpositie; na de slag %.1f cm van de pop; %d treffer(s), schade %.1f."),
+				*Label, HitPosition, HitElapsed, FromEndAtHit, FinalDistance, Events->ChangedCount, GetDamageTaken(*Dummy)));
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de opener raakt de pop"), *Label), HitPosition >= 0.f))
+			{
+				return;
+			}
+			// De treffer telt in de frame waarin het raakvenster de pop vindt; de positie is die aan het einde van die frame.
+			Test.TestTrue(*FString::Printf(TEXT("%s: de eerste treffer valt tussen %.2f en %.2f s (gemeten %.3f s)"), *Label, OpenerHitStart, OpenerHitEnd, HitPosition),
+				HitPosition >= OpenerHitStart && HitPosition <= OpenerHitEnd + FrameTime);
+			Test.TestTrue(*FString::Printf(TEXT("%s: bij de treffer staat de aanvaller hoogstens %.0f cm van zijn eindpositie (gemeten %.1f cm)"), *Label, OpenerArrivalAtHit, FromEndAtHit),
+				FromEndAtHit <= OpenerArrivalAtHit);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de opener raakt één keer"), *Label), Events->ChangedCount, 1);
+			Test.TestEqual(*FString::Printf(TEXT("%s: na de aanval staat de aanvaller op de aanvalsafstand van de opener"), *Label), FinalDistance, OpenerStandOff, WarpArrivalTolerance);
+		}
+	}
+
+	bool RealOpenerConnects(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		// De kleinste afstand van de opener, het midden, en de grens van MaxWarpDistance.
+		for (const double Distance : {300.0, 450.0, 600.0})
+		{
+			CheckOpenerConnectsFrom(Test, CharacterClassPath, Distance);
+		}
+		return true;
+	}
+
+	bool RealOpenerNotFromClose(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		URRCombatComponent* Combat = Scene.Combat;
+		const URRMoveset* Moveset = Combat->GetMoveset();
+		const FRRAttackDefinition* Opener = GetOpener(Test, Moveset);
+		ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(150.0, 0.0), 180.0);
+		if (!Opener || !Dummy)
+		{
+			return false;
+		}
+		const FRRAttackDefinition& General = Moveset->ComboSteps[0].Attacks.Last();
+		PrepareRealDummy(Scene, *Dummy, General.Damage);
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De pop is het doelwit"), Combat->GetCurrentTarget() == Dummy);
+		const FRRAttackDefinition* Attack = FindPlayingAttack(*Scene.GetAnimInstance(), *Moveset, 0);
+		const FString Playing = Attack && Attack->Montage ? Attack->Montage->GetName() : FString(TEXT("niets"));
+		Test.TestTrue(*FString::Printf(TEXT("Van 150 cm speelt de opener niet (gezien: %s)"), *Playing), Attack != Opener);
+		Test.TestTrue(*FString::Printf(TEXT("Van 150 cm speelt de algemene aanval van stap 0, AM_Attack_01 (gezien: %s)"), *Playing), Attack == &General && Playing == TEXT("AM_Attack_01"));
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+		return true;
+	}
+
+	namespace
+	{
+		// Grenzen uit docs/specs/fase-3-draaien.md. De draai van de GASP-animaties haalt hoogstens 500 graden per seconde.
+		constexpr double MaxTurnSpeed = 720.0;
+		// Hoekvakken van 45 graden: aan de rand draait Skew Warp de halve breedte bij. Een graad marge voor de meting.
+		constexpr double MaxWarpTurn = 22.5 + 1.0;
+		// Afstand (cm) van de pop: binnen bereik van de draai-aanvallen, onder de kleinste afstand van de opener.
+		constexpr double TurnTargetDistance = 200.0;
+		// Zo ver (graden) binnen de rand van het hoekvak staat de pop bij de randmetingen.
+		constexpr double SectorEdgeMargin = 2.0;
+
+		/** Eén draai-aanval op een pop onder Angle graden (rechts positief) van de kijkrichting. */
+		void CheckTurnAttackAt(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, int32 AttackIndex, double Angle)
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return;
+			}
+			URRCombatComponent* Combat = Scene.Combat;
+			const URRMoveset* Moveset = Combat->GetMoveset();
+			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(0) || !Moveset->ComboSteps[0].Attacks.IsValidIndex(AttackIndex))
+			{
+				Test.AddError(TEXT("De moveset van het personage veranderde tijdens de test"));
+				return;
+			}
+			const FRRAttackDefinition& Wanted = Moveset->ComboSteps[0].Attacks[AttackIndex];
+			const FString Label = FString::Printf(TEXT("%s op %.1f graden"), Wanted.Montage ? *Wanted.Montage->GetName() : TEXT("(geen montage)"), Angle);
+
+			const double StartYaw = Scene.Player->GetActorRotation().Yaw;
+			const double DummyYaw = StartYaw + Angle;
+			const FVector Start = Scene.Player->GetActorLocation();
+			const FVector Toward = FRotator(0.0, DummyYaw, 0.0).Vector();
+			ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(Start.X + Toward.X * TurnTargetDistance, Start.Y + Toward.Y * TurnTargetDistance), DummyYaw + 180.0);
+			if (!Dummy)
+			{
+				return;
+			}
+			const URRHealthTestListener* Events = PrepareRealDummy(Scene, *Dummy, Wanted.Damage);
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), *Label), Combat->TryAttack()))
+			{
+				return;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: de pop is het doelwit"), *Label), Combat->GetCurrentTarget() == Dummy);
+			const FRRAttackDefinition* Playing = FindPlayingAttack(*AnimInstance, *Moveset, 0);
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de stap kiest deze draai-aanval (gezien: %s)"), *Label, Playing && Playing->Montage ? *Playing->Montage->GetName() : TEXT("niets")), Playing == &Wanted))
+			{
+				return;
+			}
+
+			double PreviousYaw = Scene.Player->GetActorRotation().Yaw;
+			double MaxSpeed = 0.0;
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				const double Yaw = Scene.Player->GetActorRotation().Yaw;
+				MaxSpeed = FMath::Max(MaxSpeed, FMath::Abs(FRotator::NormalizeAxis(Yaw - PreviousYaw)) / FrameTime);
+				PreviousYaw = Yaw;
+			}
+
+			const UAnimMontage* Montage = Wanted.Montage;
+			const double AnimationYaw = UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, 0.f, Montage->GetPlayLength()).Rotator().Yaw;
+			const double Turned = FRotator::NormalizeAxis(Scene.Player->GetActorRotation().Yaw - StartYaw);
+			const double WarpTurn = FMath::Abs(FRotator::NormalizeAxis(Turned - AnimationYaw));
+			Test.AddInfo(FString::Printf(TEXT("%s: gedraaid %.1f graden, waarvan de animatie %.1f; warp %.1f graden; snelste frame %.0f graden/s; %d treffer(s)."),
+				*Label, Turned, AnimationYaw, WarpTurn, MaxSpeed, Events->ChangedCount));
+
+			Test.TestEqual(*FString::Printf(TEXT("%s: de aanval raakt de pop één keer"), *Label), Events->ChangedCount, 1);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de capsule draait hoogstens %.0f graden/s (gemeten %.0f)"), *Label, MaxTurnSpeed, MaxSpeed), MaxSpeed <= MaxTurnSpeed);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de warp draait hoogstens %.1f graden bij (gemeten %.1f)"), *Label, MaxWarpTurn, WarpTurn), WarpTurn <= MaxWarpTurn);
+			Test.TestTrue(*FString::Printf(TEXT("%s: na de aanval kijkt het personage naar de pop (afwijking %.1f graden)"), *Label, FRotator::NormalizeAxis(Turned - Angle)),
+				FMath::Abs(FRotator::NormalizeAxis(Turned - Angle)) <= 5.0);
+		}
+	}
+
+	bool RealTurnAttackPerSector(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Probe;
+		if (!Probe.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		const URRMoveset* Moveset = Probe.Combat->GetMoveset();
+		if (!Test.TestTrue(TEXT("Het personage heeft een moveset met een stap 0"), Moveset && Moveset->ComboSteps.IsValidIndex(0)))
+		{
+			return false;
+		}
+
+		int32 NumTurnAttacks = 0;
+		const TArray<FRRAttackDefinition>& Attacks = Moveset->ComboSteps[0].Attacks;
+		for (int32 Index = 0; Index < Attacks.Num(); ++Index)
+		{
+			const FRRAttackConditions& Conditions = Attacks[Index].Conditions;
+			if (!HasDirectionCondition(Attacks[Index]))
+			{
+				continue;
+			}
+			++NumTurnAttacks;
+			const double Low = Conditions.MinTargetAngle;
+			const double High = Conditions.MaxTargetAngle > 0.f ? Conditions.MaxTargetAngle : 180.0;
+			// Rechts is positief; een vak zonder kant (naar achter) meten we links.
+			const double Sign = Conditions.TargetSide == ERRTargetSide::Right ? 1.0 : -1.0;
+			for (const double Angle : {Low + SectorEdgeMargin, 0.5 * (Low + High), High - SectorEdgeMargin})
+			{
+				CheckTurnAttackAt(Test, CharacterClassPath, Index, Sign * Angle);
+			}
+		}
+		Test.TestTrue(TEXT("Stap 0 heeft draai-aanvallen"), NumTurnAttacks > 0);
+		return true;
+	}
+
+	bool RealStickPicksDummy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		// Zoals DUMMIES in Tools/EditorScripts/fase3_assets.py: hoek (graden, vanaf de kijkrichting van de speler, rechts is
+		// positief) en afstand (cm). Elke pop kijkt naar de start van de speler.
+		struct FDummyPlacement
+		{
+			const TCHAR* Name;
+			double Angle;
+			double Distance;
+		};
+		const FDummyPlacement Placements[] = {
+			{TEXT("TrainingDummy"), -40.0, 260.0},
+			{TEXT("TrainingDummy_2"), -8.0, 480.0},
+			{TEXT("TrainingDummy_3"), 25.0, 330.0},
+			{TEXT("TrainingDummy_4"), 55.0, 520.0},
+		};
+		constexpr int32 NumDummies = UE_ARRAY_COUNT(Placements);
+
+		// Elke slag in een eigen scène: het personage staat op de start, de combo begint bij stap 0 en geen pop is al geraakt.
+		for (int32 Chosen = 0; Chosen < NumDummies; ++Chosen)
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			URRCombatComponent* Combat = Scene.Combat;
+			const URRMoveset* Moveset = Combat->GetMoveset();
+			if (!Test.TestNotNull(TEXT("Het personage heeft een moveset"), Moveset))
+			{
+				return false;
+			}
+			float MaxDamage = 0.f;
+			for (const FRRAttackDefinition& Attack : Moveset->ComboSteps[0].Attacks)
+			{
+				MaxDamage = FMath::Max(MaxDamage, Attack.Damage);
+			}
+
+			ARRTrainingDummy* Dummies[NumDummies] = {};
+			const URRHealthTestListener* Events[NumDummies] = {};
+			for (int32 Index = 0; Index < NumDummies; ++Index)
+			{
+				const double Radians = FMath::DegreesToRadians(Placements[Index].Angle);
+				const FVector2D Location(FMath::Cos(Radians) * Placements[Index].Distance, FMath::Sin(Radians) * Placements[Index].Distance);
+				Dummies[Index] = Scene.SpawnTrainingDummyAt(Test, Location, Placements[Index].Angle + 180.0);
+				if (!Dummies[Index])
+				{
+					return false;
+				}
+				Events[Index] = PrepareRealDummy(Scene, *Dummies[Index], MaxDamage);
+			}
+
+			const FDummyPlacement& Target = Placements[Chosen];
+			const double Radians = FMath::DegreesToRadians(Target.Angle);
+			PushStick(Scene, FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0));
+			if (!Test.TestTrue(*FString::Printf(TEXT("Stick naar %s: de aanval start"), Target.Name), Combat->TryAttack()))
+			{
+				return false;
+			}
+			const FRRAttackDefinition* Attack = FindPlayingAttack(*Scene.GetAnimInstance(), *Moveset, 0);
+			const AActor* CurrentTarget = Combat->GetCurrentTarget();
+			Test.TestTrue(*FString::Printf(TEXT("Stick naar %s: die pop is het doelwit (gekozen: %s)"), Target.Name, CurrentTarget ? *CurrentTarget->GetName() : TEXT("geen")),
+				CurrentTarget == Dummies[Chosen]);
+			Test.TestTrue(*FString::Printf(TEXT("Stick naar %s: de aanval loopt af"), Target.Name), Scene.TickUntilFree());
+
+			FString Hits;
+			for (int32 Index = 0; Index < NumDummies; ++Index)
+			{
+				Hits += FString::Printf(TEXT(" %s %d"), Placements[Index].Name, Events[Index]->ChangedCount);
+			}
+			Test.AddInfo(FString::Printf(TEXT("Stick naar %s (%.0f graden, %.0f cm): %s; treffers:%s."), Target.Name, Target.Angle, Target.Distance,
+				Attack && Attack->Montage ? *Attack->Montage->GetName() : TEXT("geen aanval"), *Hits));
+			for (int32 Index = 0; Index < NumDummies; ++Index)
+			{
+				const int32 Expected = Index == Chosen ? 1 : 0;
+				Test.TestEqual(*FString::Printf(TEXT("Stick naar %s: %s wordt %d keer geraakt"), Target.Name, Placements[Index].Name, Expected), Events[Index]->ChangedCount, Expected);
+			}
+		}
 		return true;
 	}
 }

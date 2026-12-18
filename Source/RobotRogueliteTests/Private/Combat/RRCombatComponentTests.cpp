@@ -101,6 +101,48 @@ bool FRRAttackChoiceByTargetDistanceTest::RunTest(const FString& Parameters)
 	return RRCombatTest::AttackChoiceByTargetDistance(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStickPicksTargetTest, "RobotRoguelite.Combat.Attack.StickPicksTarget", RRCombatTestFlags)
+bool FRRStickPicksTargetTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackStickPicksTarget(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStickWithoutTargetTurnsTest, "RobotRoguelite.Combat.Attack.StickWithoutTargetTurns", RRCombatTestFlags)
+bool FRRStickWithoutTargetTurnsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackStickWithoutTargetTurns(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRLineOfSightExcludesTargetTest, "RobotRoguelite.Combat.Attack.LineOfSightExcludesTarget", RRCombatTestFlags)
+bool FRRLineOfSightExcludesTargetTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackLineOfSight(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStickSwitchesTargetMidComboTest, "RobotRoguelite.Combat.Attack.StickSwitchesTargetMidCombo", RRCombatTestFlags)
+bool FRRStickSwitchesTargetMidComboTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackStickSwitchesTargetMidCombo(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRBufferedPressReadsStickAtStartTest, "RobotRoguelite.Combat.Attack.BufferedPressReadsStickAtStart", RRCombatTestFlags)
+bool FRRBufferedPressReadsStickAtStartTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackBufferedPressReadsStickAtStart(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStandOffPerAttackTest, "RobotRoguelite.Combat.Attack.StandOffPerAttack", RRCombatTestFlags)
+bool FRRStandOffPerAttackTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackStandOffPerAttack(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRAttackChoiceByTargetAngleTest, "RobotRoguelite.Combat.Attack.AttackChoiceByTargetAngle", RRCombatTestFlags)
+bool FRRAttackChoiceByTargetAngleTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::AttackChoiceByTargetAngle(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHitDamagesTargetOnceTest, "RobotRoguelite.Combat.Attack.HitDamagesTargetOnce", RRCombatTestFlags)
 bool FRRHitDamagesTargetOnceTest::RunTest(const FString& Parameters)
 {
@@ -177,6 +219,30 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealEveryStrikeReachesFarTargetTest, "RobotR
 bool FRRRealEveryStrikeReachesFarTargetTest::RunTest(const FString& Parameters)
 {
 	return RRCombatTest::RealEveryStrikeReachesFarTarget(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealOpenerConnectsTest, "RobotRoguelite.Combat.Attack.RealOpenerConnects", RRCombatTestFlags)
+bool FRRRealOpenerConnectsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealOpenerConnects(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealOpenerNotFromCloseTest, "RobotRoguelite.Combat.Attack.RealOpenerNotFromClose", RRCombatTestFlags)
+bool FRRRealOpenerNotFromCloseTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealOpenerNotFromClose(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealTurnAttackPerSectorTest, "RobotRoguelite.Combat.Attack.RealTurnAttackPerSector", RRCombatTestFlags)
+bool FRRRealTurnAttackPerSectorTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealTurnAttackPerSector(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealStickPicksDummyTest, "RobotRoguelite.Combat.Attack.RealStickPicksDummy", RRCombatTestFlags)
+bool FRRRealStickPicksDummyTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealStickPicksDummy(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

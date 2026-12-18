@@ -42,3 +42,6 @@ Thumbs.db
 # Door de editor gegenereerde projectbestanden
 .vsconfig
 *.slnx
+
+# Python-cache van de editorscripts
+__pycache__/

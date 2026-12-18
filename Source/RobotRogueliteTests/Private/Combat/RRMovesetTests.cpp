@@ -24,6 +24,21 @@ namespace
 		return Context;
 	}
 
+	FRRAttackContext TargetAt(float Distance, float Angle)
+	{
+		FRRAttackContext Context = TargetAt(Distance);
+		Context.TargetAngle = Angle;
+		return Context;
+	}
+
+	FRRAttackConditions Angle(float Min, float Max)
+	{
+		FRRAttackConditions Conditions;
+		Conditions.MinTargetAngle = Min;
+		Conditions.MaxTargetAngle = Max;
+		return Conditions;
+	}
+
 	FRRAttackConditions Distance(float Min, float Max)
 	{
 		FRRAttackConditions Conditions;
@@ -80,6 +95,77 @@ bool FRRAttackConditionsMatchTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Achter de band past de aanval niet"), Band.Matches(TargetAt(350.f)));
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRAttackConditionsMatchAngleTest, "RobotRoguelite.Combat.Moveset.ConditionsMatchAngle", RRMovesetTestFlags)
+bool FRRAttackConditionsMatchAngleTest::RunTest(const FString& Parameters)
+{
+	{
+		// Zonder hoekgrens telt de hoek niet, ook niet met een afstandsgrens.
+		TestTrue(TEXT("Zonder grenzen past elke hoek"), Angle(0.f, 0.f).Matches(TargetAt(200.f, 170.f)));
+		TestTrue(TEXT("Met alleen een afstandsgrens telt de hoek niet"), Distance(100.f, 300.f).Matches(TargetAt(200.f, 170.f)));
+	}
+
+	{
+		// Alleen een ondergrens: MaxTargetAngle 0 betekent geen bovengrens.
+		const FRRAttackConditions Behind = Angle(120.f, 0.f);
+		TestFalse(TEXT("Een hoekgrens vraagt een doelwit"), Behind.Matches(NoTarget()));
+		TestFalse(TEXT("Onder de kleinste hoek past de aanval niet"), Behind.Matches(TargetAt(200.f, 90.f)));
+		TestTrue(TEXT("Op de kleinste hoek past de aanval"), Behind.Matches(TargetAt(200.f, 120.f)));
+		TestTrue(TEXT("Max 0 is geen bovengrens"), Behind.Matches(TargetAt(200.f, 180.f)));
+	}
+
+	{
+		const FRRAttackConditions Ahead = Angle(0.f, 45.f);
+		TestFalse(TEXT("Een bovengrens op de hoek vraagt een doelwit"), Ahead.Matches(NoTarget()));
+		TestTrue(TEXT("Recht vooruit past de aanval"), Ahead.Matches(TargetAt(200.f, 0.f)));
+		TestTrue(TEXT("Op de grootste hoek past de aanval"), Ahead.Matches(TargetAt(200.f, 45.f)));
+		TestFalse(TEXT("Boven de grootste hoek past de aanval niet"), Ahead.Matches(TargetAt(200.f, 46.f)));
+	}
+
+	{
+		const FRRAttackConditions Side = Angle(60.f, 120.f);
+		TestFalse(TEXT("Voor de hoekband past de aanval niet"), Side.Matches(TargetAt(200.f, 30.f)));
+		TestTrue(TEXT("In de hoekband past de aanval"), Side.Matches(TargetAt(200.f, 90.f)));
+		TestFalse(TEXT("Achter de hoekband past de aanval niet"), Side.Matches(TargetAt(200.f, 150.f)));
+	}
+
+	{
+		// Afstand en hoek samen: allebei moeten kloppen.
+		FRRAttackConditions Both = Distance(300.f, 0.f);
+		Both.MaxTargetAngle = 45.f;
+		TestTrue(TEXT("Ver en recht vooruit: past"), Both.Matches(TargetAt(400.f, 10.f)));
+		TestFalse(TEXT("Ver maar schuin: past niet"), Both.Matches(TargetAt(400.f, 60.f)));
+		TestFalse(TEXT("Recht vooruit maar dichtbij: past niet"), Both.Matches(TargetAt(200.f, 10.f)));
+		TestFalse(TEXT("Zonder doelwit: past niet"), Both.Matches(NoTarget()));
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRAttackConditionsMatchSideTest, "RobotRoguelite.Combat.Moveset.ConditionsMatchSide", RRMovesetTestFlags)
+bool FRRAttackConditionsMatchSideTest::RunTest(const FString& Parameters)
+{
+	FRRAttackContext Left = TargetAt(200.f, 90.f);
+	Left.bTargetOnLeft = true;
+	const FRRAttackContext Right = TargetAt(200.f, 90.f);
+
+	FRRAttackConditions TurnLeft = Angle(60.f, 135.f);
+	TurnLeft.TargetSide = ERRTargetSide::Left;
+	FRRAttackConditions TurnRight = Angle(60.f, 135.f);
+	TurnRight.TargetSide = ERRTargetSide::Right;
+
+	TestTrue(TEXT("Links past bij een doelwit links"), TurnLeft.Matches(Left));
+	TestFalse(TEXT("Links past niet bij een doelwit rechts"), TurnLeft.Matches(Right));
+	TestTrue(TEXT("Rechts past bij een doelwit rechts"), TurnRight.Matches(Right));
+	TestFalse(TEXT("Rechts past niet bij een doelwit links"), TurnRight.Matches(Left));
+	TestFalse(TEXT("Kant en hoek moeten allebei kloppen"), TurnLeft.Matches([&] { FRRAttackContext Ahead = Left; Ahead.TargetAngle = 10.f; return Ahead; }()));
+
+	FRRAttackConditions OnlySide;
+	OnlySide.TargetSide = ERRTargetSide::Left;
+	TestFalse(TEXT("Een kantgrens vraagt een doelwit"), OnlySide.Matches(NoTarget()));
+	TestTrue(TEXT("Any is geen grens"), Angle(60.f, 135.f).Matches(Left) && Angle(60.f, 135.f).Matches(Right));
 	return true;
 }
 

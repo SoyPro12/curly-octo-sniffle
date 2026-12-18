@@ -160,3 +160,16 @@
 - `.clang-format` afgesteld op de bestaande code (zeven varianten op een kopie). Alle C++ in `Source/` één keer geformatteerd: 3 bestanden, alleen witruimte, idempotent.
 - Build geslaagd, 78 van 78 groen. Review door `ue-qa-reviewer`: `ue-qa-reviewer` gaf akkoord. Hij vergeleek alle 49 bestanden token per token met de vorige versie (0 verschillen), bevestigde dat de wijziging idempotent is, haalde Unreal-macro's door de nieuwe stijl zonder dat er iets brak, en draaide de tests zelf: 78 van 78 groen. Zijn ene punt buiten de commit is verwerkt: de hook formatteerde ook C++ buiten de repo, en dan in LLVM-stijl; met `--fallback-style=none` blijft zo'n bestand nu ongemoeid.
 - Architectuurdiagram bijgewerkt naar de stand na fase 2 en opnieuw gebouwd met archify (alle controles geslaagd, bekeken in een browser).
+
+## 17 dec 2026 – roadmapfase 3 (Doelselectie), op de desktop
+
+- PR 15 en PR 16 stonden al gemerged. `main` binnengehaald, alle 49 C++-bestanden in stijl volgens clang-format. Branch `claude/fase-3-doelselectie`.
+- Gemeten waarom de eerste slag van ver niet raakt: in `MM_Attack_01` reikt de vuist het verst op 0,40 s, als de root nog maar 32 van zijn 150 cm heeft afgelegd.
+- Spec geschreven: [`docs/specs/fase-3-doelselectie.md`](docs/specs/fase-3-doelselectie.md). Fab-catalogus geraadpleegd: geen passende superman punch of springende trap; Hyper Outliner genoteerd voor een doelmarkering (vraagt Jonas' ja).
+- Taak 1 door een Opus-builder: doelkeuze met de stick, zichtlijn, hoek en eindafstand per aanval. 92 tests groen. Review door Fable: goedgekeurd met opmerkingen (geen fouten, vier gaten in de tests).
+- Taak 2 door de hoofdsessie, zonder editorvenster: `opener_aanval.py` bakt `AS_Attack_Opener_01` uit `MM_Dash` en `MM_Attack_01`; `fase2_assets.py` maakt `AM_Attack_Opener_01` en zet ze in stap 0 en 1 van de moveset; `fase3_assets.py` zet vier poppen in `Lvl_ThirdPerson`.
+- Taak 3 door dezelfde builder: tests op de echte assets en de acht reviewpunten. De openingsaanval raakt van 300, 450 en 600 cm op 0,717 s.
+- Eindrun van de hoofdsessie: build geslaagd, 100 van 100 groen, geen waarschuwingen.
+- Tegengekomen: de builder haalde clang-format over twee Python-scripts (hersteld, regel in CLAUDE.md); een line trace in de editorwereld raakt niets zonder venster; het level heeft een trede van 10 cm bij de start. De sessie startte buiten de repo en had daardoor de subagents, hooks en unreal-mcp van de repo niet.
+- Jonas' combat-principes (17 dec 2026) in de spec verwerkt: geen idle tussen aanvallen geldt voor de openingsaanval; het hoofd dat vooraf draait is genoteerd voor fase 4.
+- Vault: niet op de desktop. Update staat in `vault-updates/2026-12-17-fase-3-doelselectie.md`.
