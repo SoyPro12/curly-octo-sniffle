@@ -202,7 +202,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 
 ### Animatie
 
-- **In-place locomotion** voor gewone beweging buiten combat (lopen, rennen, draaien), via een Animation Blueprint met State Machines en Blend Spaces.
+- **Locomotion met Motion Matching** (sinds 18 dec 2026): stilstaan, wandelen, rennen, starts, stops, pivots, draaien en springen komen uit de Game Animation Sample (464 animaties, geretarget naar `SK_Mannequin`). `ABP_PlayerMotionMatching` volgt de anim-keten van GASP (Motion Matching, DefaultSlot voor de aanvallen, Offset Root Bone, Foot Placement en Leg IK); welke database speelt en met welke instellingen, staat in de data asset `DA_RR_LocomotionSet` en in `URRLocomotionAnimInstance`, niet verspreid in de graph. De beweging van de speler heeft de waarden van GASP (versnelling 800, wrijving 5). Zie [`specs/gasp-motion-matching.md`](specs/gasp-motion-matching.md#resultaat-18-dec-2026).
 - **Root motion** voor aanvallen, counters, takedowns en grotere dodges, afgespeeld als Animation Montages.
 - **Motion Warping** zorgt dat root-motion-aanvallen precies bij het gekozen doelwit uitkomen. Dit is de belangrijkste tool voor freeflow.
 - **Anim Notifies** markeren het venster waarin een aanval kan raken en het moment waarop de volgende input wordt aanvaard.
@@ -219,7 +219,7 @@ De game gebruikt veel animaties, maar welke animatie speelt, hangt af van de sit
 - **Contextuele aanvalskeuze**: bij elke aanval kiest de Combat Component een montage uit de moveset op basis van de context: afstand tot het doelwit, hoek (voor, opzij, achter), toestand van het doelwit (staand, gestunned, op de grond) en de stand van de combo-teller. Ver weg wordt een sprong- of glijaanval, dichtbij een korte stoot, een vijand achter je een draai-elleboog, een vijand op de grond een grondtakedown, een hoge combo een zwaardere finisher. Motion Warping laat elke gekozen animatie op het doelwit uitkomen.
 - **Keuze in C++, opties als data**: de keuze zelf is een testbare C++-functie (context erin, aanval eruit). De aanvallen met hun voorwaarden staan in de moveset-Data Asset. Epic's Chooser Tables kunnen later dezelfde rol spelen zodra die plugin volwassen genoeg is.
 - **Gepaarde animaties voor counters en takedowns**: counters, takedowns en de eindbaas gebruiken animaties waarin aanvaller en vijand samen en gesynchroniseerd bewegen, met de Contextual Animation-plugin (Contextual Animation Scenes) of met Motion Warping op beide personages. Welke van de twee, beslissen we in fase 4.
-- **Motion Matching als optie voor locomotion**: in plaats van een handgebouwde state machine kiest Motion Matching (Pose Search, zoals in Epic's Game Animation Sample) zelf de best passende pose uit een database. Het draait op de CPU, dus de beperkte VRAM van de ontwikkellaptop is geen probleem. Per robotniveau kan een eigen database komen (mank op level 1, strak op level 10).
+- **Motion Matching voor locomotion** (in gebruik sinds 18 dec 2026): in plaats van een handgebouwde state machine kiest Motion Matching (Pose Search, zoals in Epic's Game Animation Sample) zelf de best passende pose uit een database. Het draait op de CPU, dus de beperkte VRAM van de ontwikkellaptop is geen probleem. Per robotniveau kan een eigen `URRLocomotionSet` met eigen databases komen (mank op level 1, strak op level 10).
 
 Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 
@@ -227,7 +227,7 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 - **Fase 3 (doelselectie)**: contextuele aanvalskeuze op basis van afstand en hoek. Gebouwd op 17 dec 2026: een aanval kan een afstandsbereik, een hoekbereik en een eigen eindafstand hebben. Jonas' bevinding van 16 dec 2026 (de eerste slag van ver "connect" niet: de pop reageert, maar je ziet de hand haar niet raken) is opgelost met een openingsaanval die alleen van ver speelt: een sprong die landt in een rechtse hoek (`AM_Attack_Opener_01`, vanaf 300 cm). Aanvallen die van de hoek afhangen (een slag naar achteren) kan de code al; de animaties komen later.
 - **Fase 4 (vijanden)**: gepaarde counteranimaties.
 - **Fase 5 (freeflow compleet)**: gepaarde takedowns, grondtakedowns en finishers op basis van de combo-teller.
-- **Fase 7 (robotprogressie)**: Motion Matching of Linked Anim Layers per robotniveau voor de locomotion.
+- **Fase 7 (robotprogressie)**: een eigen locomotionset (databases) per robotniveau; de Motion Matching zelf staat er sinds 18 dec 2026.
 
 ### Combatlogica
 
@@ -319,7 +319,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 | 4 Vijanden | StateTree of Behavior Tree met EQS, Contextual Animation-plugin, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Contextual Animation voor gepaarde takedowns | GDC-talk over Arkham Shadow | Een betaald finisherpack |
 | 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting, Common UI voor het upgradescherm, PerfToolset en Insights MCP om een volle arena te meten | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
-| 7 Robotprogressie | Pose Search (Motion Matching) en Chooser. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (download na akkoord), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
+| 7 Robotprogressie | Pose Search (Motion Matching) staat er sinds 18 dec 2026 voor de gewone beweging (GASP, `DA_RR_LocomotionSet`); per robotniveau komt een eigen set. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (staat lokaal op de desktop; de locomotion is overgenomen), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
 | 8 Uitbreiding | GAS | GASDocumentation (eerst lezen), Lyra als referentie | Paragon-movesets voor ridder, ninja en magiër (download na akkoord) |
 | 9 Gunslinger | | Paragon-pistoolanimaties | GunFu Pistol Attacks |
 | 10 Eindbaas | Guided Animation als ruwe basis en Markerless Motion Capture voor eigen baasanimaties; de proef na fase 2 toonde dat een gegenereerde aanval nog bijwerken vraagt | | |
