@@ -73,15 +73,17 @@ De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub
 
 De stap na Robotbeen B. Ook het rechterbeen wordt een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
 
-| Vrijgespeeld | |
+| Levert op | |
 |---|---|
 | Snelheid | Het personage beweegt sneller |
-| Dodge | Ontwijken komt beschikbaar |
+| Betere dodge | Ontwijken bestond al, maar wordt beter (zie hieronder) |
 | Kick | Trappen als aanval |
 
-Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid en nieuwe bewegingen (dodge, kick).
+Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid, een betere dodge en de kick.
 
-De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). Open punt: hoe dit past bij de besturing, waar ontwijken nu al vanaf het begin op A (2x tikken) staat. Wordt de dodge pas met deze upgrade beschikbaar, of wordt hij er beter door?
+De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). 
+
+**De dodge groeit mee met de benen (Jonas, 18 dec 2026).** Ontwijken kan vanaf het begin (A, 2x tikken), maar de dodge wordt beter met de benen: het slechtst zonder robotbenen, beter met één robotbeen, beter met twee, en daarna beter met elke beenupgrade. Beide Benen maakt de dodge dus niet beschikbaar, maar beter.
 
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
