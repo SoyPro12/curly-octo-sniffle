@@ -45,7 +45,9 @@ Jonas koos de Game Animation Sample als bron. 104 animaties staan omgezet naar o
 - `GASP/Idle`: draaien op de plek van 45, 90, 135 en 180 graden, links en rechts. De wortel draait exact die hoek, zonder verplaatsing; ze duren 1,67 tot 2,17 s inclusief het uitlopen, dus voor combat nemen we het begin en blenden we eruit.
 - `GASP/Run` en `GASP/Walk`: pivots per richting en voet, draaien tijdens het rennen of wandelen, en "reface starts" (vertrekken in een nieuwe richting).
 
-Notifies van het sample zijn weggehaald. De rest van het sample (2,7 GB animaties) blijft als lokale bibliotheek op de desktop.
+Gemeten verloop van de wortel bij de draaien op de plek: de draai is klaar na 0,5 s, de rest is uitlopen. Bij 90 graden is na 0,2 s 57 graden gedraaid en na 0,33 s 80 graden; bij 180 graden na 0,2 s 98 tot 113 graden en na 0,33 s 151 tot 159 graden. Recept voor de draai-aanvallen (taak 3): het begin van de draai (0 tot ongeveer 0,33 s) met de heupen voorop, dan overvloeien in de aanzet van de slag, zodat de laatste graden en de slag samenvallen en Motion Warping alleen nog een kleine rest hoeft te draaien.
+
+Notifies van het sample zijn weggehaald. Jonas besliste op 18 dec 2026 dat het volledige sample een lokale bibliotheek blijft en niet in de repo komt. De rest van het sample (2,7 GB animaties) blijft als lokale bibliotheek op de desktop.
 
 ## Taken
 
