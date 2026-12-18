@@ -109,6 +109,7 @@ bool URRCombatComponent::TryAttack()
 		Context.bHasTarget = true;
 		Context.TargetDistance = FVector::Dist2D(AttackerLocation, TargetLocation);
 		Context.TargetAngle = RRCombatTargeting::ComputeHorizontalAngle(AttackerLocation, OwnerCharacter->GetActorForwardVector(), TargetLocation);
+		Context.bTargetOnLeft = RRCombatTargeting::IsOnLeft(AttackerLocation, OwnerCharacter->GetActorForwardVector(), TargetLocation);
 	}
 
 	const FRRAttackDefinition* Attack = ActiveMoveset->SelectAttack(Step, Context);

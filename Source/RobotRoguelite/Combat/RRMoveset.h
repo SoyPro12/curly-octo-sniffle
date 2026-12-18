@@ -19,6 +19,18 @@ struct FRRAttackContext
 	 * gemeten voor de aanval draait of warpt. Telt alleen als er een doelwit is.
 	 */
 	float TargetAngle = 0.f;
+
+	/** True als het doelwit links van de kijkrichting staat. Telt alleen als er een doelwit is. */
+	bool bTargetOnLeft = false;
+};
+
+/** Aan welke kant van de kijkrichting het doelwit moet staan. */
+UENUM(BlueprintType)
+enum class ERRTargetSide : uint8
+{
+	Any,
+	Left,
+	Right
 };
 
 /** Wanneer een aanval mag spelen. Zonder grenzen past ze altijd. */
@@ -46,7 +58,11 @@ struct ROBOTROGUELITE_API FRRAttackConditions
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", ClampMax = "180.0", Units = "Degrees"))
 	float MaxTargetAngle = 0.f;
 
-	/** True als de aanval in deze context mag spelen. Een afstands- of hoekgrens vraagt een doelwit; alle grenzen moeten kloppen. */
+	/** Kant van het doelwit, voor aanvallen met een ingebouwde draai naar links of rechts. Any: geen grens. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
+	ERRTargetSide TargetSide = ERRTargetSide::Any;
+
+	/** True als de aanval in deze context mag spelen. Een afstands-, hoek- of kantgrens vraagt een doelwit; alle grenzen moeten kloppen. */
 	bool Matches(const FRRAttackContext& Context) const;
 };
 
