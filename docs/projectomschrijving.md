@@ -120,6 +120,8 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 
 Deze zeven punten gelden voor elke fase. Wie een aanval, een ontwijking of een reactie bouwt of kiest, toetst ze eraan.
 
+Boven alles staat vloeiendheid (Jonas, 17 dec 2026, na het spelen van fase 3): aanvallen, ontwijken en voetenwerk moeten natuurlijk in elkaar overlopen. Een draai naar een nieuw doelwit past bij de hoek (tot 360 graden) en de eerste aanval volgt er zonder naad uit. Hoe fase 3 dat aanpakt, staat in [`specs/fase-3-draaien.md`](specs/fase-3-draaien.md).
+
 | Principe | Wat dat betekent voor de bouw |
 |---|---|
 | Geen terugkeer naar idle tussen opeenvolgende aanvallen | Een aanval eindigt op haar doorzwaai. Het combovenster opent daar, voor het personage terug naar zijn houding gaat. De terugkeer naar idle speelt alleen als er geen volgende aanval komt |
