@@ -95,7 +95,31 @@ Dit is wat Arkham en Absolver doen, en wat de draai echt goed maakt.
   - Kimodo, met de beschrijving van een draai die eindigt in een slag met een bepaald ledemaat (de promptstudie van 17 dec: een draai alleen lukte, een draai gevolgd door een slag nog niet). `kimodo_aanval.py` geeft al pose-sleutels mee (`pose_keyframes`), dus de beginpose kan als sleutel op het eerste frame. Het eerste om te proberen.
   - GASP-pivots (`GASP/Run`, `GASP/Walk`) als onderlijf, met het bovenlijf van een bestaande slag, zoals de openingsaanval gebakken is.
   - [Flexible Combat System - Basic](https://www.fab.com/listings/40d402ad-0b0d-42c5-ab14-fffe458f6308) uit Jonas' Fab-bibliotheek: 50 combat-animaties, nog niet bekeken op draaiende slagen. Toevoegen vraagt Jonas' ja.
+- **Kimodo regisseren in plaats van alleen beschrijven** (Jonas' ja, 18 dec 2026): zie de uitwerking hieronder.
 - **Stap 3 eindigt in een neutrale houding**: dan kan de combo na stap 3 terug naar stap 1 zonder een nieuwe set overgangen. Dat is de Arkham-keuze.
+
+#### Uitwerking: een draai-slag regisseren met Kimodo
+
+Tot nu toe gaf `kimodo_aanval.py` Kimodo vooral een zin, en hooguit een eindeffector op de hand. De promptstudie leerde dat tekst geen hoek, afstand of houding vastlegt ([`kimodo-prompting.md`](kimodo-prompting.md), regel 6: "los afstand, plaats en exacte houding op met een pad, target transforms of een eindeffector"). Een draai-slag midden in de combo is precies zo'n geval: de hoek en de beginhouding liggen vast, alleen de beweging ertussen moet het model maken. AnimGenOffline kan dat: een personage een traject laten volgen, sleutelposes zetten en de beweging in tekst beschrijven ([Loops Creative Studio](https://loopscreativestudio.com/labs/unreal-5-9-animgenoffline-kimodo/), [NVIDIA](https://developer.nvidia.com/blog/whats-new-for-game-developers-ai-animation-and-rtx-tools-2/)).
+
+Recept per variant (voorbeeld: stap 2, vijand 90 graden rechts):
+
+| Kanaal in de sequence | Op welk frame | Wat |
+|---|---|---|
+| Pose-sleutel, heel het lichaam | 0 | De pose van de vorige slag (`SECOND_STRIKE` voor stap 3, de slag van stap 1 voor stap 2) op het moment dat haar combovenster opent. Zo begint de variant exact waar de vorige eindigt (het recept van Absolver) |
+| Root-transform (target transform) | einde van de draai, rond 0,25 s | Dezelfde plek, 90 graden gedraaid. Geen spline: een draai ter plaatse heeft geen pad nodig, en een spline gaf in 5.9 een gebakken animatie die ter plaatse bleef lopen ([forum](https://forums.unrealengine.com/t/ue-5-9-preview-kimodo-animgenoffline-exported-animation-walks-in-place/2856312)). De uitval naar voren voegt het script toe, zoals nu |
+| Beschrijving | hele sectie | Eén zin met de draai en het ledemaat, bijvoorbeeld "pivots on the left foot and drives a right elbow". Twee beschrijvingen met een sleutel ertussen als de volgorde niet klopt (P11 en P12 uit de promptstudie) |
+| Eindeffector op de hand (optioneel) | raakmoment | Alleen als de slag anders mis gaat: een effector remde de stoot in de proef af van 440 naar 178 cm/s |
+
+`kimodo_aanval.py` heeft de bouwstenen al (`transform_keyframes`, `pose_keyframes`, `add_effector_target_keys`). Wat erbij moet: de pose van een bestaande animatie op een tijdstip als pose-sleutel, en een root-sleutel met rotatie. Het script blijft meten zoals nu (draaihoek, raakt de slag, snelheid van de vuist) en bewaart alleen wat de eisen haalt. Eerste proef: één variant, stap 2 naar rechts, met acht seeds (`NumVariations`), op de desktop.
+
+#### UAF AnimGen
+
+5.9 heeft naast AnimGenOffline (in Sequencer) ook **UAF AnimGen**, dat het genereren in het Unreal Animation Framework brengt ([release notes, via Loops Creative Studio](https://loopscreativestudio.com/labs/unreal-5-9-animgenoffline-kimodo/)). Wat het precies kan, staat nergens openbaar uitgelegd; de plugin en zijn documentatie zitten bij de engine op de desktop. Voorstel:
+
+- Eerst nalezen wat UAF AnimGen doet (de plugin in `Engine/Plugins/Experimental/Animation` en zijn voorbeelden). Genereert het tijdens het spel of alleen in de editor? Kan het een overgang maken van de huidige pose naar een gekozen slag?
+- Gebruiken op `BP_UAFProefCharacter`, niet op het spelerspersonage: de combat draait op de Animation Blueprint tot we overstappen (Jonas, 15 dec 2026). Wat goed werkt in de editor, bakken we naar een Anim Sequence, zodat beide runtimes het kunnen spelen.
+- Kan het tijdens het spel overgangen maken, dan is het een kandidaat voor later, naast Pose Search. Nu niet: geen spellogica die alleen op UAF draait.
 
 ### 4. Pose Search als proef
 
