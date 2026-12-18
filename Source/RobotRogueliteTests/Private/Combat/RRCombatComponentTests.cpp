@@ -233,6 +233,12 @@ bool FRRRealOpenerNotFromCloseTest::RunTest(const FString& Parameters)
 	return RRCombatTest::RealOpenerNotFromClose(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealTurnAttackPerSectorTest, "RobotRoguelite.Combat.Attack.RealTurnAttackPerSector", RRCombatTestFlags)
+bool FRRRealTurnAttackPerSectorTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealTurnAttackPerSector(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealStickPicksDummyTest, "RobotRoguelite.Combat.Attack.RealStickPicksDummy", RRCombatTestFlags)
 bool FRRRealStickPicksDummyTest::RunTest(const FString& Parameters)
 {

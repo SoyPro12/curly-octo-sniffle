@@ -38,6 +38,30 @@ namespace RRCombatTest
 
 	namespace
 	{
+		/** True voor een draai-aanval: een aanval die alleen past bij een doelwit onder een hoek of aan een kant. */
+		bool HasDirectionCondition(const FRRAttackDefinition& Attack)
+		{
+			const FRRAttackConditions& Conditions = Attack.Conditions;
+			return Conditions.MinTargetAngle > 0.f || Conditions.MaxTargetAngle > 0.f || Conditions.TargetSide != ERRTargetSide::Any;
+		}
+
+		/** De aanvallen van stap Step zonder hoek- of kantvoorwaarde, in volgorde. */
+		TArray<const FRRAttackDefinition*> GetStraightAttacks(const URRMoveset& Moveset, int32 Step)
+		{
+			TArray<const FRRAttackDefinition*> Attacks;
+			if (Moveset.ComboSteps.IsValidIndex(Step))
+			{
+				for (const FRRAttackDefinition& Attack : Moveset.ComboSteps[Step].Attacks)
+				{
+					if (!HasDirectionCondition(Attack))
+					{
+						Attacks.Add(&Attack);
+					}
+				}
+			}
+			return Attacks;
+		}
+
 		// Een UAF-personage krijgt zijn montage-instantie pas na de eerste update van het UAF-systeem.
 		constexpr int32 MaxAnimInstanceFrames = 30;
 
@@ -70,14 +94,21 @@ namespace RRCombatTest
 			return (-DownSpeed + FMath::Sqrt(DownSpeed * DownSpeed + 2.0 * Gravity * Height)) / Gravity;
 		}
 
-		/** De eerste aanval van stap Step, of null. */
+		/** De eerste aanval van stap Step zonder hoek- of kantvoorwaarde (dus geen draai-aanval), of null. */
 		const FRRAttackDefinition* GetStepAttack(const URRMoveset* Moveset, int32 Step)
 		{
-			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(Step) || Moveset->ComboSteps[Step].Attacks.IsEmpty())
+			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(Step))
 			{
 				return nullptr;
 			}
-			return &Moveset->ComboSteps[Step].Attacks[0];
+			for (const FRRAttackDefinition& Attack : Moveset->ComboSteps[Step].Attacks)
+			{
+				if (!HasDirectionCondition(Attack))
+				{
+					return &Attack;
+				}
+			}
+			return nullptr;
 		}
 
 		/** De aanval van stap Step waarvan de montage nu speelt, of null. */
@@ -171,12 +202,9 @@ namespace RRCombatTest
 
 	UAnimMontage* FCombatTestScene::FindFirstAttackMontage() const
 	{
-		const URRMoveset* Moveset = Combat->GetMoveset();
-		if (!Moveset || Moveset->ComboSteps.IsEmpty() || Moveset->ComboSteps[0].Attacks.IsEmpty())
-		{
-			return nullptr;
-		}
-		return Moveset->ComboSteps[0].Attacks[0].Montage;
+		// Een draai-aanval draait de root zelf; de tests met een eigen montage verwachten een slag recht vooruit.
+		const FRRAttackDefinition* Attack = GetStepAttack(Combat->GetMoveset(), 0);
+		return Attack ? Attack->Montage.Get() : nullptr;
 	}
 
 	UAnimMontage* FCombatTestScene::GetFirstAttackMontage(FAutomationTestBase& Test) const
@@ -3419,9 +3447,9 @@ namespace RRCombatTest
 		int32 GetNumAttackVariants(const URRMoveset& Moveset)
 		{
 			int32 NumVariants = 0;
-			for (const FRRComboStep& Step : Moveset.ComboSteps)
+			for (int32 Step = 0; Step < Moveset.ComboSteps.Num(); ++Step)
 			{
-				NumVariants = FMath::Max(NumVariants, Step.Attacks.Num());
+				NumVariants = FMath::Max(NumVariants, GetStraightAttacks(Moveset, Step).Num());
 			}
 			return NumVariants;
 		}
@@ -3483,13 +3511,15 @@ namespace RRCombatTest
 			{
 				const int32 Strike = Step + 1;
 				const FString Label = FString::Printf(TEXT("Slag %d (stap %d)"), Strike, Step);
-				const TArray<FRRAttackDefinition>& StepAttacks = Moveset->ComboSteps[Step].Attacks;
+				// De pop staat recht vooruit: draai-aanvallen (hoek- of kantvoorwaarde) kiest de stap dan nooit. Die hebben hun
+				// eigen test (RealTurnAttackPerSector).
+				const TArray<const FRRAttackDefinition*> StepAttacks = GetStraightAttacks(*Moveset, Step);
 				if (StepAttacks.IsEmpty())
 				{
-					Problems.Add(FString::Printf(TEXT("%s: de stap heeft geen aanval"), *Label));
+					Problems.Add(FString::Printf(TEXT("%s: de stap heeft geen aanval recht vooruit"), *Label));
 					return Problems;
 				}
-				const FRRAttackDefinition& WantedAttack = StepAttacks[FMath::Min(Variant, StepAttacks.Num() - 1)];
+				const FRRAttackDefinition& WantedAttack = *StepAttacks[FMath::Min(Variant, StepAttacks.Num() - 1)];
 				const FString WantedName = WantedAttack.Montage ? WantedAttack.Montage->GetName() : FString(TEXT("(geen montage)"));
 				const double TargetDistance = FindFarDistanceFor(*Moveset, Step, WantedAttack, MaxTargetDistance);
 				if (TargetDistance < 0.0)
@@ -3959,6 +3989,119 @@ namespace RRCombatTest
 		Test.TestTrue(*FString::Printf(TEXT("Van 150 cm speelt de opener niet (gezien: %s)"), *Playing), Attack != Opener);
 		Test.TestTrue(*FString::Printf(TEXT("Van 150 cm speelt de algemene aanval van stap 0, AM_Attack_01 (gezien: %s)"), *Playing), Attack == &General && Playing == TEXT("AM_Attack_01"));
 		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+		return true;
+	}
+
+	namespace
+	{
+		// Grenzen uit docs/specs/fase-3-draaien.md. De draai van de GASP-animaties haalt hoogstens 500 graden per seconde.
+		constexpr double MaxTurnSpeed = 720.0;
+		// Hoekvakken van 45 graden: aan de rand draait Skew Warp de halve breedte bij. Een graad marge voor de meting.
+		constexpr double MaxWarpTurn = 22.5 + 1.0;
+		// Afstand (cm) van de pop: binnen bereik van de draai-aanvallen, onder de kleinste afstand van de opener.
+		constexpr double TurnTargetDistance = 200.0;
+		// Zo ver (graden) binnen de rand van het hoekvak staat de pop bij de randmetingen.
+		constexpr double SectorEdgeMargin = 2.0;
+
+		/** Eén draai-aanval op een pop onder Angle graden (rechts positief) van de kijkrichting. */
+		void CheckTurnAttackAt(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, int32 AttackIndex, double Angle)
+		{
+			FCombatTestScene Scene;
+			if (!Scene.Setup(Test, CharacterClassPath))
+			{
+				return;
+			}
+			URRCombatComponent* Combat = Scene.Combat;
+			const URRMoveset* Moveset = Combat->GetMoveset();
+			if (!Moveset || !Moveset->ComboSteps.IsValidIndex(0) || !Moveset->ComboSteps[0].Attacks.IsValidIndex(AttackIndex))
+			{
+				Test.AddError(TEXT("De moveset van het personage veranderde tijdens de test"));
+				return;
+			}
+			const FRRAttackDefinition& Wanted = Moveset->ComboSteps[0].Attacks[AttackIndex];
+			const FString Label = FString::Printf(TEXT("%s op %.1f graden"), Wanted.Montage ? *Wanted.Montage->GetName() : TEXT("(geen montage)"), Angle);
+
+			const double StartYaw = Scene.Player->GetActorRotation().Yaw;
+			const double DummyYaw = StartYaw + Angle;
+			const FVector Start = Scene.Player->GetActorLocation();
+			const FVector Toward = FRotator(0.0, DummyYaw, 0.0).Vector();
+			ARRTrainingDummy* Dummy = Scene.SpawnTrainingDummyAt(Test, FVector2D(Start.X + Toward.X * TurnTargetDistance, Start.Y + Toward.Y * TurnTargetDistance), DummyYaw + 180.0);
+			if (!Dummy)
+			{
+				return;
+			}
+			const URRHealthTestListener* Events = PrepareRealDummy(Scene, *Dummy, Wanted.Damage);
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), *Label), Combat->TryAttack()))
+			{
+				return;
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: de pop is het doelwit"), *Label), Combat->GetCurrentTarget() == Dummy);
+			const FRRAttackDefinition* Playing = FindPlayingAttack(*AnimInstance, *Moveset, 0);
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de stap kiest deze draai-aanval (gezien: %s)"), *Label, Playing && Playing->Montage ? *Playing->Montage->GetName() : TEXT("niets")), Playing == &Wanted))
+			{
+				return;
+			}
+
+			double PreviousYaw = Scene.Player->GetActorRotation().Yaw;
+			double MaxSpeed = 0.0;
+			for (int32 Frame = 0; Frame < MaxAttackFrames && Combat->GetCombatState() == ERRCombatState::Attacking; ++Frame)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				const double Yaw = Scene.Player->GetActorRotation().Yaw;
+				MaxSpeed = FMath::Max(MaxSpeed, FMath::Abs(FRotator::NormalizeAxis(Yaw - PreviousYaw)) / FrameTime);
+				PreviousYaw = Yaw;
+			}
+
+			const UAnimMontage* Montage = Wanted.Montage;
+			const double AnimationYaw = UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, 0.f, Montage->GetPlayLength()).Rotator().Yaw;
+			const double Turned = FRotator::NormalizeAxis(Scene.Player->GetActorRotation().Yaw - StartYaw);
+			const double WarpTurn = FMath::Abs(FRotator::NormalizeAxis(Turned - AnimationYaw));
+			Test.AddInfo(FString::Printf(TEXT("%s: gedraaid %.1f graden, waarvan de animatie %.1f; warp %.1f graden; snelste frame %.0f graden/s; %d treffer(s)."),
+				*Label, Turned, AnimationYaw, WarpTurn, MaxSpeed, Events->ChangedCount));
+
+			Test.TestEqual(*FString::Printf(TEXT("%s: de aanval raakt de pop één keer"), *Label), Events->ChangedCount, 1);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de capsule draait hoogstens %.0f graden/s (gemeten %.0f)"), *Label, MaxTurnSpeed, MaxSpeed), MaxSpeed <= MaxTurnSpeed);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de warp draait hoogstens %.1f graden bij (gemeten %.1f)"), *Label, MaxWarpTurn, WarpTurn), WarpTurn <= MaxWarpTurn);
+			Test.TestTrue(*FString::Printf(TEXT("%s: na de aanval kijkt het personage naar de pop (afwijking %.1f graden)"), *Label, FRotator::NormalizeAxis(Turned - Angle)),
+				FMath::Abs(FRotator::NormalizeAxis(Turned - Angle)) <= 5.0);
+		}
+	}
+
+	bool RealTurnAttackPerSector(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Probe;
+		if (!Probe.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		const URRMoveset* Moveset = Probe.Combat->GetMoveset();
+		if (!Test.TestTrue(TEXT("Het personage heeft een moveset met een stap 0"), Moveset && Moveset->ComboSteps.IsValidIndex(0)))
+		{
+			return false;
+		}
+
+		int32 NumTurnAttacks = 0;
+		const TArray<FRRAttackDefinition>& Attacks = Moveset->ComboSteps[0].Attacks;
+		for (int32 Index = 0; Index < Attacks.Num(); ++Index)
+		{
+			const FRRAttackConditions& Conditions = Attacks[Index].Conditions;
+			if (!HasDirectionCondition(Attacks[Index]))
+			{
+				continue;
+			}
+			++NumTurnAttacks;
+			const double Low = Conditions.MinTargetAngle;
+			const double High = Conditions.MaxTargetAngle > 0.f ? Conditions.MaxTargetAngle : 180.0;
+			// Rechts is positief; een vak zonder kant (naar achter) meten we links.
+			const double Sign = Conditions.TargetSide == ERRTargetSide::Right ? 1.0 : -1.0;
+			for (const double Angle : {Low + SectorEdgeMargin, 0.5 * (Low + High), High - SectorEdgeMargin})
+			{
+				CheckTurnAttackAt(Test, CharacterClassPath, Index, Sign * Angle);
+			}
+		}
+		Test.TestTrue(TEXT("Stap 0 heeft draai-aanvallen"), NumTurnAttacks > 0);
 		return true;
 	}
 
