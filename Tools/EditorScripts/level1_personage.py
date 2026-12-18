@@ -1,10 +1,11 @@
 """Zet het level 1-personage (de gebroken robotmens) in het project en laat het de bestaande animaties spelen.
 
-Bron: het pakket dat Jonas op 17 dec 2026 maakte met Tripo Studio en Blender (180 cm, 87 botten met de namen van de
-UE5-mannequin, 12 gezichtsvormen en 2 mechanische vormen). Het pakket staat buiten de repo; geef de map `Level1` mee met
-de omgevingsvariabele RR_LV01_DIR. De FBX uit het pakket zelf werkt niet: die heeft schaal 180 op het rootbot en kijkt
-langs +X. Eerst Tools/Blender/lv01_ue_export.py draaien; dat schrijft `lo/ue/SK_LV01_lo.fbx`, en dat bestand leest dit
-script.
+Bron: `LV01-Tripo-Base-Rig.fbx`, dat Jonas op 18 dec 2026 met Tripo Studio maakte: 87 botten met de namen van de
+UE5-mannequin, één mesh met één materiaal en vier ingebedde textures (4K), geen gezichtsvormen. Het bestand staat buiten
+de repo, in Game references. Zoals Tripo het schrijft werkt het niet: het model is 1 m hoog, het rootbot krijgt in
+Unreal schaal 100 en een draai, en het kijkt langs +X. Eerst Tools/Blender/lv01_ue_export.py draaien met de FBX als bron;
+dat schrijft `SK_LV01.fbx` (180 cm, rootbot zonder schaal, kijkend langs +Y) en de vier textures naar een map, en die map
+leest dit script (omgevingsvariabele RR_LV01_DIR).
 
 Aanpak: de mannequin van de template blijft het personage dat animeert. Hij speelt de Animation Blueprint, de montages,
 root motion, Motion Warping en de raakvensters zoals voorheen, maar is onzichtbaar. Het nieuwe personage hangt eraan en
@@ -12,7 +13,7 @@ neemt elke frame zijn pose over met een IK Retargeter (`Retarget Pose From Mesh`
 een ander uiterlijk per robotniveau later een andere mesh op dezelfde plek.
 
 Wat het script maakt, onder /Game/Characters/Level1:
-- SK_LV01_lo met eigen skelet en physics asset, de vier textures (op 2K voor de laptop) en MI_LV01_lo op M_Level1;
+- SK_LV01 met eigen skelet en physics asset, de vier textures (op 2K voor de laptop) en MI_LV01 op M_Level1;
 - IK_Mannequin en IK_LV01 (automatisch gekarakteriseerd) en RTG_Mannequin_To_LV01;
 - ABP_LV01_Volger, waarvan het AnimGraph alleen de pose van de mannequin overneemt;
 - BP_Level1Character, een kind van BP_ThirdPersonCharacter met het nieuwe personage zichtbaar.
@@ -32,14 +33,14 @@ import stat
 import unreal
 
 SOURCE_DIR = os.environ.get(
-    "RR_LV01_DIR", r"C:\Users\Gebruiker\Documents\ChatGPT\Game references\LV01-UE\Level1")
+    "RR_LV01_DIR", r"C:\Users\Gebruiker\Documents\ChatGPT\Game references\LV01-Tripo-Base-Rig")
 SET_GAMEMODE = os.environ.get("RR_LV01_SET_GAMEMODE", "1") != "0"
 
 FOLDER = "/Game/Characters/Level1"
 TEX_FOLDER = FOLDER + "/Textures"
-MESH = FOLDER + "/SK_LV01_lo"
+MESH = FOLDER + "/SK_LV01"
 MASTER_MATERIAL = FOLDER + "/M_Level1"
-MATERIAL_INSTANCE = FOLDER + "/MI_LV01_lo"
+MATERIAL_INSTANCE = FOLDER + "/MI_LV01"
 IK_SOURCE = FOLDER + "/IK_Mannequin"
 IK_TARGET = FOLDER + "/IK_LV01"
 RETARGETER = FOLDER + "/RTG_Mannequin_To_LV01"
@@ -52,10 +53,21 @@ FOLLOWER_COMPONENT = "Level1Mesh"
 
 # Textures: bestandsnaam, assetnaam, sRGB, compressie. De laptop heeft 4 GB videogeheugen: alles op 2K.
 TEXTURES = [
-    ("basecolor.jpg", "T_LV01_lo_BaseColor", True, unreal.TextureCompressionSettings.TC_DEFAULT),
-    ("metallic.jpg", "T_LV01_lo_Metallic", False, unreal.TextureCompressionSettings.TC_GRAYSCALE),
-    ("roughness.jpg", "T_LV01_lo_Roughness", False, unreal.TextureCompressionSettings.TC_GRAYSCALE),
-    ("Normal_DX.png", "T_LV01_lo_Normal", False, unreal.TextureCompressionSettings.TC_NORMALMAP),
+    ("LV01-Tripo-Base-Rig_basecolor.jpg", "T_LV01_BaseColor", True, unreal.TextureCompressionSettings.TC_DEFAULT),
+    ("LV01-Tripo-Base-Rig_metallic.jpg", "T_LV01_Metallic", False, unreal.TextureCompressionSettings.TC_GRAYSCALE),
+    ("LV01-Tripo-Base-Rig_roughness.jpg", "T_LV01_Roughness", False, unreal.TextureCompressionSettings.TC_GRAYSCALE),
+    ("LV01-Tripo-Base-Rig_normal.jpg", "T_LV01_Normal", False, unreal.TextureCompressionSettings.TC_NORMALMAP),
+]
+# Tripo schrijft zijn normal map zoals glTF en Blender hem lezen (OpenGL, groen omhoog). Unreal verwacht DirectX.
+FLIP_NORMAL_GREEN = True
+
+# Assets van het vorige model (pakket LV01-UE van 17 dec): het script ruimt ze op zodra niets er nog naar verwijst.
+OLD_FOLLOWER_ABP = FOLDER + "/ABP_LV01_lo_Volger"
+OLD_ASSETS = [
+    OLD_FOLLOWER_ABP,
+    FOLDER + "/SK_LV01_lo", FOLDER + "/SK_LV01_lo_Skeleton", FOLDER + "/SK_LV01_lo_PhysicsAsset",
+    FOLDER + "/MI_LV01_lo", TEX_FOLDER + "/T_LV01_lo_BaseColor", TEX_FOLDER + "/T_LV01_lo_Metallic",
+    TEX_FOLDER + "/T_LV01_lo_Roughness", TEX_FOLDER + "/T_LV01_lo_Normal",
 ]
 MAX_TEXTURE_SIZE = 2048
 
@@ -145,7 +157,7 @@ def import_mesh():
     })
     options.set_editor_property("skeletal_mesh_import_data", data)
     subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
-    import_file(os.path.join("lo", "ue", "SK_LV01_lo.fbx"), FOLDER, "SK_LV01_lo", options)
+    import_file("SK_LV01.fbx", FOLDER, "SK_LV01", options)
 
     mesh = load(MESH)
     root = subsystem.get_reference_pose_bone_transform(mesh, "root")
@@ -183,13 +195,13 @@ def import_mesh():
 def import_textures():
     textures = {}
     for filename, name, srgb, compression in TEXTURES:
-        import_file(os.path.join("lo", filename), TEX_FOLDER, name)
+        import_file(filename, TEX_FOLDER, name)
         texture = load(f"{TEX_FOLDER}/{name}")
         texture.set_editor_property("srgb", srgb)
         texture.set_editor_property("compression_settings", compression)
         texture.set_editor_property("max_texture_size", MAX_TEXTURE_SIZE)
         if compression == unreal.TextureCompressionSettings.TC_NORMALMAP:
-            texture.set_editor_property("flip_green_channel", False)
+            texture.set_editor_property("flip_green_channel", FLIP_NORMAL_GREEN)
             texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER_NORMAL_MAP)
         else:
             texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
@@ -213,7 +225,7 @@ def build_master_material(textures):
         node.set_editor_property("parameter_name", name)
         # Een standaardtexture die bij het samplertype past. Met die van de engine (een kleurtexture) compileert een
         # Normal- of Grayscale-sampler niet, en toont het spel het rastermateriaal.
-        node.set_editor_property("texture", textures["T_LV01_lo_" + name])
+        node.set_editor_property("texture", textures["T_LV01_" + name])
         node.set_editor_property("sampler_type", sampler_type)
         return node
 
@@ -239,10 +251,10 @@ def build_material_instance(master, textures):
         instance = load(MATERIAL_INSTANCE)
     else:
         instance = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            "MI_LV01_lo", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            "MI_LV01", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     lib.set_material_instance_parent(instance, master)
-    for parameter, name in (("BaseColor", "T_LV01_lo_BaseColor"), ("Metallic", "T_LV01_lo_Metallic"),
-                            ("Roughness", "T_LV01_lo_Roughness"), ("Normal", "T_LV01_lo_Normal")):
+    for parameter, name in (("BaseColor", "T_LV01_BaseColor"), ("Metallic", "T_LV01_Metallic"),
+                            ("Roughness", "T_LV01_Roughness"), ("Normal", "T_LV01_Normal")):
         lib.set_material_instance_texture_parameter_value(instance, parameter, textures[name])
     lib.update_material_instance(instance)
     save(instance)
@@ -328,6 +340,20 @@ def dsl():
 
 def make_follower_abp(target_mesh, retargeter):
     folder, name = FOLLOWER_ABP.rsplit("/", 1)
+    skeleton = target_mesh.get_editor_property("skeleton")
+    old = load(FOLLOWER_ABP) if exists(FOLLOWER_ABP) else None
+    old_skeleton = old.get_editor_property("target_skeleton") if old else None
+    if old and (old_skeleton is None or old_skeleton.get_path_name() != skeleton.get_path_name()):
+        # Een Animation Blueprint hoort bij één skelet: voor een nieuw model komt er een nieuwe.
+        log("volg-ABP hoort bij een ander skelet: opnieuw maken")
+        # Wissen lukt niet zolang BP_Level1Character hem gebruikt: zet hem opzij, remove_old_assets ruimt hem op.
+        make_writable(FOLLOWER_ABP)
+        if exists(OLD_FOLLOWER_ABP):
+            make_writable(OLD_FOLLOWER_ABP)
+            unreal.EditorAssetLibrary.delete_asset(OLD_FOLLOWER_ABP)
+        if not unreal.EditorAssetLibrary.rename_asset(FOLLOWER_ABP, OLD_FOLLOWER_ABP):
+            raise RuntimeError("De oude volg-ABP kon niet opzij")
+        saved.append(OLD_FOLLOWER_ABP)
     if exists(FOLLOWER_ABP):
         abp = load(FOLLOWER_ABP)
     else:
@@ -336,6 +362,10 @@ def make_follower_abp(target_mesh, retargeter):
         factory.set_editor_property("preview_skeletal_mesh", target_mesh)
         factory.set_editor_property("parent_class", unreal.AnimInstance)
         abp = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.AnimBlueprint, factory)
+    abp_skeleton = abp.get_editor_property("target_skeleton")
+    log("volg-ABP skelet", abp_skeleton.get_path_name() if abp_skeleton else None, "mesh skelet", skeleton.get_path_name())
+    if abp_skeleton is None or abp_skeleton.get_path_name() != skeleton.get_path_name():
+        raise RuntimeError("De volg-ABP hoort niet bij het skelet van %s" % target_mesh.get_path_name())
     asset_path = abp.get_path_name()
     log("schema", dsl().call_method("Schema", (asset_path, "RetargetPoseFromMesh")))
     text = (
@@ -441,7 +471,24 @@ def main():
     character = make_character(mesh, follower_abp)
     if SET_GAMEMODE:
         set_gamemode(character)
+    remove_old_assets()
     log("bewaard", saved)
+
+
+def remove_old_assets():
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True,
+                                                    include_hard_package_references=True)
+    for path in OLD_ASSETS:
+        if not exists(path):
+            continue
+        users = [str(u) for u in (registry.get_referencers(path, options) or []) if not str(u).startswith(
+            tuple(p for p in OLD_ASSETS))]
+        if users:
+            log("niet verwijderd, nog in gebruik", path, users)
+            continue
+        make_writable(path)
+        log("verwijderd", path, unreal.EditorAssetLibrary.delete_asset(path))
 
 
 try:

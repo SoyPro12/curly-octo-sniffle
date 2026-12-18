@@ -6,6 +6,9 @@ ziet er goed uit, maar de IK Retargeter rekent zonder die schaal en zet het pers
 
 Wat dit script doet, in Blender zonder venster (het bronbestand wordt niet bewaard):
     blender -b <Level1>/<lo|hi>/LV01.blend --factory-startup --python Tools/Blender/lv01_ue_export.py -- <uitvoer.fbx>
+of, vanuit een FBX die Tripo al op het UE5-mannequinskelet zette (zoals LV01-Tripo-Base-Rig.fbx, ook 1 m hoog en
+kijkend langs +X). De ingebedde textures komen dan als losse bestanden naast de uitvoer:
+    blender -b --factory-startup --python Tools/Blender/lv01_ue_export.py -- <uitvoer.fbx> <bron.fbx>
 
 1. de scène op centimeters zetten (unit scale 0.01), de armature en de mesh 180 keer groter maken (1 m genormaliseerd
    wordt 180 cm) en die schaal toepassen, ook op de shape keys;
@@ -16,13 +19,29 @@ mee via FBX (zie de README van het pakket).
 """
 
 import math
+import os
 import sys
 
 import bpy
 
 SCALE = 180.0  # genormaliseerd (1 eenheid hoog) naar 180 eenheden van 1 cm
 
-out = sys.argv[sys.argv.index("--") + 1]
+arguments = sys.argv[sys.argv.index("--") + 1:]
+out = arguments[0]
+if len(arguments) > 1:
+    # Een lege scène met alleen de FBX.
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.ops.import_scene.fbx(filepath=arguments[1], use_image_search=False)
+    bpy.context.view_layer.update()
+    # De textures zitten ingepakt in de FBX: schrijf ze ongewijzigd weg, met hun eigen naam, naast de uitvoer.
+    for image in bpy.data.images:
+        if image.packed_file is None:
+            continue
+        name = os.path.basename(image.filepath.replace("\\", "/")) or image.name + ".jpg"
+        with open(os.path.join(os.path.dirname(os.path.abspath(out)), name), "wb") as handle:
+            handle.write(image.packed_file.data)
+        print("texture", name, image.size[0], "x", image.size[1])
 
 armature = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
 mesh = next(o for o in bpy.context.scene.objects if o.type == "MESH")
@@ -82,7 +101,8 @@ for bone_name in ("hand_r", "hand_l", "ball_r", "head"):
     print("afstand bot-mesh", bone_name, round(gap, 2))
     assert gap < 15.0, (bone_name, gap)
 print("na:", "armature schaal", tuple(armature.scale), "mesh schaal", tuple(mesh.scale),
-      "mesh hoogte", round(mesh.dimensions.z, 2), "shape keys", len(mesh.data.shape_keys.key_blocks) - 1)
+      "mesh hoogte", round(mesh.dimensions.z, 2),
+      "shape keys", len(mesh.data.shape_keys.key_blocks) - 1 if mesh.data.shape_keys else 0)
 assert 179.0 < mesh.dimensions.z < 181.0, mesh.dimensions.z
 
 bpy.ops.export_scene.fbx(
