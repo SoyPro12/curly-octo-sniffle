@@ -38,6 +38,15 @@ Wat het draaien vloeiend maakt, in volgorde van effect:
 
 Voorstel: eerst GASP voor de draai zelf (echte mocap, gemaakt voor de mannequin, en meteen het materiaal voor Motion Matching later), dan per hoekvak een draai-aanval samenstellen zoals de openingsaanval, en Kimodo ernaast proberen voor draai-aanvallen uit één stuk. MotionBricks blijft een optie voor voetenwerk, niet voor deze draai.
 
+## GASP in het project (18 dec 2026)
+
+Jonas koos de Game Animation Sample als bron. 104 animaties staan omgezet naar ons `SK_Mannequin` in `Content/GASP` (110 MB), met [`Tools/EditorScripts/gasp_retarget.py`](../../Tools/EditorScripts/gasp_retarget.py):
+
+- `GASP/Idle`: draaien op de plek van 45, 90, 135 en 180 graden, links en rechts. De wortel draait exact die hoek, zonder verplaatsing; ze duren 1,67 tot 2,17 s inclusief het uitlopen, dus voor combat nemen we het begin en blenden we eruit.
+- `GASP/Run` en `GASP/Walk`: pivots per richting en voet, draaien tijdens het rennen of wandelen, en "reface starts" (vertrekken in een nieuwe richting).
+
+Notifies van het sample zijn weggehaald. De rest van het sample (2,7 GB animaties) blijft als lokale bibliotheek op de desktop.
+
 ## Taken
 
 1. **Bron kiezen** (Jonas): GASP downloaden, het Fab-pack toevoegen, of alleen Kimodo.

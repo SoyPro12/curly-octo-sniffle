@@ -30,3 +30,7 @@ Geschreven op de desktop. De eerstvolgende sessie op de laptop verwerkt dit in d
 ## Techniek/Fab-catalogus (aanvulling bovenaan)
 
 - Voor animaties eerst GASP, dan de catalogus.
+
+## Techniek.md (aanvulling)
+
+- 18 dec 2026: 104 GASP-animaties (draaien op de plek, pivots, draaien tijdens lopen en rennen, vertrekken in een nieuwe richting) staan omgezet naar ons skelet in `Content/GASP`. Het volledige sample blijft lokaal op de desktop.
