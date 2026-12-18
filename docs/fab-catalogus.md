@@ -3,6 +3,8 @@
 Alle 205 packs in Jonas' Fab-bibliotheek. Gelezen op 15 dec 2026 (202 packs) en op 16 dec 2026 via de FabToolset vergeleken met de bibliotheek zelf: drie packs van 15 dec ontbraken en staan er nu bij. Alles is al van Jonas, er valt niets meer te betalen. Er is nog niets aan het project toegevoegd.
 
 > **Kijk hier eerst.**
+> Voor animaties kijk je eerst in Epic's Game Animation Sample (GASP, geen Fab-pack van Jonas' bibliotheek maar de vaste eerste bron sinds 18 dec 2026), daarna hier.
+>
 > Kijk in deze lijst voor je een personage, animatie, effect, omgeving of systeem maakt of koopt. Staat er iets bruikbaars in, gebruik dat dan of neem het als referentie. Een pack toevoegen aan het project vraagt Jonas' ja.
 
 Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obsidian-vault (Game/Techniek/Fab-catalogus).

@@ -22,3 +22,11 @@ Geschreven op de desktop. De eerstvolgende sessie op de laptop verwerkt dit in d
 ## Open vragen
 
 - Welke bron voor de draai-animaties: GASP downloaden, Flexible Combat System - Basic toevoegen, of alleen Kimodo?
+
+## Beslissingen.md
+
+- **18 dec 2026, door Jonas**: de Game Animation Sample (GASP) van Epic is de vaste eerste bron voor animaties. Daarna komen de Fab-bibliotheek en Kimodo. GASP is gedownload op de desktop als UE 5.9-project in `C:\Users\Gebruiker\Documents\Unreal Projects\GameAnimationSample`; wat we gebruiken, migreren we naar het Game-project. Dit beantwoordt ook de open vraag over de bron van de draai-animaties.
+
+## Techniek/Fab-catalogus (aanvulling bovenaan)
+
+- Voor animaties eerst GASP, dan de catalogus.

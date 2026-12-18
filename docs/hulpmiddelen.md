@@ -98,7 +98,7 @@ Gratis:
 
 | Bron | Wat | Fase |
 |---|---|---|
-| [Game Animation Sample (GASP)](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) | 500+ locomotion-animaties, Motion Matching, Chooser. Laatste update voor UE 5.8 ([blog, aug 2026](https://www.unrealengine.com/tech-blog/download-the-latest-game-animation-sample-project-now-updated-for-ue-5-8)). Groot: alleen importeren wat nodig is. | 7 |
+| [Game Animation Sample (GASP)](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) | 500+ locomotion-animaties, Motion Matching, Chooser. Laatste update voor UE 5.8 ([blog, aug 2026](https://www.unrealengine.com/tech-blog/download-the-latest-game-animation-sample-project-now-updated-for-ue-5-8)). Groot: alleen importeren wat nodig is. Vaste eerste bron voor animaties (Jonas, 18 dec 2026); de launcher biedt het aan als UE 5.9-project, gedownload op de desktop. | 3 en verder |
 | [Paragon-personages en -animaties](https://dev.epicgames.com/documentation/unreal-engine/free-epic-games-content-for-unreal-engine) | Volledige movesets: melee, magie, pistolen. Er bestaan [naar Manny geretargete versies](https://forums.unrealengine.com/t/kingboars-paragon-animations-retargeted-to-manny/2656824). | 8–9 |
 | Mixamo | Gratis vechtanimaties, retargeten met de IK Retargeter | 2, voor snelle prototypes |
 | [voxel vision, Free Animation Library](https://forums.unrealengine.com/t/voxel-vision-free-animation-library/2495655) | ~100 animaties, waaronder counters, roll en slide. Gebruikers melden root-motionfouten. | 2–5 |
