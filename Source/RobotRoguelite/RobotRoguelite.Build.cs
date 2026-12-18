@@ -13,6 +13,8 @@ public class RobotRoguelite : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"MotionWarping",
+			"PoseSearch",
+			"AnimationWarpingRuntime",
 			"UMG"
 		});
 
