@@ -29,3 +29,11 @@ Geschreven op de desktop. De eerstvolgende sessie op de laptop verwerkt dit in d
 ## Hulpmiddelen (aanvulling)
 
 - Plugins sinds 18 dec 2026 in het project: Pose Search, Animation Warping, Curve Expression (experimenteel), en de eigen editorplugin RRPoseSearchTools.
+
+## Beslissingen.md
+
+- **18 dec 2026, door Jonas**: counters (fase 4), takedowns en finishers (fase 5) gebruiken Motion Matched Interactions uit GASP, te beginnen met de takedowns die GASP al heeft. De gewone slagen van de combo blijven losse montages met Motion Warping, zoals in de Arkham-games. De Contextual Animation-plugin is de terugvaloptie.
+
+## Fase 4 - Vijanden en Fase 5 - Freeflow compleet (aanvulling)
+
+- Gepaarde counters (fase 4) en takedowns, grondtakedowns en finishers (fase 5) via Motion Matched Interactions (`PoseSearchInteractionAsset` per paar aanvaller/vijand).
