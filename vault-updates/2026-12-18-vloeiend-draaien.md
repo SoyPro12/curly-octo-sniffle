@@ -34,3 +34,7 @@ Geschreven op de desktop. De eerstvolgende sessie op de laptop verwerkt dit in d
 ## Techniek.md (aanvulling)
 
 - 18 dec 2026: 104 GASP-animaties (draaien op de plek, pivots, draaien tijdens lopen en rennen, vertrekken in een nieuwe richting) staan omgezet naar ons skelet in `Content/GASP`. Het volledige sample blijft lokaal op de desktop.
+
+## Roadmap.md (fase 3, 18 dec 2026)
+
+- Draai-aanvallen klaar: zeven aanvallen per hoekvak van 45 graden (links, rechts, achter) die een GASP-draai laten overvloeien in de slag. Getest: elke slag raakt, Motion Warping draait hoogstens 20,5 graden bij, de capsule draait hoogstens 497 graden per seconde. Nog open: de draai zonder doelwit, inertiale blend, look-at van het hoofd, en spelen met Jonas.
