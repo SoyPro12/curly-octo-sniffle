@@ -85,6 +85,16 @@ De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub
 
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
+### Het level 1-model in Unreal (17 dec 2026)
+
+Het eerdere level 1-model uit `LV01-UE` (Tripo en Blender, 180 cm, 87 botten met de namen van de UE5-mannequin, 12 gezichts- en 2 mechanische morphs) staat in het project als `BP_Level1Character` en is nu de speler in de GameMode van de template. Het is nog niet Robotbeen B, maar de pijplijn is dezelfde voor elk volgend model.
+
+- **Hoe het werkt**: de mannequin van de template blijft onzichtbaar animeren, met de montages, root motion, Motion Warping en raakvensters zoals voorheen. Het nieuwe model hangt eraan en neemt elke frame zijn pose over via een IK Retargeter (`Retarget Pose From Mesh`). De combatcode merkt niets van het nieuwe uiterlijk; een model per robotniveau wordt later een andere mesh op dezelfde plek.
+- **Opbouw met scripts**: `Tools/Blender/lv01_ue_export.py` maakt uit de `.blend` een FBX die Unreal goed leest, `Tools/EditorScripts/level1_personage.py` importeert die en bouwt materiaal, IK-rigs, retargeter, Animation Blueprint en personage. Beide zijn herhaalbaar.
+- **Gevonden en opgelost**: de FBX uit het pakket had schaal 180 op het rootbot (het model werd 100 keer te groot) en keek 90 graden opzij, waardoor elke draai van de mannequin rond de verkeerde as op het model kwam. Het mastermateriaal compileerde niet en viel in het spel terug op het grijze rastermateriaal. Alle drie hebben nu een test.
+- **Tests**: `RobotRoguelite.Character.Level1.*` controleert dat het model de mannequin volgt (hoogte, kijkrichting, richting van de handen tijdens een slag), zijn eigen materiaal draagt, en dat combo, opener en stickkeuze op dit personage werken. `Level1.Screenshots` rendert negen houdingen naast de mannequin naar `Saved/Screenshots/Level1` wanneer de test met een renderer draait.
+- **Bekende problemen**: het schort en de kabels zijn deels aan de armen en benen gewogen en rekken uit bij brede bewegingen (een opgeheven arm trekt een doek mee). De gezichtsmorphs zijn grof omdat het gezicht van de lo-versie blokkerig is. De physics asset is automatisch gemaakt en niet nagekeken; het model botst nergens mee. De hi-versie (1,7 miljoen driehoeken) is alleen in Blender bekeken: geschikt voor close-ups, te zwaar voor de laptop als speler, en heeft dezelfde export nodig.
+
 ## Klassen
 
 Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop hetzelfde freeflow-combatsysteem. De lijst ligt nog niet vast.
