@@ -60,6 +60,8 @@ bool FRRLevel1FollowsDriverTest::RunTest(const FString& Parameters)
 
 	// Opbouw: de mannequin animeert maar is niet te zien, het nieuwe personage wel.
 	TestTrue(TEXT("De mannequin is verborgen in het spel"), Driver->bHiddenInGame);
+	// Manny, niet Quinn uit de template: op Manny zijn de GASP-animaties geretarget (keuze Jonas, 18 dec 2026).
+	TestEqual(TEXT("De onzichtbare mannequin is Manny"), GetPathNameSafe(Driver->GetSkeletalMeshAsset()), FString(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
 	TestEqual(TEXT("De mannequin animeert ook onzichtbaar"), Driver->VisibilityBasedAnimTickOption, EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
 	TestFalse(TEXT("Het nieuwe personage is zichtbaar"), Follower->bHiddenInGame);
 	TestEqual(TEXT("Het nieuwe personage is SK_LV01"), GetPathNameSafe(Follower->GetSkeletalMeshAsset()), FString(Level1MeshPath));

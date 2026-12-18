@@ -48,6 +48,7 @@ FOLLOWER_ABP = FOLDER + "/ABP_LV01_Volger"
 CHARACTER = FOLDER + "/BP_Level1Character"
 
 PLAYER_BLUEPRINT = "/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter"
+DRIVER_MESH = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
 GAMEMODE_BLUEPRINT = "/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode"
 FOLLOWER_COMPONENT = "Level1Mesh"
 
@@ -441,6 +442,22 @@ def make_character(target_mesh, follower_abp):
     return blueprint
 
 
+def set_driver_mesh():
+    """De speler animeert de mannelijke mannequin (Manny), niet Quinn uit de template: op Manny zijn de GASP-animaties
+    geretarget en staan de poppen, en hij heeft de bouw van het personage."""
+    player = load(PLAYER_BLUEPRINT)
+    driver = unreal.get_default_object(player.generated_class()).get_editor_property("mesh")
+    before = driver.get_editor_property("skeletal_mesh_asset")
+    manny = load(DRIVER_MESH)
+    if before != manny:
+        driver.set_editor_property("skeletal_mesh_asset", manny)
+        driver.modify()
+        unreal.BlueprintEditorLibrary.compile_blueprint(player)
+        save(player)
+    log("mannequin van de speler", before.get_path_name() if before else None, "->", manny.get_path_name())
+    return manny
+
+
 def set_gamemode(character):
     gamemode = load(GAMEMODE_BLUEPRINT)
     cdo = unreal.get_default_object(gamemode.generated_class())
@@ -459,10 +476,7 @@ def main():
     instance = build_material_instance(master, textures)
     assign_material(mesh, instance)
 
-    player = load(PLAYER_BLUEPRINT)
-    driver_mesh = unreal.get_default_object(player.generated_class()).get_editor_property("mesh") \
-        .get_editor_property("skeletal_mesh_asset")
-    log("mannequin van de speler", driver_mesh.get_path_name())
+    driver_mesh = set_driver_mesh()
 
     source_rig = make_ik_rig(IK_SOURCE, driver_mesh)
     target_rig = make_ik_rig(IK_TARGET, mesh)

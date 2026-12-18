@@ -103,7 +103,7 @@ Het eerdere level 1-model uit `LV01-UE` (Tripo en Blender, 180 cm, 87 botten met
 
 - **Zelfde pijplijn, nu vanaf een FBX**: `Tools/Blender/lv01_ue_export.py` leest de FBX van Tripo (`-- <uitvoer.fbx> <bron.fbx>`), maakt het model 180 cm, laat het langs +Y kijken en schrijft de textures als losse bestanden. De uitvoer staat in `Game references/LV01-Tripo-Base-Rig/`. `Tools/EditorScripts/level1_personage.py` bouwt daaruit `SK_LV01`, `MI_LV01`, de IK-rigs, de retargeter, `ABP_LV01_Volger` en `BP_Level1Character`, en ruimt de assets van het vorige model (`SK_LV01_lo` en co.) op.
 - **Dezelfde fouten als bij het vorige pakket**: rechtstreeks uit Tripo is het model 1 m hoog, krijgt het rootbot in Unreal schaal 100 en een draai, en kijkt het langs +X. De Blender-stap lost alle drie op.
-- **Beweging en aanvallen**: de onzichtbare mannequin speelt de GASP-locomotion met Motion Matching (`ABP_PlayerMotionMatching`) en de aanvalsmontages met Motion Warping; het model volgt via `Retarget Pose From Mesh`. Er veranderde niets aan de combat of de locomotion.
+- **Beweging en aanvallen**: de onzichtbare mannequin (Manny, de mannelijke; de template gebruikte Quinn) speelt de GASP-locomotion met Motion Matching (`ABP_PlayerMotionMatching`) en de aanvalsmontages met Motion Warping; het model volgt via `Retarget Pose From Mesh`. Er veranderde niets aan de combat of de locomotion.
 - **Normal map**: Tripo schrijft hem in OpenGL-conventie (groen omhoog); de import draait het groene kanaal om naar die van Unreal (DirectX).
 - **Open**: de physics asset is automatisch gemaakt en niet nagekeken. Hoe het model er in beweging uitziet (kleding en kabels die meerekken, voeten op de vloer) moet Jonas nog bekijken in de editor.
 
