@@ -10,7 +10,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 // Het level 1-personage (Tools/EditorScripts/level1_personage.py): de mannequin van de template animeert onzichtbaar,
-// en SK_LV01_lo neemt zijn pose over met een IK Retargeter. Deze tests bewaken die opbouw en spelen de echte combat
+// en SK_LV01 neemt zijn pose over met een IK Retargeter. Deze tests bewaken die opbouw en spelen de echte combat
 // op dit personage, zodat een ander uiterlijk nooit stilletjes de combat breekt.
 
 namespace
@@ -18,7 +18,7 @@ namespace
 	constexpr EAutomationTestFlags RRLevel1TestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 
 	const TCHAR* const Level1CharacterClassPath = TEXT("/Game/Characters/Level1/BP_Level1Character.BP_Level1Character_C");
-	const TCHAR* const Level1MeshPath = TEXT("/Game/Characters/Level1/SK_LV01_lo.SK_LV01_lo");
+	const TCHAR* const Level1MeshPath = TEXT("/Game/Characters/Level1/SK_LV01.SK_LV01");
 
 	/** Het zichtbare personage: de skeletal mesh die niet de mesh van het Character is. */
 	USkeletalMeshComponent* FindFollower(const ARRPlayerCharacter& Player)
@@ -62,7 +62,7 @@ bool FRRLevel1FollowsDriverTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("De mannequin is verborgen in het spel"), Driver->bHiddenInGame);
 	TestEqual(TEXT("De mannequin animeert ook onzichtbaar"), Driver->VisibilityBasedAnimTickOption, EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones);
 	TestFalse(TEXT("Het nieuwe personage is zichtbaar"), Follower->bHiddenInGame);
-	TestEqual(TEXT("Het nieuwe personage is SK_LV01_lo"), GetPathNameSafe(Follower->GetSkeletalMeshAsset()), FString(Level1MeshPath));
+	TestEqual(TEXT("Het nieuwe personage is SK_LV01"), GetPathNameSafe(Follower->GetSkeletalMeshAsset()), FString(Level1MeshPath));
 	TestTrue(TEXT("Het nieuwe personage hangt aan de mannequin"), Follower->GetAttachParent() == Driver);
 	TestEqual(TEXT("Het nieuwe personage botst nergens mee"), Follower->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 	AddInfo(FString::Printf(TEXT("Materiaal: %s, op de mesh: %s, overrides: %d"), *GetPathNameSafe(Follower->GetMaterial(0)), Follower->GetSkeletalMeshAsset() && Follower->GetSkeletalMeshAsset()->GetMaterials().Num() > 0 ? *GetPathNameSafe(Follower->GetSkeletalMeshAsset()->GetMaterials()[0].MaterialInterface) : TEXT("-"), Follower->OverrideMaterials.Num()));
