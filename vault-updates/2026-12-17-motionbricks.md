@@ -24,3 +24,11 @@ Neem `docs/referenties/motionbricks.md` over als notitie, met properties `type: 
 ## Robot Roguelite.md (hub)
 
 Bij de open punten: "Proef MotionBricks als bron van draai-overgangen (wacht op Jonas' ja voor de downloads)".
+
+## Aanvulling: proef op de desktop (17 dec 2026, later op de dag)
+
+Voeg toe aan de Logboek-ingang en aan de notitie Techniek/MotionBricks:
+
+Jonas gaf zijn ja voor een kleine proef op de desktop (RTX 3090), zonder editor. MotionBricks is snel (ongeveer 2,2 ms per generatie in FP16, 0,7 GB videogeheugen) en draait precies tot de gevraagde hoek (90° en 180°, binnen 0,1°). Maar bij een draai op de plek glijden de voeten (mediaan ongeveer 20 cm/s, tegen 1,6 cm/s in echte mocap), en het model kiest uit zichzelf trage overgangen van 1,67 s. Conclusie: niet voor de snelle draai bij een doelwissel; die komt in fase 3 uit draai-aanvallen. Hooguit later voor rustig voetenwerk, met voet-IK in Unreal. De resultaten (BVH's, gifs, verslag) staan op de desktop in `C:\Users\Gebruiker\Claude projects\motionbricks-proef\resultaten`.
+
+In de hub: het open punt "Proef MotionBricks" vervangen door "MotionBricks getest: niet voor snelle draaien; eventueel later voetenwerk met voet-IK".
