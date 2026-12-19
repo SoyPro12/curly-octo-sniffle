@@ -41,6 +41,13 @@ double RRCombatTargeting::ComputeHorizontalAngle(const FVector& From, const FVec
 	return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Facing, ToTarget.GetSafeNormal()), -1.0, 1.0)));
 }
 
+bool RRCombatTargeting::IsOnLeft(const FVector& From, const FVector& Direction, const FVector& To)
+{
+	// Z omhoog, X vooruit, Y rechts: een negatieve Z van het kruisproduct is links.
+	const double Cross = Direction.X * (To.Y - From.Y) - Direction.Y * (To.X - From.X);
+	return Cross < 0.0;
+}
+
 TOptional<double> RRCombatTargeting::ScoreTargetInDirection(const FVector& AttackerLocation, const FVector& Direction, const FVector& CandidateLocation, const FTargetSelectionSettings& Settings)
 {
 	if (FMath::Abs(CandidateLocation.Z - AttackerLocation.Z) > static_cast<double>(Settings.MaxHeightDifference))

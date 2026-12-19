@@ -60,6 +60,9 @@ namespace RRCombatTargeting
 	 */
 	ROBOTROGUELITE_API double ComputeHorizontalAngle(const FVector& From, const FVector& Direction, const FVector& To);
 
+	/** True als To horizontaal links van Direction ligt, gezien vanaf From. Recht ervoor of erachter: false. */
+	ROBOTROGUELITE_API bool IsOnLeft(const FVector& From, const FVector& Direction, const FVector& To);
+
 	/**
 	 * Score van één kandidaat voor de stickrichting Direction:
 	 * AngleWeight * (1 - hoek / ConeHalfAngle) + DistanceWeight * (1 - afstand / MaxDistance), hoek en afstand horizontaal.

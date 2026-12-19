@@ -166,6 +166,33 @@ ATTACK_OPENER_01 = {
     "min_distance": 300.0,
 }
 
+# De draai-aanvallen (fase 3, docs/specs/fase-3-draaien.md): een draai op de plek uit de Game Animation Sample die
+# overvloeit in MM_Attack_01. draai_aanval.py bakt de animaties; de slag begint 0,2 s later, dus het raakvenster van
+# ATTACK_01 schuift 0,2 s op. Per hoekvak van 45 graden een variant, zodat Skew Warp hoogstens 22,5 graden bijdraait.
+# Van ver (vanaf de min_distance van de opener) speelt de opener; de draai-aanvallen zijn voor dichtbij.
+#   min_angle, max_angle: hoek (graden) tussen de kijkrichting en het doelwit. side: LEFT, RIGHT of ontbreekt.
+TURN_ATTACKS = [
+    {
+        "montage": f"AM_Attack_Turn_{angle:03d}_{side}",
+        "animation": f"/Game/Combat/Animations/AS_Attack_Turn_{angle:03d}_{side}",
+        "damage": 10.0,
+        "hit_windows": [("hand_r", 0.50, 1.05, 30.0)],
+        "min_angle": low,
+        "max_angle": high,
+        "max_distance": 300.0,
+        **({"side": "LEFT" if side == "L" else "RIGHT"} if angle < 180 else {}),
+    }
+    for angle, side, low, high in (
+        (180, "L", 157.5, 180.0),
+        (135, "L", 112.5, 157.5),
+        (135, "R", 112.5, 157.5),
+        (90, "L", 67.5, 112.5),
+        (90, "R", 67.5, 112.5),
+        (45, "L", 22.5, 67.5),
+        (45, "R", 22.5, 67.5),
+    )
+]
+
 # Slag 2 van de combo. Terug naar de templateslag: zet hier ATTACK_02 in plaats van ATTACK_KIMODO_01. Meer hoeft niet:
 # SPARE_ATTACKS volgt vanzelf, en de montage die niet gekozen is, blijft bestaan en bijgehouden.
 SECOND_STRIKE = ATTACK_KIMODO_01
@@ -174,7 +201,7 @@ SECOND_STRIKE = ATTACK_KIMODO_01
 # voorwaarden (min_distance, max_distance) kloppen, speelt; de algemeenste staat onderaan en heeft geen voorwaarden.
 # Stap 2 houdt van ver zijn eigen trap: AM_Attack_03 heeft zelf een uitval van 216 cm.
 COMBO = [
-    [ATTACK_OPENER_01, ATTACK_01],
+    [*TURN_ATTACKS, ATTACK_OPENER_01, ATTACK_01],
     [ATTACK_OPENER_01, SECOND_STRIKE],
     [ATTACK_03],
 ]
@@ -504,13 +531,20 @@ def bone_track(animation, bone, start, end):
     return track
 
 
-def window_distances(track, warp_scale, start_distance, sizes):
-    """Per stap: (tijdstip, afstand van het bot tot de capsule van de pop)."""
+def window_distances(track, warp_scale, start_distance, sizes, direction=(0.0, 1.0)):
+    """Per stap: (tijdstip, afstand van het bot tot de capsule van de pop).
+
+    direction: horizontale eenheidsvector (x, y) in de ruimte van de mesh waarlangs de pop staat. De mesh van de
+    mannequin kijkt langs +Y; een draai-aanval verplaatst zich in de nieuwe kijkrichting."""
+    dx, dy = direction
     distances = []
     for time, root, point in track:
-        # De mesh van de mannequin kijkt langs +Y. De root draagt de root motion van de animatie.
-        forward = root.y * warp_scale + (point.y - root.y)
-        distances.append((time, distance_to_dummy_capsule(forward, point.x, point.z, start_distance, sizes)))
+        # De root draagt de root motion van de animatie; de warp schaalt die langs direction.
+        root_forward = root.x * dx + root.y * dy
+        root_side = root.x * dy - root.y * dx
+        forward = root_forward * warp_scale + (point.x * dx + point.y * dy - root_forward)
+        side = root_side * warp_scale + (point.x * dy - point.y * dx - root_side)
+        distances.append((time, distance_to_dummy_capsule(forward, side, point.z, start_distance, sizes)))
     return distances
 
 
@@ -518,10 +552,13 @@ def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, t
     """De eerste treffer als dict (time, bone, end, radius, closest), of None. closest is de dichtste afstand (cm) van
     het bot dat raakt tot de capsule, over zijn hele raakvenster.
 
-    De pop staat recht voor de aanvaller, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
+    De pop staat in de richting waarin de aanval zich verplaatst, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
     aanvaller op AttackStandOffDistance van de pop eindigt (Skew Warp, benaderd als een rechte lijn). tracks: een
     cache van bone_track per raakvenster, want de pose hangt niet af van de startafstand."""
-    total = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation.y
+    # De pop staat in de richting waarin de animatie zich verplaatst (recht vooruit, of na de draai van een draai-aanval).
+    moved = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation
+    total = math.hypot(moved.x, moved.y)
+    direction = (moved.x / total, moved.y / total) if total > 1.0 else (0.0, 1.0)
     warp_scale = (start_distance - sizes["stand_off"]) / total if total > 1.0 else 0.0
     tracks = {} if tracks is None else tracks
     # De raakvensters overlappen niet: het eerste dat raakt, in volgorde van tijd, geeft de eerste treffer.
@@ -529,7 +566,7 @@ def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, t
         key = (bone, start, end)
         if key not in tracks:
             tracks[key] = bone_track(animation, bone, start, end)
-        distances = window_distances(tracks[key], warp_scale, start_distance, sizes)
+        distances = window_distances(tracks[key], warp_scale, start_distance, sizes, direction)
         hit = next((time for time, distance in distances if distance < radius), None)
         if hit is not None:
             closest = min(distance for _, distance in distances)
@@ -869,6 +906,10 @@ def setup_reaction_montages():
 # --- Moveset en speler ----------------------------------------------------------------------------------------------
 
 
+# Sleutels van een aanval die een voorwaarde zetten; de laatste aanval van een stap heeft er geen.
+CONDITION_KEYS = ("min_distance", "max_distance", "min_angle", "max_angle", "side")
+
+
 def moveset_state(steps):
     return [
         [
@@ -891,13 +932,16 @@ def setup_moveset(montages):
 
     steps = []
     for attacks in COMBO:
-        if any(key in attacks[-1] for key in ("min_distance", "max_distance")):
+        if any(key in attacks[-1] for key in CONDITION_KEYS):
             raise RuntimeError(f"De laatste aanval van een stap ({attacks[-1]['montage']}) mag geen voorwaarden hebben")
         definitions = []
         for attack in attacks:
             conditions = unreal.RRAttackConditions()
             conditions.set_editor_property("min_target_distance", attack.get("min_distance", 0.0))
             conditions.set_editor_property("max_target_distance", attack.get("max_distance", 0.0))
+            conditions.set_editor_property("min_target_angle", attack.get("min_angle", 0.0))
+            conditions.set_editor_property("max_target_angle", attack.get("max_angle", 0.0))
+            conditions.set_editor_property("target_side", getattr(unreal.RRTargetSide, attack.get("side", "ANY")))
             definition = unreal.RRAttackDefinition()
             definition.set_editor_property("montage", montages[attack["montage"]])
             definition.set_editor_property("damage", attack["damage"])

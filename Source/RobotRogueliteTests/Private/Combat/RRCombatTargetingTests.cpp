@@ -243,4 +243,19 @@ bool FRRComputeWarpPointTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRIsOnLeftTest, "RobotRoguelite.Combat.Targeting.IsOnLeft", RRTargetingTestFlags)
+bool FRRIsOnLeftTest::RunTest(const FString& Parameters)
+{
+	using RRCombatTargeting::IsOnLeft;
+	const FVector Attacker(100.0, 100.0, 90.0);
+	// Unreal: X vooruit, Y rechts.
+	TestTrue(TEXT("Negatieve Y is links"), IsOnLeft(Attacker, FVector::ForwardVector, Attacker + FVector(0.0, -200.0, 0.0)));
+	TestFalse(TEXT("Positieve Y is rechts"), IsOnLeft(Attacker, FVector::ForwardVector, Attacker + FVector(0.0, 200.0, 0.0)));
+	TestTrue(TEXT("Schuin links achter is links"), IsOnLeft(Attacker, FVector::ForwardVector, Attacker + FVector(-200.0, -10.0, 0.0)));
+	TestFalse(TEXT("Recht ervoor is niet links"), IsOnLeft(Attacker, FVector::ForwardVector, Attacker + FVector(200.0, 0.0, 0.0)));
+	TestTrue(TEXT("Hangt af van de kijkrichting"), IsOnLeft(Attacker, FVector::RightVector, Attacker + FVector(200.0, 0.0, 0.0)));
+	TestFalse(TEXT("Hoogte telt niet"), IsOnLeft(Attacker, FVector::ForwardVector, Attacker + FVector(0.0, 200.0, -500.0)));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

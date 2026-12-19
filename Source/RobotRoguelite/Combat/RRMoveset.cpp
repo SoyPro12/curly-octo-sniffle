@@ -9,7 +9,8 @@ bool FRRAttackConditions::Matches(const FRRAttackContext& Context) const
 {
 	const bool bHasDistanceLimit = MinTargetDistance > 0.f || MaxTargetDistance > 0.f;
 	const bool bHasAngleLimit = MinTargetAngle > 0.f || MaxTargetAngle > 0.f;
-	if (!bHasDistanceLimit && !bHasAngleLimit)
+	const bool bHasSideLimit = TargetSide != ERRTargetSide::Any;
+	if (!bHasDistanceLimit && !bHasAngleLimit && !bHasSideLimit)
 	{
 		return true;
 	}
@@ -22,7 +23,8 @@ bool FRRAttackConditions::Matches(const FRRAttackContext& Context) const
 		|| (Context.TargetDistance >= MinTargetDistance && (MaxTargetDistance <= 0.f || Context.TargetDistance <= MaxTargetDistance));
 	const bool bAngleMatches = !bHasAngleLimit
 		|| (Context.TargetAngle >= MinTargetAngle && (MaxTargetAngle <= 0.f || Context.TargetAngle <= MaxTargetAngle));
-	return bDistanceMatches && bAngleMatches;
+	const bool bSideMatches = !bHasSideLimit || (TargetSide == ERRTargetSide::Left) == Context.bTargetOnLeft;
+	return bDistanceMatches && bAngleMatches && bSideMatches;
 }
 
 const FRRAttackDefinition* URRMoveset::SelectAttack(int32 Step, const FRRAttackContext& Context) const

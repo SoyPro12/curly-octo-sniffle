@@ -69,6 +69,22 @@ Jonas koos op 17 dec 2026 een vaste basisversie van het personage. De volgende u
 
 De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-Been-B/`](referenties/game-references/Robotarm-L01/AssetHub-Been-B/), de vergelijking van de drie beenontwerpen in [`Linkerbeen-LV01.png`](referenties/game-references/Robotarm-L01/Linkerbeen-LV01.png). Gevolg voor het ontwerp (afgeleid, nog te bevestigen): elk onderdeel (elke arm, elk been, de torso) krijgt een eigen upgradeniveau, los van het levelnummer van de run. Het 3D-model in `LV01-UE` is nog de eerdere level 1-versie en moet voor deze basis opnieuw gemaakt worden.
 
+### Volgende upgrade: Beide Benen (ontwerpkeuze, 17 dec 2026)
+
+De stap na Robotbeen B. Ook het rechterbeen wordt een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
+
+| Levert op | |
+|---|---|
+| Snelheid | Het personage beweegt sneller |
+| Betere dodge | Ontwijken bestond al, maar wordt beter (zie hieronder) |
+| Kick | Trappen als aanval |
+
+Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid, een betere dodge en de kick.
+
+De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). 
+
+**De dodge groeit mee met de benen (Jonas, 18 dec 2026).** Ontwijken kan vanaf het begin (A, 2x tikken), maar de dodge wordt beter met de benen: het slechtst zonder robotbenen, beter met één robotbeen, beter met twee, en daarna beter met elke beenupgrade. Beide Benen maakt de dodge dus niet beschikbaar, maar beter.
+
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
 ### Het level 1-model in Unreal (17 dec 2026)
@@ -115,6 +131,8 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 ### Principes voor beweging en gevoel (Jonas, 17 dec 2026)
 
 Deze zeven punten gelden voor elke fase. Wie een aanval, een ontwijking of een reactie bouwt of kiest, toetst ze eraan.
+
+Boven alles staat vloeiendheid (Jonas, 17 dec 2026, na het spelen van fase 3): aanvallen, ontwijken en voetenwerk moeten natuurlijk in elkaar overlopen. Een draai naar een nieuw doelwit past bij de hoek (tot 360 graden) en de eerste aanval volgt er zonder naad uit. Hoe fase 3 dat aanpakt, staat in [`specs/fase-3-draaien.md`](specs/fase-3-draaien.md).
 
 | Principe | Wat dat betekent voor de bouw |
 |---|---|
@@ -203,6 +221,7 @@ Het project heet `RobotRoguelite` en staat in de root van de repo. De code is op
 - **Linked Anim Layers** wisselen hele animatiesets: per klasse, en per robotniveau van de robotmens.
 - **Unreal Animation Framework (UAF)**, experimenteel in UE 5.9: Jonas wil het gebruiken. De proef van 15 dec 2026 laat zien dat de aanval met Motion Warping, de notifies in montages en de C++-combatlogica ongewijzigd werken op een UAF-personage. Jonas heeft beslist: nu nog niet overstappen, later wel. De combat groeit verder op de Animation Blueprint, het UAF-proefpersonage en zijn tests lopen mee, en een tweede proef in fase 7 bereidt de overstap voor. Zie [`specs/uaf-proef.md`](specs/uaf-proef.md).
 - **Eigen animaties** (keuze van Jonas, 15 dec 2026): packs en de animaties uit de template mogen, maar een deel van de animaties moeten we hoe dan ook zelf maken. Daarvoor is de eerste keuze Guided Animation (de plugins AnimGenOffline en Kimodo in UE 5.9, experimenteel), dat een animatie genereert uit een beschrijving, een pad of sleutelposes. Daarnaast MetaHuman Markerless Motion Capture om zelf een beweging op te nemen, later QuickMagic voor opnames met meerdere personages (een counter of takedown), en Cascadeur om het resultaat bij te werken. Geen van deze is al getest op de laptop; zie [`hulpmiddelen.md`](hulpmiddelen.md#eigen-animaties-maken) voor wat elk vraagt. De proef met Guided Animation liep op 16 dec 2026 ([spec en verslag](specs/kimodo-proef.md)): het draait op de laptop, en een gegenereerde stoot staat als tweede slag in de combo. Kimodo maakt geloofwaardige bewegingen van mensen, maar geen aanvallen met de snelheid en de uitval van een freeflow-game: de stap vooruit voegt ons script toe. Het is daarom het meest geschikt voor reacties, vallen en de gang per robotniveau, en voor aanvallen een ruwe basis. Hoe je de beschrijving voor Kimodo schrijft, staat sinds 17 dec 2026 in [`referenties/kimodo-prompting.md`](referenties/kimodo-prompting.md); de regels voor aanvallen daarin zijn nog niet gemeten.
+- **Game Animation Sample (GASP) is de vaste eerste bron** (keuze van Jonas, 18 dec 2026). Wie een animatie nodig heeft (locomotion, draaien, pivots, starts en stops, sprongen, voetenwerk), kijkt eerst in Epic's Game Animation Sample: honderden mocap-animaties op de mannequin, met Motion Matching en Chooser als voorbeeld. Pas als GASP het niet heeft, volgen de Fab-bibliotheek en Kimodo. Het sample staat als eigen project op de desktop in `C:\Users\Gebruiker\Documents\Unreal Projects\GameAnimationSample`; wat we gebruiken, migreren we naar het Game-project.
 - **Bestaande animaties** blijven bruikbaar: de aanvallen en reacties uit de Third Person-template (fase 2 begint ermee), packs uit Jonas' Fab-bibliotheek, Mixamo en Epic's Game Animation Sample Project. Een animatie vervangen is één regel in de moveset, dus de code wacht niet op de keuze.
 
 ### Contextuele animaties (ontwerpkeuze, 15 dec 2026)

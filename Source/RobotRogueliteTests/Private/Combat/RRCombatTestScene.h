@@ -271,4 +271,11 @@ namespace RRCombatTest
 	 * en geen andere, voor elke pop.
 	 */
 	bool RealStickPicksDummy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Elke draai-aanval van stap 0 (een aanval met een hoek- of kantvoorwaarde) op een echte pop in haar hoekvak: aan
+	 * beide randen en in het midden. De stap kiest die aanval, ze raakt de pop één keer, de capsule draait in geen frame
+	 * sneller dan MaxTurnSpeed, en Motion Warping draait na de draai van de animatie hoogstens MaxWarpTurn bij.
+	 */
+	bool RealTurnAttackPerSector(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }
