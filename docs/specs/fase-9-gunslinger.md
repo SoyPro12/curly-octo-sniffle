@@ -35,7 +35,7 @@ Zijn zwakte blijft melee van dichtbij, zoals de projectomschrijving al zei. Staa
 
 ### De cyclus: herladen in plaats van drinken
 
-Het zwaard dankt zijn karakter aan de cyclus nuchter, tipsy, dronken en de salvo. **Beslist door Jonas (19 dec 2026): waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen.** Pas met kogels in het magazijn vecht hij op afstand. Overdrive en kogelstorm zijn nog een voorstel:
+Het zwaard dankt zijn karakter aan de cyclus nuchter, tipsy, dronken en de salvo. **Beslist door Jonas (19 dec 2026): waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen.** Pas met kogels in het magazijn vecht hij op afstand. Ook overdrive en kogelstorm komen erbij (Jonas, 19 dec 2026), zodat de hele cyclus van het zwaard terugkomt:
 
 | Phantom Blade Zero | Gunslinger | Wat de speler doet |
 |---|---|---|
@@ -91,7 +91,7 @@ Nog niet ingevuld. Fase 9 komt na de uitbreiding met klonen en extra klassen (fa
 ## Open vragen
 
 - [x] Hoe komt hij in de stand op afstand? Door te herladen, in plaats van te drinken (Jonas, 19 dec 2026).
-- [ ] Komen overdrive (automatisch ontwijken, trager bewegen) en de kogelstorm er ook bij?
+- [x] Komen overdrive (automatisch ontwijken, trager bewegen) en de kogelstorm er ook bij? Ja, de hele cyclus (Jonas, 19 dec 2026).
 - [ ] Is de kogelstorm de speciale schot-takedown (Y+B), of komt die er los van?
 - [ ] Hoe ver reikt hij en waar ligt de beste afstand? Voorstel: kegel tot 15 m, volle schade tot 8 m.
 - [ ] Twee pistolen, een revolver, of iets futuristisch dat bij de robotwereld past?

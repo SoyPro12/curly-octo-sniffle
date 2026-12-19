@@ -13,6 +13,7 @@ Geschreven in een cloud-sessie. De eerstvolgende sessie op de laptop verwerkt di
 
 - **19 dec 2026, door Jonas**: de gunslinger werkt zoals het dronken zwaard van The Fanatic in Phantom Blade Zero (The Fanatic's Broken Blade): de mechaniek van melee, maar de slagen komen aan op afstand.
 - **19 dec 2026, door Jonas**: in plaats van tipsy te worden door te drinken, moet de gunslinger herladen.
+- **19 dec 2026, door Jonas**: de hele cyclus komt erin, dus ook overdrive (automatisch ontwijken, trager bewegen) en een kogelstorm als afsluiter.
 
 ## Ontwerp/Klassen (of de notitie over de gunslinger)
 
@@ -20,7 +21,7 @@ Geschreven in een cloud-sessie. De eerstvolgende sessie op de laptop verwerkt di
 - Schade neemt af boven middelafstand (voorstel: vol tot 8 m, de helft vanaf 15 m), zoals de vliegende zwaarden in Phantom Blade Zero.
 - Zwakte blijft melee van dichtbij: een kolfslag of trap om ruimte te maken.
 - Beslist: waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen. Leeg: alleen kolfslag of trap. Herladen (ingedrukt houden, te onderbreken). Geladen: freeflow op afstand.
-- Voorstel, nog niet beslist: overdrive (sterkere schoten, automatisch ontwijken, trager bewegen) en een kogelstorm die het magazijn leegt.
+- Beslist (hele cyclus): overdrive (sterkere schoten, automatisch ontwijken, trager bewegen) en een kogelstorm die het magazijn leegt.
 
 ## Roadmap
 
@@ -28,7 +29,6 @@ Geschreven in een cloud-sessie. De eerstvolgende sessie op de laptop verwerkt di
 
 ## Open vragen
 
-- Komen overdrive en kogelstorm er ook bij?
 - Hoe weert hij aanvallen af? Voorstel: ontwijken dat overgaat in een tegenschot, automatisch ontwijken in overdrive.
 - Is de kogelstorm de speciale schot-takedown (Y+B)?
 - Bereik en beste afstand; welk wapen (twee pistolen, revolver, futuristisch).
