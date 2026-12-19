@@ -101,7 +101,7 @@ Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop 
 
 De gunslinger wijkt het meest af: hij is nog steeds "melee", maar zijn aanvallen zijn grotendeels met pistolen. Er komt dus geen mikken aan te pas: hij richt zijn wapens automatisch met de aanvalsknoppen. Zijn zwakte is melee van dichtbij.
 
-**De gunslinger speelt als het dronken zwaard (Jonas, 19 dec 2026).** Hij werkt zoals The Fanatic's Broken Blade in Phantom Blade Zero: de mechaniek van melee, maar de slagen komen aan op afstand. De stick kiest het doelwit en de combo loopt met hetzelfde ritme en combovenster als bij de andere klassen, maar hij warpt niet naar de vijand. Elke aanval is een schot, gespeeld als een slag met het hele lichaam, en de schade neemt af boven middelafstand. Voorstel daarbovenop: de cyclus van het zwaard (nuchter, drinken, tipsy, dronken, salvo) wordt leeg, herladen, geladen, overdrive met automatisch ontwijken, en een kogelstorm als afsluiter. Ontwerp: [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
+**De gunslinger speelt als het dronken zwaard (Jonas, 19 dec 2026).** Hij werkt zoals The Fanatic's Broken Blade in Phantom Blade Zero: de mechaniek van melee, maar de slagen komen aan op afstand. De stick kiest het doelwit en de combo loopt met hetzelfde ritme en combovenster als bij de andere klassen, maar hij warpt niet naar de vijand. Elke aanval is een schot, gespeeld als een slag met het hele lichaam, en de schade neemt af boven middelafstand. Waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen (Jonas, 19 dec 2026): pas met kogels vecht hij op afstand, leeg rest hem een kolfslag of trap. Voorstel daarbovenop: een overdrive met automatisch ontwijken (zoals dronken) en een kogelstorm die het magazijn leegt (zoals de salvo). Ontwerp: [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
 
 ## Combatsysteem: freeflow
 
@@ -334,7 +334,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Is de robotmens een aparte klasse, of krijgt elke klasse een robotprogressie?
 - [ ] Transformeert bij de eindbaas de baas zelf, de speler, of allebei?
 - [ ] Hoe weert de gunslinger aanvallen af zonder counterknop? Voorstel (19 dec 2026): ontwijken dat overgaat in een tegenschot, en automatisch ontwijken in overdrive ([ontwerp](specs/fase-9-gunslinger.md)). Jonas beslist.
-- [ ] Neemt de gunslinger de volledige cyclus van het dronken zwaard over (leeg, herladen, geladen, overdrive, kogelstorm), of alleen de kern: freeflow op afstand?
+- [ ] Krijgt de gunslinger naast herladen (beslist, 19 dec 2026) ook een overdrive met automatisch ontwijken en een kogelstorm als afsluiter?
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?

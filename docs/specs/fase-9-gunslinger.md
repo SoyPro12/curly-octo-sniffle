@@ -33,9 +33,9 @@ Wat het wapen in Phantom Blade Zero doet ([Mobalytics, build-gids](https://mobal
 
 Zijn zwakte blijft melee van dichtbij, zoals de projectomschrijving al zei. Staat een vijand vlak bij hem, dan speelt een kolfslag of een trap. Die doet weinig schade en dient om ruimte te maken.
 
-### De cyclus (voorstel, Jonas beslist)
+### De cyclus: herladen in plaats van drinken
 
-Het zwaard dankt zijn karakter aan de cyclus nuchter, tipsy, dronken en de salvo. Voor de gunslinger stel ik voor het drinken te vervangen door herladen:
+Het zwaard dankt zijn karakter aan de cyclus nuchter, tipsy, dronken en de salvo. **Beslist door Jonas (19 dec 2026): waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen.** Pas met kogels in het magazijn vecht hij op afstand. Overdrive en kogelstorm zijn nog een voorstel:
 
 | Phantom Blade Zero | Gunslinger | Wat de speler doet |
 |---|---|---|
@@ -51,7 +51,7 @@ Wat dit oplost:
 - **De upgrade "herlaad 1 kogel bij een dodge"** past er vanzelf in: ontwijken wordt een manier om geladen te blijven zonder te stoppen voor het herladen.
 - **De combo-teller**: de kogelstorm kan de speciale schot-takedown (Y+B) zijn, of ernaast bestaan. Dat ligt nog open.
 
-Zonder de cyclus blijft de kern over: freeflow op afstand met herladen als gewone actie. Dat is eenvoudiger, maar het mist het ritme van opbouwen en ontladen dat het zwaard zo eigen maakt.
+Zonder overdrive en kogelstorm blijft leeg, herladen en geladen over. Dat werkt al, maar het mist de afsluiter die het ritme van opbouwen en ontladen rond maakt.
 
 ## Toets aan de principes voor beweging en gevoel
 
@@ -90,7 +90,8 @@ Nog niet ingevuld. Fase 9 komt na de uitbreiding met klonen en extra klassen (fa
 
 ## Open vragen
 
-- [ ] Neemt de gunslinger de cyclus leeg, herladen, geladen, overdrive en kogelstorm over, of alleen de kern?
+- [x] Hoe komt hij in de stand op afstand? Door te herladen, in plaats van te drinken (Jonas, 19 dec 2026).
+- [ ] Komen overdrive (automatisch ontwijken, trager bewegen) en de kogelstorm er ook bij?
 - [ ] Is de kogelstorm de speciale schot-takedown (Y+B), of komt die er los van?
 - [ ] Hoe ver reikt hij en waar ligt de beste afstand? Voorstel: kegel tot 15 m, volle schade tot 8 m.
 - [ ] Twee pistolen, een revolver, of iets futuristisch dat bij de robotwereld past?
