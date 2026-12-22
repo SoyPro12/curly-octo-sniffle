@@ -180,3 +180,9 @@
 - Spec geschreven in een cloudsessie: [`docs/specs/fase-4-vijanden.md`](docs/specs/fase-4-vijanden.md). Fab-catalogus en UE 5.9-notes nagekeken: er komt geen pack bij, alle animaties staan al in het project.
 - Keuzes in de spec: het brein van de vijand is C++ en geen StateTree; de counter speelt aan elke kant een losse montage tot de gepaarde counter via Motion Matched Interactions kan (na de merge van `claude/lv01-tripo-speler`); van het doelwisselonderzoek zit alleen stap 1 (vroeg draaien) in deze fase.
 - Volgende stap: taak 1 op de laptop (`ue-cpp-builder`), dan review.
+
+## 22 dec 2026 – fase 4 op de laptop: nulmeting
+
+- Werkmap schoon, geen editor open. Branch `claude/project-thread-xk9rhf` aangemaakt vanaf `origin/claude/project-thread-syb6p4` (`cdcac16`): de sessie op de laptop mag alleen naar die branch pushen. De cloudthread is verwittigd.
+- Nulmeting met `Tools\build-and-test.ps1 -TimeoutMinutes 30`: build geslaagd, `Geslaagd: 103, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21,62 s`.
+- **Hervatten na een onderbreking:** kijk naar `git status --short Source`. Staat er ongecommitte C++, dan liep een builder of wacht een review; draai `Tools\build-and-test.ps1` en start `ue-qa-reviewer` voor de taak die in `task_plan.md` als eerste open staat.

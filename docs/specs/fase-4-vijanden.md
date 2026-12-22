@@ -2,7 +2,7 @@
 
 Roadmapfase 4 uit [`projectomschrijving.md`](../projectomschrijving.md#scope-en-roadmap): eenvoudige AI, een aanvalsmanager met tokens, een waarschuwingsindicator en counters. De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
-Status: spec geschreven op 22 dec 2026, vertrokken van `main` na PR 30 en PR 31. Nog niets gebouwd.
+Status: spec geschreven op 22 dec 2026, vertrokken van `main` na PR 30 en PR 31. In aanbouw op de laptop, branch `claude/project-thread-xk9rhf`.
 
 ## Doel
 
@@ -249,7 +249,7 @@ Deze taak staat los van de vijanden. Ze zit in deze fase omdat ze alleen het scr
 
 ## Tests
 
-De namen en het aantal volgen na de bouw. De eerste run op de laptop telt hoeveel tests `main` nu heeft; dat getal komt hier als uitgangspunt.
+Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build geslaagd, 103 van 103 tests groen in 21,62 s. De namen en het aantal per taak volgen hieronder naarmate de taken af zijn.
 
 In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één aankondigt, counteren op de waarschuwing, een aanval laten landen, en midden in een eigen combo counteren.
 

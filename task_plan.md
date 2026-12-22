@@ -17,7 +17,9 @@ Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de gi
 9. [ ] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
 10. [ ] **Afronden** – volledige build en testrun, projectomschrijving, architectuurdiagram, PR, vault.
 
-Branch: `claude/project-thread-syb6p4`, vertrokken van `main` na PR 30 en PR 31 (`8f3673b`).
+Branch: `claude/project-thread-xk9rhf`, vertrokken van `claude/project-thread-syb6p4` (`cdcac16`, de spec; die vertrok van `main` na PR 30 en PR 31, `8f3673b`). De sessie op de laptop mag alleen naar `xk9rhf` pushen.
+
+Nulmeting op de laptop (22 dec 2026): build geslaagd, 103 van 103 tests groen.
 
 Niet in `main` en dus niet in deze branch: `claude/lv01-tripo-speler` (de speler op het Tripo-model, GASP-locomotion met Motion Matching). Wat dat betekent voor de merge staat in de spec onder "Samenloop met andere branches".
 
