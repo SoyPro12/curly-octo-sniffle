@@ -27,7 +27,7 @@ public:
 
 	//~ Begin IRRCombatTarget
 	virtual FVector GetCombatTargetLocation() const override;
-	/** Een uitgeschakelde pop is geen doelwit meer, zodat de volgende aanval naar een andere warpt. */
+	/** Een uitgeschakelde pop is geen doelwit meer, zodat de volgende aanval naar een andere warpt. Een vijand mag de pop nooit kiezen: ze heeft geen team. */
 	virtual bool CanBeTargetedBy(const AActor& Attacker) const override;
 	/** Schade via het levenscomponent, met de aanvaller als instigator, en een reactie- of nederlaagmontage. False als de pop al neerligt. */
 	virtual bool ReceiveHit(const FRRHitInfo& Hit) override;

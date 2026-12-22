@@ -491,6 +491,66 @@ bool FRRUAFProefRealStickPicksDummyTest::RunTest(const FString& Parameters)
 	return RealStickPicksDummy(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPlayerHitStaggersTest, "RobotRoguelite.UAFProef.Hit.PlayerHitStaggers", RRUAFProefTestFlags)
+bool FRRUAFProefPlayerHitStaggersTest::RunTest(const FString& Parameters)
+{
+	return PlayerHitStaggers(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPlayerHitInterruptsAttackTest, "RobotRoguelite.UAFProef.Hit.PlayerHitInterruptsAttack", RRUAFProefTestFlags)
+bool FRRUAFProefPlayerHitInterruptsAttackTest::RunTest(const FString& Parameters)
+{
+	return PlayerHitInterruptsAttack(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefStaggerWithoutMontageEndsTest, "RobotRoguelite.UAFProef.Hit.StaggerWithoutMontageEnds", RRUAFProefTestFlags)
+bool FRRUAFProefStaggerWithoutMontageEndsTest::RunTest(const FString& Parameters)
+{
+	return StaggerWithoutMontageEnds(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefStaggerSurvivesLostMontageTest, "RobotRoguelite.UAFProef.Hit.StaggerSurvivesLostMontage", RRUAFProefTestFlags)
+bool FRRUAFProefStaggerSurvivesLostMontageTest::RunTest(const FString& Parameters)
+{
+	return StaggerSurvivesLostMontage(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefStaggerBlocksActionsTest, "RobotRoguelite.UAFProef.Hit.StaggerBlocksActions", RRUAFProefTestFlags)
+bool FRRUAFProefStaggerBlocksActionsTest::RunTest(const FString& Parameters)
+{
+	return StaggerBlocksActions(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPlayerDefeatAndReviveTest, "RobotRoguelite.UAFProef.Hit.PlayerDefeatAndRevive", RRUAFProefTestFlags)
+bool FRRUAFProefPlayerDefeatAndReviveTest::RunTest(const FString& Parameters)
+{
+	return PlayerDefeatAndRevive(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefTeamRuleTargetSelectionTest, "RobotRoguelite.UAFProef.Hit.TeamRuleTargetSelection", RRUAFProefTestFlags)
+bool FRRUAFProefTeamRuleTargetSelectionTest::RunTest(const FString& Parameters)
+{
+	return TeamRuleTargetSelection(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefTeamRuleSweepTest, "RobotRoguelite.UAFProef.Hit.TeamRuleSweep", RRUAFProefTestFlags)
+bool FRRUAFProefTeamRuleSweepTest::RunTest(const FString& Parameters)
+{
+	return TeamRuleSweep(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefStaggerBufferedAttackReadsStickTest, "RobotRoguelite.UAFProef.Hit.StaggerBufferedAttackReadsStick", RRUAFProefTestFlags)
+bool FRRUAFProefStaggerBufferedAttackReadsStickTest::RunTest(const FString& Parameters)
+{
+	return StaggerBufferedAttackReadsStick(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefHitSameMontageBackToBackTest, "RobotRoguelite.UAFProef.Attack.HitSameMontageBackToBack", RRUAFProefTestFlags)
+bool FRRUAFProefHitSameMontageBackToBackTest::RunTest(const FString& Parameters)
+{
+	return HitSameMontageBackToBack(*this, UAFCharacterClassPath, ERepeatedNotify::MergesInstances);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

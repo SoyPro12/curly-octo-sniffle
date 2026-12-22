@@ -186,3 +186,12 @@
 - Werkmap schoon, geen editor open. Branch `claude/project-thread-xk9rhf` aangemaakt vanaf `origin/claude/project-thread-syb6p4` (`cdcac16`): de sessie op de laptop mag alleen naar die branch pushen. De cloudthread is verwittigd.
 - Nulmeting met `Tools\build-and-test.ps1 -TimeoutMinutes 30`: build geslaagd, `Geslaagd: 103, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21,62 s`.
 - **Hervatten na een onderbreking:** kijk naar `git status --short Source`. Staat er ongecommitte C++, dan liep een builder of wacht een review; draai `Tools\build-and-test.ps1` en start `ue-qa-reviewer` voor de taak die in `task_plan.md` als eerste open staat.
+
+## 22 dec 2026 – fase 4, taak 1: teams, treffers en de speler als doelwit
+
+- Gebouwd door `ue-cpp-builder`: `RRCombatTeams` (de teamregel, in het component bij doelkeuze en sweep), `RRHitReaction::ChooseMontage`, de toestanden `Countering`, `Staggered` en `Defeated` met `HandleIncomingHit`, `Revive`, `OnCombatStateChanged` en `OnHitReceived`, en `ARRPlayerCharacter` als doelwit met levenspunten en `RecoverDelay`. 123 tests groen.
+- Review door `ue-qa-reviewer`: akkoord na kleine punten, eigen run 123 groen, geen achtergebleven mutaties. Belangrijkste punt: een aanval uit de buffer na `Staggered` negeerde de stick, omdat `DoMove` dan niets doorgaf.
+- Terug naar dezelfde builder: `DoMove` geeft de stickrichting altijd door (`SetStickDirection`), de `StaggerTimer` wordt overal gewist, en `Revive` is gedocumenteerd als enige weg uit `Defeated`. 127 tests groen.
+- Gemeten op vraag van de reviewer: op UAF opent een notify-venster niet opnieuw als dezelfde montage meteen herstart (0 van 66 frames). Oorzaak in de engine (`FindSpan` in `UAFNotifyDispatcherComponent.cpp`). In `docs/specs/uaf-proef.md` gezet; de test `HitSameMontageBackToBack` bewaakt de Animation Blueprint en meet op UAF.
+- Spec bijgewerkt: springen alleen in `Free` (de zin in taak 1 was fout), vier rijen erbij in "De speler wordt geraakt", en extra tests voor taak 3 en 4.
+

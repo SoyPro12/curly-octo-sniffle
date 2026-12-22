@@ -58,6 +58,12 @@ De regel geldt op twee plekken: bij de doelkeuze en bij de sweep van een raakven
 | Er is geen reactiemontage voor die kant | De montage van `Front`. Is die er ook niet, dan duurt `Staggered` `StaggerDuration` (0,4 s) zonder animatie |
 | De levenspunten komen op nul | De speler speelt de nederlaagmontage en is `Defeated`: geen acties, geen doelwit meer. Na `RecoverDelay` (3 s) zijn de levenspunten weer vol en is hij `Free` |
 | De speler is aan het counteren | Een slag komt niet aan (`ReceiveHit` geeft false) |
+| De speler drukt op aanvallen terwijl hij `Staggered` is | De druk gaat in de input buffer. Is hij nog vers (0,4 s) als de reactie uitfaadt, dan start de aanval, op het doelwit in de stickrichting van dat moment. Een druk van voor de treffer is weg |
+| De speler was midden in een combo | Een treffer zet de combo terug op stap 0 |
+| De levenspunten komen op nul zonder slag (een effect, een val) | Ook `Defeated`, met de nederlaagmontage van `Front`, zonder `OnHitReceived` |
+| Iets zet de levenspunten terug zonder `Revive()` | Het personage blijft `Defeated`. Rechtzetten gaat altijd via `Revive()` |
+
+`OnHitReceived` meldt de schade van de slag, ook als er minder levenspunten over waren. Een nieuwe treffer in `Staggered` geeft geen `OnCombatStateChanged` (de toestand blijft dezelfde), wel `OnHitReceived`.
 
 Een vijand reageert op een treffer volgens dezelfde regels, met één verschil: een verslagen vijand staat niet meer recht. Zijn capsule laat pawns door en hij verdwijnt na `DefeatedLifeSpan` (5 s).
 
@@ -192,7 +198,7 @@ Eén taak is één beurt van één builder. Na elke taak volgt een review door `
 1. `Combat/RRCombatTeams.h`: `ERRCombatTeam` (`UENUM`), `RRCombatTeams::CanTarget(Attacker, Target)` volgens de tabel, en `RRCombatTeams::GetTeamOf(const AActor&)` (het team van een `IRRCombatTarget`, anders `None`). `IRRCombatTarget::GetCombatTeam()` met `None` als standaard. `ARRTrainingDummy::CanBeTargetedBy` past de teamregel toe.
 2. `RRHitReaction::ChooseMontage(Montages, VictimForward, StrikeDirection)`: de montage voor de kant waar de slag binnenkomt, anders die van `Front`, anders null. De pop gebruikt ze.
 3. `URRCombatComponent`: de toestanden `Countering`, `Staggered` en `Defeated`; `HandleIncomingHit(const FRRHitInfo&)` volgens de tabel "De speler wordt geraakt", met schade via de `URRHealthComponent` van de eigenaar als die er is; `Revive()`; `OnCombatStateChanged` en `OnHitReceived`. Een personage mag nooit in `Staggered` blijven hangen: verdwijnt de reactiemontage zonder melding (de mesh of de animatie wisselt), dan maakt een timer het vrij.
-4. `ARRPlayerCharacter`: implementeert `IRRCombatTarget` (team `Player`), krijgt `URRHealthComponent`, geeft `ReceiveHit` door aan het combat-component, en staat `RecoverDelay` na een nederlaag weer recht (0: blijft liggen). `DoMove` voegt geen beweging toe en springen start niet zolang het combat-component niet `Free` of `Attacking` is.
+4. `ARRPlayerCharacter`: implementeert `IRRCombatTarget` (team `Player`), krijgt `URRHealthComponent`, geeft `ReceiveHit` door aan het combat-component, en staat `RecoverDelay` na een nederlaag weer recht (0: blijft liggen). `DoMove` voegt geen beweging toe zolang het combat-component niet `Free` of `Attacking` is, maar geeft de stickrichting wel altijd door: de doelkeuze van een aanval uit de buffer leest ze. Springen start alleen in `Free`, zoals sinds fase 2 (de eerste versie van deze zin liet springen ook in `Attacking` toe; dat was een fout in de spec).
 5. Tests. Zonder wereld: `CanTarget` (elke cel van de tabel), `ChooseMontage`. Scenario's in `RRCombatTestScene.cpp`, op beide personages: een treffer kost levenspunten en geeft `Staggered` en daarna `Free`; een treffer breekt de eigen aanval af en maakt de buffer leeg; `Staggered` zonder montage eindigt na `StaggerDuration`; een verdwenen reactiemontage laat het personage niet vastzitten; nederlaag en rechtstaan; aanvallen en springen starten niet in `Staggered`; de teamregel bij de doelkeuze en bij de sweep.
 
 ### Taak 2: de aanvalsmanager
@@ -209,13 +215,13 @@ Eén taak is één beurt van één builder. Na elke taak volgt een review door `
 3. `URRCombatComponent`: `OpenCounterWindow()`, `CloseCounterWindow()`, `IsCounterWindowOpen()` en `OnCounterWindowChanged`. Het venster sluit vanzelf als de aanval stopt of het component een treffer krijgt.
 4. `Character/RREnemyCharacter.h`: `ARREnemyCharacter` (`ACharacter`, `IRRCombatTarget`, team `Enemy`) met `URRCombatComponent`, `UMotionWarpingComponent`, `URRHealthComponent`, `URREnemyBrainComponent` en een `UWidgetComponent` `AttackWarning` (schermruimte, boven het hoofd, onzichtbaar tot het countervenster opent). `AAIController` als controller, automatisch bij plaatsen en spawnen. Loopsnelheid 300 cm/s. Bij een nederlaag: capsule laat pawns door, `SetLifeSpan(DefeatedLifeSpan)`.
 5. `RobotRoguelite.Build.cs`: `AIModule`.
-6. Tests. Zonder wereld: elke regel van het rekenwerk. In een testwereld, met een vijand van de C++-klasse en een moveset die de test zelf maakt: van 1500 cm blijft hij `Idle`, binnen `EngageDistance` nadert hij en houdt hij de ring; twee vijanden met één token kondigen nooit tegelijk aan en komen binnen een redelijke tijd allebei aan de beurt; de waarschuwing is zichtbaar van het begin van `Telegraph` tot het raakvenster opent; de aanval raakt een stilstaande speler en kost hem levenspunten; een treffer op een vijand in `Telegraph` breekt de aankondiging af en geeft het token terug; een verslagen of vernietigde vijand geeft zijn token terug; een vijand die het doelwit is van een lopende aanval van de speler, beweegt niet.
+6. Tests. Zonder wereld: elke regel van het rekenwerk. In een testwereld, met een vijand van de C++-klasse en een moveset die de test zelf maakt: van 1500 cm blijft hij `Idle`, binnen `EngageDistance` nadert hij en houdt hij de ring; twee vijanden met één token kondigen nooit tegelijk aan en komen binnen een redelijke tijd allebei aan de beurt; de waarschuwing is zichtbaar van het begin van `Telegraph` tot het raakvenster opent; de aanval raakt een stilstaande speler en kost hem levenspunten; een treffer op een vijand in `Telegraph` breekt de aankondiging af en geeft het token terug; een verslagen of vernietigde vijand geeft zijn token terug; een vijand die het doelwit is van een lopende aanval van de speler, beweegt niet. De teamregel met een echte aanvaller van team `Enemy` (toegevoegd na de review van taak 1): de vijand kiest geen pop en geen andere vijand, en zijn vuist door een andere vijand raakt die niet. Het doelwit in die test is een `ARRTestCombatTarget`, want de pop en de speler passen de regel zelf toe en zouden een fout in het component verbergen.
 
 ### Taak 4: de counter
 
 1. `URRCombatComponent`: `TryCounter()` en `HandleCountered(AActor* CounteredBy)` volgens de tabel "De counter", met de zes instellingen. Tijdens `Countering` geeft `HandleIncomingHit` false. De schade van het raakvenster tijdens de counter is `CounterDamage`.
 2. `ARRPlayerCharacter`: `CounterAction` en `DoCounter()`.
-3. Scenario's in `RRCombatTestScene.cpp`, op beide personages, één per rij van de tabel. De belangrijkste: een counter tijdens `Telegraph` laat de aanval van de vijand nooit landen, kost de vijand `CounterDamage`, laat de levenspunten van de speler ongemoeid en geeft het token terug.
+3. Scenario's in `RRCombatTestScene.cpp`, op beide personages, één per rij van de tabel. De belangrijkste: een counter tijdens `Telegraph` laat de aanval van de vijand nooit landen, kost de vijand `CounterDamage`, laat de levenspunten van de speler ongemoeid en geeft het token terug. Ook: een slag op de speler tijdens `Countering` komt niet aan (de rij uit "De speler wordt geraakt" die in taak 1 nog niet te testen was), en de aanval die na de counter uit de buffer start, kiest het doelwit in de stickrichting.
 
 ### Taak 5: de assets
 
@@ -231,7 +237,7 @@ Alles wat kan via `Tools/EditorScripts/fase4_assets.py`, herhaalbaar en zonder e
 | `/Game/Combat/UI/WBP_AttackWarning` | Een eenvoudig waarschuwingsteken. Gemaakt door `ue-blueprint-builder` in de open editor als het script het niet kan |
 | `Lvl_ThirdPerson` | Drie `BP_Enemy_Basic`, minstens 1500 cm van de startplek en van de poppen, zodat de hoek met de poppen rustig blijft tot de speler naar de vijanden loopt |
 
-De gemeten tijden van `AM_Counter_01` komen na deze taak in deze spec.
+De gemeten tijden van `AM_Counter_01` komen na deze taak in deze spec. Ook te meten (uit de review van taak 1): hoeveel de reactiemontages de speler verplaatsen, want anders dan de pop is hij een `ACharacter` en past hij hun root motion toe; en of `AM_Death_*` zonder automatisch uitfaden staat, anders staat een verslagen speler weer recht in idle.
 
 ### Taak 6: tests op de echte assets
 
@@ -250,6 +256,15 @@ Deze taak staat los van de vijanden. Ze zit in deze fase omdat ze alleen het scr
 ## Tests
 
 Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build geslaagd, 103 van 103 tests groen in 21,62 s. De namen en het aantal per taak volgen hieronder naarmate de taken af zijn.
+
+| Na taak | Tests | Nieuw |
+|---|---|---|
+| Nulmeting | 103 | |
+| 1 | 127 | `Combat.Teams.CanTarget` en `.GetTeamOf`, `Combat.HitReaction.ChooseMontage`, `Combat.Dummy.TeamRule`. Onder `Combat.Hit.` en `UAFProef.Hit.` (elk scenario op beide personages): `PlayerHitStaggers`, `PlayerHitInterruptsAttack`, `StaggerWithoutMontageEnds`, `StaggerSurvivesLostMontage`, `StaggerBlocksActions`, `PlayerDefeatAndRevive`, `TeamRuleTargetSelection`, `TeamRuleSweep`, `StaggerBufferedAttackReadsStick`. Onder `Combat.Attack.` en `UAFProef.Attack.`: `HitSameMontageBackToBack` |
+
+De namen beginnen met `RobotRoguelite.`. De builder keek elke nieuwe test na met een tijdelijke mutatie: zonder de regel die ze bewaakt, faalt ze.
+
+Niet vastgepind na taak 1: het wissen van de `StaggerTimer` (door de controle in `FinishStagger` is het verschil van buiten niet te zien), het opruimen in `EndPlay`, en een reactiemontage met afspeelsnelheid nul.
 
 In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één aankondigt, counteren op de waarschuwing, een aanval laten landen, en midden in een eigen combo counteren.
 
@@ -276,6 +291,8 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - **Onkwetsbaar tijdens de counter.** Eenvoudig en voorspelbaar; met één token is er toch maar één aanvaller. Of dat zo blijft bij twee of drie tokens, is een vraag voor het afstellen.
 - **De speler sterft nog niet.** Hij staat na 3 s weer recht, zoals de pop. Fase 6 maakt er het einde van de run van.
 - **Eén pot tokens per wereld.** Genoeg voor één speler. Vallen vijanden later ook klonen aan, dan krijgt elk doelwit zijn eigen pot.
+- **Het vangnet voor `Staggered` loopt op wereldtijd.** Verdwijnt de reactiemontage zonder melding, dan maakt een timer het personage vrij na de duur van de montage plus 0,1 s. Vertraagt een hitstop in fase 5 alleen het personage, dan kan die timer te vroeg komen; dan moet hij meeschalen.
+- **Op UAF opent een venster niet opnieuw als dezelfde montage meteen herstart.** Gevonden in taak 1 en gemeten: zie [`uaf-proef.md`](uaf-proef.md#wat-anders-is-dan-met-de-animation-blueprint). De combat draait op de Animation Blueprint, dus het raakt de game nu niet. De basisvijand heeft een moveset met één montage en is het eerste geval om na te kijken bij de overstap.
 - **De aanval van de vijand mikt op waar de speler stond.** Wie wegloopt, wordt niet geraakt. Dat is bedoeld zolang er geen ontwijkknop is.
 
 ## Open vragen

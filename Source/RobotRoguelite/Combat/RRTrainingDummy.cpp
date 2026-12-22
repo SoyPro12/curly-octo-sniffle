@@ -43,7 +43,7 @@ FVector ARRTrainingDummy::GetCombatTargetLocation() const
 
 bool ARRTrainingDummy::CanBeTargetedBy(const AActor& Attacker) const
 {
-	return !Health || !Health->IsDefeated();
+	return RRCombatTeams::CanTarget(RRCombatTeams::GetTeamOf(Attacker), GetCombatTeam()) && (!Health || !Health->IsDefeated());
 }
 
 bool ARRTrainingDummy::ReceiveHit(const FRRHitInfo& Hit)
@@ -75,16 +75,7 @@ bool ARRTrainingDummy::ReceiveHit(const FRRHitInfo& Hit)
 
 UAnimMontage* ARRTrainingDummy::ChooseReactionMontage(const FRRHitInfo& Hit, bool bDefeated) const
 {
-	const TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>& Montages = bDefeated ? DefeatMontages : HitReactionMontages;
-	const ERRHitDirection Direction = RRHitReaction::ClassifyHitDirection(GetActorForwardVector(), Hit.StrikeDirection);
-	if (const TObjectPtr<UAnimMontage>* Montage = Montages.Find(Direction); Montage && *Montage)
-	{
-		return *Montage;
-	}
-
-	// De algemeenste reactie is die van voor.
-	const TObjectPtr<UAnimMontage>* Front = Montages.Find(ERRHitDirection::Front);
-	return Front ? Front->Get() : nullptr;
+	return RRHitReaction::ChooseMontage(bDefeated ? DefeatMontages : HitReactionMontages, GetActorForwardVector(), Hit.StrikeDirection);
 }
 
 void ARRTrainingDummy::BeginPlay()

@@ -6,6 +6,7 @@
 #include "Combat/RRHealthComponent.h"
 #include "Combat/RRHealthTestListener.h"
 #include "Combat/RRHitReaction.h"
+#include "Combat/RRTestCombatTarget.h"
 #include "Combat/RRTrainingDummy.h"
 #include "Misc/AutomationTest.h"
 #include "RRTestWorld.h"
@@ -363,6 +364,30 @@ bool FRRDummyDefeatAndRecoverTest::RunTest(const FString& Parameters)
 		Scene.TickSeconds(*RecoverDelay + 0.5f);
 		TestTrue(TEXT("Na EndPlay staat de pop niet meer recht"), Scene.Health().IsDefeated());
 	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRDummyTeamRuleTest, "RobotRoguelite.Combat.Dummy.TeamRule", RRDummyTestFlags)
+bool FRRDummyTeamRuleTest::RunTest(const FString& Parameters)
+{
+	FDummyScene Scene;
+	if (!Scene.Setup(*this))
+	{
+		return false;
+	}
+	ARRTestCombatTarget* Attacker = Scene.TestWorld.SpawnActor<ARRTestCombatTarget>(ARRTestCombatTarget::StaticClass(), FVector(300.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("De aanvaller met een team spawnt"), Attacker))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("De pop heeft geen team"), RRCombatTeams::GetTeamOf(*Scene.Dummy), ERRCombatTeam::None);
+	TestTrue(TEXT("Een aanvaller zonder team mag de pop kiezen"), Scene.Dummy->CanBeTargetedBy(*Attacker));
+	Attacker->Team = ERRCombatTeam::Player;
+	TestTrue(TEXT("De speler mag de pop kiezen"), Scene.Dummy->CanBeTargetedBy(*Attacker));
+	Attacker->Team = ERRCombatTeam::Enemy;
+	TestFalse(TEXT("Een vijand mag de pop niet kiezen"), Scene.Dummy->CanBeTargetedBy(*Attacker));
 
 	return true;
 }

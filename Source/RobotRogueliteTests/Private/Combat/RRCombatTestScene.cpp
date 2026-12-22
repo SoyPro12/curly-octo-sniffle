@@ -12,6 +12,8 @@
 #include "Combat/RRCombatComponent.h"
 #include "Combat/RRCombatNotifies.h"
 #include "Combat/RRCombatTargeting.h"
+#include "Combat/RRCombatTeams.h"
+#include "Combat/RRCombatTestListener.h"
 #include "Combat/RRHealthComponent.h"
 #include "Combat/RRHealthTestListener.h"
 #include "Combat/RRTestCombatTarget.h"
@@ -4183,6 +4185,700 @@ namespace RRCombatTest
 				Test.TestEqual(*FString::Printf(TEXT("Stick naar %s: %s wordt %d keer geraakt"), Target.Name, Placements[Index].Name, Expected), Events[Index]->ChangedCount, Expected);
 			}
 		}
+		return true;
+	}
+
+	namespace
+	{
+		using FReactionMontages = TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>;
+
+		/**
+		 * Alles wat een scenario met een geraakte speler nodig heeft: een vijandig testdoelwit als aanvaller, een luisteraar op
+		 * het combat-component, en de instellingen van de reacties. Die zijn EditDefaultsOnly en komen uit de Blueprint; de
+		 * scenario's beginnen met lege montagelijsten en vullen ze zelf, los van wat het asset heeft.
+		 */
+		struct FHitScene
+		{
+			FCombatTestScene Scene;
+			ARRTestCombatTarget* Enemy = nullptr;
+			URRHealthComponent* Health = nullptr;
+			URRCombatTestListener* Events = nullptr;
+			FReactionMontages* Reactions = nullptr;
+			FReactionMontages* Defeats = nullptr;
+			float* StaggerDuration = nullptr;
+			float* RecoverDelay = nullptr;
+
+			bool Setup(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+			{
+				if (!Scene.Setup(Test, CharacterClassPath))
+				{
+					return false;
+				}
+
+				// Ver achter de speler en buiten MaxWarpDistance: een aanval van de speler kiest de aanvaller niet.
+				Enemy = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(-Scene.Combat->GetMaxWarpDistance() - 200.0, 0.0));
+				Health = Scene.Player->GetHealthComponent();
+				Reactions = FindMontages(Test, TEXT("HitReactionMontages"));
+				Defeats = FindMontages(Test, TEXT("DefeatMontages"));
+				StaggerDuration = FindFloat(Test, *Scene.Combat, TEXT("StaggerDuration"));
+				RecoverDelay = FindFloat(Test, *Scene.Player, TEXT("RecoverDelay"));
+				if (!Test.TestNotNull(TEXT("De aanvaller spawnt"), Enemy) || !Test.TestNotNull(TEXT("De speler heeft levenspunten"), Health) || !Reactions || !Defeats || !StaggerDuration || !RecoverDelay)
+				{
+					return false;
+				}
+				Enemy->Team = ERRCombatTeam::Enemy;
+				Reactions->Reset();
+				Defeats->Reset();
+
+				Events = NewObject<URRCombatTestListener>(GetTransientPackage());
+				Scene.TestObjects.Emplace(Events);
+				Events->Listen(*Scene.Combat);
+				return true;
+			}
+
+			/** Een slag van de aanvaller op de speler. StrikeDirection is de richting waarin de slag beweegt. */
+			bool HitPlayer(float Damage, const FVector& StrikeDirection)
+			{
+				FRRHitInfo Hit;
+				Hit.Instigator = Enemy;
+				Hit.Damage = Damage;
+				Hit.StrikeDirection = StrikeDirection.GetSafeNormal2D();
+				Hit.HitLocation = Scene.Player->GetActorLocation() - Hit.StrikeDirection * 40.0;
+				return Scene.Player->ReceiveHit(Hit);
+			}
+
+			/** Een slag van voor: tegen de kijkrichting van de speler in. */
+			bool HitPlayerFromFront(float Damage) { return HitPlayer(Damage, -Scene.Player->GetActorForwardVector()); }
+
+			ERRCombatState GetState() const { return Scene.Combat->GetCombatState(); }
+
+		private:
+			FReactionMontages* FindMontages(FAutomationTestBase& Test, const TCHAR* PropertyName)
+			{
+				const FMapProperty* Property = FindFProperty<FMapProperty>(URRCombatComponent::StaticClass(), PropertyName);
+				if (!Test.TestNotNull(*FString::Printf(TEXT("Het combat-component heeft de montagelijst %s"), PropertyName), Property))
+				{
+					return nullptr;
+				}
+				return Property->ContainerPtrToValuePtr<FReactionMontages>(Scene.Combat);
+			}
+
+			static float* FindFloat(FAutomationTestBase& Test, UObject& Object, const TCHAR* PropertyName)
+			{
+				const FFloatProperty* Property = FindFProperty<FFloatProperty>(Object.GetClass(), PropertyName);
+				if (!Test.TestNotNull(*FString::Printf(TEXT("%s heeft %s"), *Object.GetName(), PropertyName), Property))
+				{
+					return nullptr;
+				}
+				return Property->ContainerPtrToValuePtr<float>(&Object);
+			}
+		};
+	}
+
+	bool PlayerHitStaggers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		UAnimMontage* Front = Scene.MakeAttackMontage();
+		UAnimMontage* Back = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De reactie van voor is er"), Front) || !Test.TestNotNull(TEXT("De reactie van achter is er"), Back))
+		{
+			return false;
+		}
+		Hit.Reactions->Add(ERRHitDirection::Front, Front);
+		Hit.Reactions->Add(ERRHitDirection::Back, Back);
+
+		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+		const float MaxHealth = Hit.Health->GetMaxHealth();
+		constexpr float Damage = 15.f;
+		constexpr float SecondDamage = 5.f;
+		Test.TestTrue(TEXT("Een vijand mag de speler kiezen"), Scene.Player->CanBeTargetedBy(*Hit.Enemy));
+
+		// Een slag in de rug.
+		if (!Test.TestTrue(TEXT("De slag komt aan"), Hit.HitPlayer(Damage, Scene.Player->GetActorForwardVector())))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De speler verliest de schade van de slag"), Hit.Health->GetHealth(), MaxHealth - Damage);
+		Test.TestEqual(TEXT("De speler is Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestTrue(TEXT("Een slag in de rug speelt de reactie van achter"), AnimInstance->Montage_IsActive(Back));
+		Test.TestFalse(TEXT("De reactie van voor speelt niet"), AnimInstance->Montage_IsActive(Front));
+		Test.TestTrue(TEXT("Een speler die Staggered is, blijft een doelwit"), Scene.Player->CanBeTargetedBy(*Hit.Enemy));
+		if (Test.TestEqual(TEXT("Eén melding van de treffer"), Hit.Events->Hits.Num(), 1))
+		{
+			const URRCombatTestListener::FReceivedHit& Received = Hit.Events->Hits[0];
+			Test.TestTrue(TEXT("De melding noemt de aanvaller"), Received.Instigator.Get() == Hit.Enemy);
+			Test.TestEqual(TEXT("De melding draagt de schade"), Received.Damage, Damage);
+			Test.TestFalse(TEXT("De slag versloeg de speler niet"), Received.bDefeated);
+			Test.TestEqual(TEXT("Bij de melding is de speler al Staggered"), Received.StateAtHit, ERRCombatState::Staggered);
+		}
+
+		// Een nieuwe treffer komt aan en start dezelfde reactie opnieuw. Het uitfaden van de vorige maakt de speler niet vrij.
+		Scene.TickSeconds(0.3f);
+		Test.TestTrue(TEXT("De reactie speelt echt af"), AnimInstance->Montage_GetPosition(Back) > 0.2f);
+		Test.TestTrue(TEXT("Een slag op een speler die Staggered is, komt aan"), Hit.HitPlayer(SecondDamage, Scene.Player->GetActorForwardVector()));
+		Test.TestEqual(TEXT("De tweede slag kost ook levenspunten"), Hit.Health->GetHealth(), MaxHealth - Damage - SecondDamage);
+		Test.TestTrue(TEXT("De reactie begint opnieuw"), AnimInstance->Montage_GetPosition(Back) < 0.05f);
+		Test.TestEqual(TEXT("Twee meldingen van een treffer"), Hit.Events->Hits.Num(), 2);
+
+		// De speler is vrij zodra de reactie begint uit te faden, dus voor het vangnet, dat pas na de hele montage komt.
+		const double HitTime = Scene.TestWorld.GetWorld().GetTimeSeconds();
+		const float BlendOutStart = GetBlendOutStart(*Back);
+		Test.TestTrue(TEXT("Het uitfaden begint ruim voor het einde van de montage"), Back->GetPlayLength() - BlendOutStart > 5.f * FrameTime);
+		Test.TestTrue(TEXT("De speler komt weer vrij"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("De speler is vrij als de tweede reactie begint uit te faden"), Scene.TestWorld.GetWorld().GetTimeSeconds() - HitTime, static_cast<double>(BlendOutStart), 3.0 * FrameTime);
+		Test.TestEqual(TEXT("De wissels van toestand"), Hit.Events->DescribeStateChanges(), FString(TEXT("Free>Staggered Staggered>Free")));
+
+		// Van links is er geen reactie: die van voor speelt.
+		Test.TestTrue(TEXT("Een slag van links komt aan"), Hit.HitPlayer(1.f, Scene.Player->GetActorRightVector()));
+		Test.TestTrue(TEXT("Zonder reactie voor links speelt die van voor"), AnimInstance->Montage_IsActive(Front));
+		Test.TestEqual(TEXT("Ook dan is de speler Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestTrue(TEXT("De speler komt weer vrij na de derde slag"), Scene.TickUntilFree());
+		Test.TestTrue(TEXT("Daarna kan de speler weer aanvallen"), Scene.Combat->TryAttack());
+
+		return true;
+	}
+
+	bool PlayerHitInterruptsAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		URRCombatComponent* Combat = Scene.Combat;
+		ARRTrainingDummy* Target = Scene.SpawnAt(FVector2D(300.0, 0.0));
+		const UAnimMontage* Source = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De pop spawnt"), Target) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Source))
+		{
+			return false;
+		}
+		const float WindowEnd = GetBlendOutStart(*Source);
+		const float ComboStart = WindowEnd * 0.5f;
+		const TArray<UAnimMontage*> Montages = {Scene.MakeAttackMontage(ComboStart, WindowEnd), Scene.MakeAttackMontage(ComboStart, WindowEnd)};
+		for (UAnimMontage* Montage : Montages)
+		{
+			Scene.AddHitWindow(*Montage, 0.f, WindowEnd, HitTestSocket, HitTestRadius);
+		}
+		Scene.UseMoveset(Montages);
+		UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+		const EVisibilityBasedAnimTickOption TickOption = Scene.Player->GetMesh()->VisibilityBasedAnimTickOption;
+
+		// Zonder reactiemontage duurt Staggered kort. De druk in de buffer is dan nog vers: alleen een lege buffer start niets.
+		constexpr float ShortStagger = 0.1f;
+		*Hit.StaggerDuration = ShortStagger;
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->RequestAttack()) || !Test.TestTrue(TEXT("Het raakvenster opent"), Scene.TickUntil([Combat] { return Combat->IsHitWindowOpen(); }, 10)))
+		{
+			return false;
+		}
+		Test.TestFalse(TEXT("Een druk voor het combovenster wacht in de buffer"), Combat->RequestAttack());
+		Test.TestTrue(TEXT("De slag op de aanvallende speler komt aan"), Hit.HitPlayerFromFront(10.f));
+
+		Test.TestEqual(TEXT("De speler is Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestFalse(TEXT("De aanvalsmontage stopt, ook zonder reactiemontage"), AnimInstance->Montage_IsActive(Montages[0]));
+		Test.TestFalse(TEXT("Het raakvenster is dicht"), Combat->IsHitWindowOpen());
+		Test.TestNull(TEXT("Er is geen doelwit meer"), Combat->GetCurrentTarget());
+		Test.TestNull(TEXT("Het warp target is weg"), Scene.MotionWarping->FindWarpTarget(Combat->GetAttackWarpTargetName()));
+		Test.TestEqual(TEXT("De instelling van de mesh staat terug"), Scene.Player->GetMesh()->VisibilityBasedAnimTickOption, TickOption);
+		Test.TestEqual(TEXT("De combo is voorbij"), Combat->GetComboStep(), static_cast<int32>(INDEX_NONE));
+
+		Test.TestTrue(TEXT("Staggered is voorbij terwijl de druk nog vers zou zijn"), Scene.TickUntil([&Hit] { return Hit.GetState() != ERRCombatState::Staggered; }, FMath::CeilToInt(ShortStagger / FrameTime) + 3));
+		Test.TestEqual(TEXT("De druk van voor de treffer start geen aanval"), Hit.GetState(), ERRCombatState::Free);
+		Scene.TestWorld.Tick(5, FrameTime);
+		Test.TestEqual(TEXT("De speler blijft vrij"), Hit.GetState(), ERRCombatState::Free);
+		Test.TestEqual(TEXT("De aanval gaat rechtstreeks over in Staggered"), Hit.Events->DescribeStateChanges(), FString(TEXT("Free>Attacking Attacking>Staggered Staggered>Free")));
+		Test.TestEqual(TEXT("De afgebroken aanval raakt de pop niet"), GetDamageTaken(*Target), 0.f);
+
+		// Met een open combovenster, en nu met een reactiemontage. De combo begon opnieuw bij stap 0.
+		UAnimMontage* Front = Scene.MakeAttackMontage();
+		Hit.Reactions->Add(ERRHitDirection::Front, Front);
+		if (!Test.TestTrue(TEXT("Een nieuwe aanval start"), Combat->RequestAttack()))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Na de treffer begint de combo bij stap 0"), Combat->GetComboStep(), 0);
+		if (!Test.TestTrue(TEXT("Het combovenster opent"), Scene.TickUntil([Combat] { return Combat->IsComboWindowOpen(); })))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De tweede slag komt aan"), Hit.HitPlayerFromFront(10.f));
+		Test.TestFalse(TEXT("Het combovenster is dicht"), Combat->IsComboWindowOpen());
+		Test.TestFalse(TEXT("De aanvalsmontage stopt"), AnimInstance->Montage_IsActive(Montages[0]));
+		Test.TestTrue(TEXT("De reactie speelt"), AnimInstance->Montage_IsActive(Front));
+
+		// De afgebroken montage faadt uit en meldt haar einde: dat maakt de speler niet vrij.
+		Scene.TickSeconds(Montages[0]->GetDefaultBlendOutTime() + 0.1f);
+		Test.TestEqual(TEXT("De eindmelding van de afgebroken aanval maakt de speler niet vrij"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestFalse(TEXT("Tijdens de reactie is er geen raakvenster"), Combat->IsHitWindowOpen());
+		Test.TestTrue(TEXT("De speler komt weer vrij"), Scene.TickUntilFree());
+
+		return true;
+	}
+
+	bool StaggerWithoutMontageEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		const float Duration = *Hit.StaggerDuration;
+		const int32 DurationFrames = FMath::CeilToInt(Duration / FrameTime);
+		if (!Test.TestTrue(TEXT("StaggerDuration is lang genoeg om te meten"), DurationFrames > 10))
+		{
+			return false;
+		}
+
+		Test.TestTrue(TEXT("Een slag zonder reactiemontage komt aan"), Hit.HitPlayerFromFront(10.f));
+		Test.TestEqual(TEXT("Ook zonder montage is de speler Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Scene.TestWorld.Tick(DurationFrames - 3, FrameTime);
+		Test.TestEqual(TEXT("Voor StaggerDuration is de speler nog Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+
+		// Een nieuwe treffer begint opnieuw te tellen.
+		Test.TestTrue(TEXT("De tweede slag komt aan"), Hit.HitPlayerFromFront(10.f));
+		Scene.TestWorld.Tick(DurationFrames - 3, FrameTime);
+		Test.TestEqual(TEXT("De tweede treffer begint opnieuw te tellen"), Hit.GetState(), ERRCombatState::Staggered);
+		Scene.TestWorld.Tick(6, FrameTime);
+		Test.TestEqual(TEXT("Na StaggerDuration is de speler vrij"), Hit.GetState(), ERRCombatState::Free);
+
+		// Met StaggerDuration 0 blijft de speler niet hangen: een timer van nul seconden bestaat niet.
+		*Hit.StaggerDuration = 0.f;
+		Test.TestTrue(TEXT("De derde slag komt aan"), Hit.HitPlayerFromFront(10.f));
+		Scene.TestWorld.Tick(3, FrameTime);
+		Test.TestEqual(TEXT("Met StaggerDuration 0 is de speler meteen weer vrij"), Hit.GetState(), ERRCombatState::Free);
+
+		return true;
+	}
+
+	bool StaggerSurvivesLostMontage(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		UAnimMontage* Front = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De reactie van voor is er"), Front))
+		{
+			return false;
+		}
+		Hit.Reactions->Add(ERRHitDirection::Front, Front);
+		const int32 LimitFrames = FMath::CeilToInt((Front->GetPlayLength() + 0.3f) / FrameTime);
+		const auto IsFree = [&Hit] { return Hit.GetState() == ERRCombatState::Free; };
+
+		// De animatie start opnieuw midden in de reactie. Met een Animation Blueprint is de montage dan weg zonder melding; op
+		// UAF doet InitAnim niets en loopt ze gewoon af.
+		Test.TestTrue(TEXT("De slag komt aan"), Hit.HitPlayerFromFront(1.f));
+		Scene.TestWorld.Tick(10, FrameTime);
+		Scene.Player->GetMesh()->InitAnim(true);
+		Test.TestTrue(TEXT("Na een herstart van de animatie komt de speler vrij"), Scene.TickUntil(IsFree, LimitFrames));
+
+		// Een montage waarvan de meldingen verloren gaan, op elke runtime.
+		UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+		Test.TestTrue(TEXT("De tweede slag komt aan"), Hit.HitPlayerFromFront(1.f));
+		FAnimMontageInstance* Instance = AnimInstance->GetActiveInstanceForMontage(Front);
+		if (!Test.TestNotNull(TEXT("De reactie speelt"), Instance))
+		{
+			return false;
+		}
+		Instance->OnMontageBlendingOutStarted.Unbind();
+		Instance->OnMontageEnded.Unbind();
+		Scene.TickSeconds(GetBlendOutStart(*Front) * 0.5f);
+		Test.TestEqual(TEXT("Halverwege de reactie is de speler nog Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestTrue(TEXT("Zonder meldingen van de montage komt de speler toch vrij"), Scene.TickUntil(IsFree, LimitFrames));
+
+		// Een reactie die niet vanzelf uitfaadt, bijvoorbeeld een verkeerd ingestelde montage, houdt de speler niet vast.
+		Front->bEnableAutoBlendOut = false;
+		Test.TestTrue(TEXT("De derde slag komt aan"), Hit.HitPlayerFromFront(1.f));
+		Test.TestTrue(TEXT("Na een reactie die niet uitfaadt, komt de speler vrij"), Scene.TickUntil(IsFree, LimitFrames));
+		Test.TestFalse(TEXT("De reactie stopt als de speler vrijkomt"), AnimInstance->Montage_IsActive(Front));
+		Test.TestTrue(TEXT("Daarna kan de speler weer aanvallen"), Scene.Combat->TryAttack());
+
+		return true;
+	}
+
+	bool StaggerBlocksActions(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		ARRPlayerCharacter* Player = Scene.Player;
+		URRCombatComponent* Combat = Scene.Combat;
+
+		// Vrij en tijdens een aanval telt de stick: de doelkeuze van de volgende slag leest hem.
+		Player->DoMove(0.f, 1.f);
+		Test.TestFalse(TEXT("Vrij geeft de stick bewegingsinvoer"), Player->GetPendingMovementInputVector().IsNearlyZero());
+		Scene.TestWorld.Tick(1, FrameTime);
+		if (!Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack()))
+		{
+			return false;
+		}
+		Player->DoMove(0.f, 1.f);
+		Test.TestFalse(TEXT("Tijdens een aanval geeft de stick bewegingsinvoer"), Player->GetPendingMovementInputVector().IsNearlyZero());
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+		Scene.TickSeconds(0.5f);
+		Test.TestTrue(TEXT("Vrij kan de speler springen"), Player->CanJump());
+
+		// Zonder reactiemontage, zodat alleen de stick de speler zou kunnen verplaatsen.
+		*Hit.StaggerDuration = 1.f;
+		Test.TestTrue(TEXT("De slag komt aan"), Hit.HitPlayerFromFront(10.f));
+		const FVector StartLocation = Player->GetActorLocation();
+
+		Test.TestFalse(TEXT("Staggered start geen aanval"), Combat->TryAttack());
+		Test.TestFalse(TEXT("Ook de aanvalsknop start niets"), Combat->RequestAttack());
+		Test.TestFalse(TEXT("Staggered kan de speler niet springen"), Player->CanJump());
+		Player->DoJumpStart();
+		bool bLeftGround = false;
+		bool bInput = false;
+		for (int32 Frame = 0; Frame < 30; ++Frame)
+		{
+			Player->DoMove(1.f, 1.f);
+			bInput |= !Player->GetPendingMovementInputVector().IsNearlyZero();
+			Scene.TestWorld.Tick(1, FrameTime);
+			bLeftGround |= !Player->GetCharacterMovement()->IsMovingOnGround();
+		}
+		Player->DoJumpEnd();
+		Test.TestEqual(TEXT("Na een halve seconde is de speler nog Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestFalse(TEXT("Staggered geeft de stick geen bewegingsinvoer"), bInput);
+		Test.TestFalse(TEXT("De springknop doet niets"), bLeftGround);
+		Test.TestTrue(TEXT("De stick beweegt de speler niet"), FVector::Dist2D(Player->GetActorLocation(), StartLocation) < 1.0);
+
+		// Een verse druk wacht in de buffer en start zodra de speler vrij is, zoals een druk aan het einde van een aanval.
+		Scene.TickSeconds(1.f - 0.5f - Combat->GetInputBufferDuration() * 0.5f);
+		Test.TestEqual(TEXT("Kort voor het einde is de speler nog Staggered"), Hit.GetState(), ERRCombatState::Staggered);
+		Test.TestFalse(TEXT("Een druk kort voor het einde start nog niets"), Combat->RequestAttack());
+		Test.TestTrue(TEXT("Als Staggered voorbij is, start de verse druk de aanval"), Scene.TickUntil([&Hit] { return Hit.GetState() == ERRCombatState::Attacking; }, FMath::CeilToInt(Combat->GetInputBufferDuration() / FrameTime)));
+
+		return true;
+	}
+
+	bool PlayerDefeatAndRevive(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		{
+			FHitScene Hit;
+			if (!Hit.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			FCombatTestScene& Scene = Hit.Scene;
+			ARRPlayerCharacter* Player = Scene.Player;
+			URRCombatComponent* Combat = Scene.Combat;
+			UAnimMontage* Reaction = Scene.MakeAttackMontage();
+			UAnimMontage* FrontDefeat = Scene.MakeAttackMontage();
+			UAnimMontage* Defeat = Scene.MakeAttackMontage();
+			if (!Test.TestNotNull(TEXT("De reactie is er"), Reaction) || !Test.TestNotNull(TEXT("De nederlaag is er"), Defeat))
+			{
+				return false;
+			}
+			Defeat->bEnableAutoBlendOut = false;
+			Hit.Reactions->Add(ERRHitDirection::Front, Reaction);
+			Hit.Defeats->Add(ERRHitDirection::Front, FrontDefeat);
+			Hit.Defeats->Add(ERRHitDirection::Back, Defeat);
+			const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
+			const float MaxHealth = Hit.Health->GetMaxHealth();
+			const float HoldTime = Defeat->GetPlayLength() + 0.3f;
+			Test.TestEqual(TEXT("De speler staat standaard na 3 s weer recht"), *Hit.RecoverDelay, 3.f);
+			if (!Test.TestTrue(TEXT("De nederlaagmontage en de controle erna duren korter dan RecoverDelay"), HoldTime + 0.5f < *Hit.RecoverDelay))
+			{
+				return false;
+			}
+
+			// De laatste slag valt midden in een eigen aanval, in de rug.
+			if (!Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack()))
+			{
+				return false;
+			}
+			Scene.TestWorld.Tick(5, FrameTime);
+			Test.TestTrue(TEXT("De laatste slag komt aan"), Hit.HitPlayer(MaxHealth + 10.f, Player->GetActorForwardVector()));
+			Test.TestEqual(TEXT("De speler is Defeated"), Hit.GetState(), ERRCombatState::Defeated);
+			Test.TestTrue(TEXT("De nederlaag voor een slag in de rug speelt"), AnimInstance->Montage_IsActive(Defeat));
+			Test.TestFalse(TEXT("De nederlaag van voor speelt niet"), AnimInstance->Montage_IsActive(FrontDefeat));
+			Test.TestFalse(TEXT("De reactie speelt niet"), AnimInstance->Montage_IsActive(Reaction));
+			Test.TestFalse(TEXT("Een verslagen speler is geen doelwit"), Player->CanBeTargetedBy(*Hit.Enemy));
+			if (Test.TestEqual(TEXT("Eén melding van de treffer"), Hit.Events->Hits.Num(), 1))
+			{
+				Test.TestTrue(TEXT("De melding zegt dat de speler verslagen is"), Hit.Events->Hits[0].bDefeated);
+				Test.TestEqual(TEXT("De melding draagt de schade van de slag"), Hit.Events->Hits[0].Damage, MaxHealth + 10.f);
+			}
+
+			Test.TestFalse(TEXT("Een slag op een verslagen speler komt niet aan"), Hit.HitPlayerFromFront(10.f));
+			Test.TestEqual(TEXT("Een slag die niet aankomt, wordt niet gemeld"), Hit.Events->Hits.Num(), 1);
+			Test.TestFalse(TEXT("Een verslagen speler valt niet aan"), Combat->TryAttack());
+			Test.TestFalse(TEXT("Een verslagen speler springt niet"), Player->CanJump());
+			Player->DoMove(0.f, 1.f);
+			Test.TestTrue(TEXT("Een verslagen speler beweegt niet met de stick"), Player->GetPendingMovementInputVector().IsNearlyZero());
+
+			Scene.TickSeconds(HoldTime);
+			Test.TestEqual(TEXT("Na de nederlaagmontage ligt de speler nog"), Hit.GetState(), ERRCombatState::Defeated);
+			Test.TestTrue(TEXT("De nederlaag blijft in haar laatste houding"), AnimInstance->Montage_IsActive(Defeat) && AnimInstance->Montage_GetPosition(Defeat) >= Defeat->GetPlayLength() - 0.05f);
+
+			// Vlak voor het rechtstaan: nog verslagen. Een druk van nu start straks geen aanval.
+			Scene.TickSeconds(*Hit.RecoverDelay - HoldTime - 0.1f);
+			Test.TestEqual(TEXT("Voor RecoverDelay ligt de speler nog"), Hit.GetState(), ERRCombatState::Defeated);
+			Test.TestFalse(TEXT("De aanvalsknop doet niets"), Combat->RequestAttack());
+			Scene.TickSeconds(0.2f);
+			Test.TestEqual(TEXT("Na RecoverDelay is de speler vrij"), Hit.GetState(), ERRCombatState::Free);
+			Test.TestEqual(TEXT("Na RecoverDelay zijn de levenspunten vol"), Hit.Health->GetHealth(), MaxHealth);
+			Test.TestFalse(TEXT("Na RecoverDelay stopt de nederlaagmontage"), AnimInstance->Montage_IsActive(Defeat));
+			Test.TestTrue(TEXT("Na RecoverDelay is de speler weer een doelwit"), Player->CanBeTargetedBy(*Hit.Enemy));
+			Test.TestEqual(TEXT("De wissels van toestand"), Hit.Events->DescribeStateChanges(), FString(TEXT("Free>Attacking Attacking>Defeated Defeated>Free")));
+
+			// Een druk van tijdens de nederlaag wacht ook niet meer op een landing.
+			UCharacterMovementComponent* Movement = Player->GetCharacterMovement();
+			Movement->SetMovementMode(MOVE_Falling);
+			Movement->SetMovementMode(MOVE_Walking);
+			Test.TestEqual(TEXT("De druk van tijdens de nederlaag start geen aanval"), Hit.GetState(), ERRCombatState::Free);
+			Test.TestTrue(TEXT("Een nieuwe aanval start"), Combat->TryAttack());
+		}
+
+		{
+			// RecoverDelay 0: de speler blijft liggen tot iets Revive aanroept.
+			FHitScene Hit;
+			if (!Hit.Setup(Test, CharacterClassPath))
+			{
+				return false;
+			}
+			FCombatTestScene& Scene = Hit.Scene;
+			*Hit.RecoverDelay = 0.f;
+			const float MaxHealth = Hit.Health->GetMaxHealth();
+
+			Test.TestTrue(TEXT("Een gewone slag komt aan"), Hit.HitPlayerFromFront(10.f));
+			Scene.TestWorld.Tick(3, FrameTime);
+			Test.TestTrue(TEXT("De laatste slag, op een speler die Staggered is, komt aan"), Hit.HitPlayerFromFront(MaxHealth));
+			Scene.TickSeconds(*Hit.StaggerDuration + 0.2f);
+			Test.TestEqual(TEXT("Het einde van Staggered maakt een verslagen speler niet vrij"), Hit.GetState(), ERRCombatState::Defeated);
+			Scene.TickSeconds(4.f);
+			Test.TestEqual(TEXT("Met RecoverDelay 0 blijft de speler liggen"), Hit.GetState(), ERRCombatState::Defeated);
+
+			Scene.Combat->Revive();
+			Test.TestEqual(TEXT("Revive maakt de speler vrij"), Hit.GetState(), ERRCombatState::Free);
+			Test.TestEqual(TEXT("Revive vult de levenspunten"), Hit.Health->GetHealth(), MaxHealth);
+
+			// Wie niet verslagen is, krijgt van Revive niets terug.
+			Hit.Health->ApplyHealthChange(Hit.Enemy, -10.f);
+			Scene.Combat->Revive();
+			Test.TestEqual(TEXT("Revive geneest geen speler die nog staat"), Hit.Health->GetHealth(), MaxHealth - 10.f);
+
+			// Een nederlaag zonder slag, bijvoorbeeld door een effect.
+			Hit.Health->ApplyHealthChange(Hit.Enemy, -MaxHealth);
+			Test.TestEqual(TEXT("Ook zonder slag is een speler op nul verslagen"), Hit.GetState(), ERRCombatState::Defeated);
+			Test.TestFalse(TEXT("Ook dan is hij geen doelwit"), Scene.Player->CanBeTargetedBy(*Hit.Enemy));
+		}
+
+		return true;
+	}
+
+	bool TeamRuleTargetSelection(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// Het dichtste doelwit is van het team van de speler, dan komt een vijand, dan een doelwit zonder team.
+		URRCombatComponent* Combat = Scene.Combat;
+		ARRTestCombatTarget* Friend = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(200.0, 0.0));
+		ARRTestCombatTarget* Enemy = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(0.0, 350.0));
+		ARRTestCombatTarget* Neutral = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(0.0, -500.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het doelwit van het eigen team spawnt"), Friend) || !Test.TestNotNull(TEXT("De vijand spawnt"), Enemy) || !Test.TestNotNull(TEXT("Het doelwit zonder team spawnt"), Neutral)
+			|| !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Friend->Team = ERRCombatTeam::Player;
+		Enemy->Team = ERRCombatTeam::Enemy;
+		Scene.UseMoveset({Montage});
+
+		const auto CheckTarget = [&](const TCHAR* What, const AActor* Expected) {
+			if (Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), What), Combat->TryAttack()))
+			{
+				const AActor* Chosen = Combat->GetCurrentTarget();
+				Test.TestTrue(*FString::Printf(TEXT("%s (gekozen: %s)"), What, *GetNameSafe(Chosen)), Chosen == Expected);
+				Scene.GetAnimInstance()->Montage_Stop(0.f, Montage);
+			}
+		};
+		CheckTarget(TEXT("De speler kiest de vijand, niet het dichtere doelwit van zijn eigen team"), Enemy);
+		Enemy->bTargetable = false;
+		CheckTarget(TEXT("Zonder vijand kiest de speler het doelwit zonder team"), Neutral);
+		Friend->Team = ERRCombatTeam::None;
+		CheckTarget(TEXT("Zonder team is het dichtste doelwit wel een keuze"), Friend);
+
+		// De speler als doelwit.
+		Enemy->bTargetable = true;
+		Friend->Team = ERRCombatTeam::Player;
+		Test.TestEqual(TEXT("De speler is van het team Player"), RRCombatTeams::GetTeamOf(*Scene.Player), ERRCombatTeam::Player);
+		Test.TestTrue(TEXT("Een vijand mag de speler kiezen"), Scene.Player->CanBeTargetedBy(*Enemy));
+		Test.TestTrue(TEXT("Een aanvaller zonder team mag de speler kiezen"), Scene.Player->CanBeTargetedBy(*Neutral));
+		Test.TestFalse(TEXT("Een aanvaller van het eigen team mag de speler niet kiezen"), Scene.Player->CanBeTargetedBy(*Friend));
+
+		return true;
+	}
+
+	bool TeamRuleSweep(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+
+		// Naast elkaar in de baan van de vuist, zoals in HitTwoTargetsInPath: de vijand is het doelwit van de slag.
+		ARRTestCombatTarget* Enemy = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(300.0, 0.0));
+		ARRTestCombatTarget* Friend = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(300.0, 35.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("De vijand spawnt"), Enemy) || !Test.TestNotNull(TEXT("Het doelwit van het eigen team spawnt"), Friend) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Enemy->Team = ERRCombatTeam::Enemy;
+		Friend->Team = ERRCombatTeam::Player;
+		Scene.AddHitWindow(*Montage, 0.f, GetBlendOutStart(*Montage), HitTestSocket, HitTestRadius);
+		Scene.UseMoveset({Montage});
+		const double Height = Scene.Player->GetActorLocation().Z;
+
+		if (!Test.TestTrue(TEXT("De aanval start"), Scene.Combat->TryAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De vijand is het doelwit"), Scene.Combat->GetCurrentTarget() == Enemy);
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("De vijand krijgt één treffer"), Enemy->ReceivedHits.Num(), 1);
+		Test.TestEqual(TEXT("Het doelwit van het eigen team in de baan van de vuist krijgt niets"), Friend->ReceivedHits.Num(), 0);
+
+		// Dezelfde slag, van dezelfde plek, raakt het wel zodra het geen team meer heeft: het stond dus echt in de baan.
+		Friend->Team = ERRCombatTeam::None;
+		Scene.TickSeconds(0.5f);
+		ResetPlayer(Scene, Height);
+		Scene.TestWorld.Tick(1, FrameTime);
+		if (!Test.TestTrue(TEXT("De tweede aanval start"), Scene.Combat->TryAttack()))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De tweede aanval loopt af"), Scene.TickUntilFree());
+		Test.TestEqual(TEXT("De tweede slag raakt ook de vijand"), Enemy->ReceivedHits.Num(), 2);
+		Test.TestEqual(TEXT("Zonder team krijgt hetzelfde doelwit wel een treffer"), Friend->ReceivedHits.Num(), 1);
+
+		return true;
+	}
+
+	bool StaggerBufferedAttackReadsStick(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		URRCombatComponent* Combat = Scene.Combat;
+
+		// Het verste doelwit staat recht vooruit, het dichtste opzij en dus buiten de kegel van een stick naar voren.
+		ARRTestCombatTarget* Far = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(500.0, 0.0));
+		ARRTestCombatTarget* Near = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(0.0, -250.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het verste doelwit spawnt"), Far) || !Test.TestNotNull(TEXT("Het dichtste doelwit spawnt"), Near) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Scene.UseMoveset({Montage});
+		constexpr int32 StaggerFrames = 30;
+		*Hit.StaggerDuration = StaggerFrames * FrameTime;
+		const double Height = Scene.Player->GetActorLocation().Z;
+
+		// De stick wijst naar voren tot frame StickFrames van Staggered; de druk komt kort voor het einde.
+		const auto CheckTarget = [&](const TCHAR* What, int32 StickFrames, const AActor* Expected) {
+			ResetPlayer(Scene, Height);
+			Scene.TestWorld.Tick(3, FrameTime);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de slag komt aan"), What), Hit.HitPlayerFromFront(1.f));
+			for (int32 Frame = 0; Frame < StaggerFrames + 5 && Hit.GetState() == ERRCombatState::Staggered; ++Frame)
+			{
+				if (Frame < StickFrames)
+				{
+					Scene.Player->DoMove(0.f, 1.f);
+				}
+				if (Frame == StaggerFrames - 10)
+				{
+					Test.TestFalse(*FString::Printf(TEXT("%s: de druk wacht in de buffer"), What), Combat->RequestAttack());
+				}
+				Scene.TestWorld.Tick(1, FrameTime);
+			}
+			if (Test.TestEqual(*FString::Printf(TEXT("%s: na Staggered start de aanval"), What), Hit.GetState(), ERRCombatState::Attacking))
+			{
+				const AActor* Chosen = Combat->GetCurrentTarget();
+				Test.TestTrue(*FString::Printf(TEXT("%s (gekozen: %s)"), What, *GetNameSafe(Chosen)), Chosen == Expected);
+			}
+			Test.TestTrue(*FString::Printf(TEXT("%s: de aanval loopt af"), What), Scene.TickUntilFree());
+			Scene.TickSeconds(0.5f);
+		};
+		CheckTarget(TEXT("Met de stick naar voren kiest de aanval het verste doelwit"), StaggerFrames + 5, Far);
+		CheckTarget(TEXT("Met de stick intussen los kiest de aanval het dichtste doelwit"), StaggerFrames - 5, Near);
+
+		return true;
+	}
+
+	bool HitSameMontageBackToBack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, ERepeatedNotify RepeatedNotify)
+	{
+		FCombatTestScene Scene;
+		if (!Scene.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		ARRTestCombatTarget* Target = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(300.0, 0.0));
+		ARRTestCombatTarget* Neighbour = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(300.0, 35.0));
+		UAnimMontage* Montage = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het doelwit spawnt"), Target) || !Test.TestNotNull(TEXT("Het doelwit ernaast spawnt"), Neighbour) || !Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), Montage))
+		{
+			return false;
+		}
+		Scene.AddHitWindow(*Montage, 0.f, GetBlendOutStart(*Montage), HitTestSocket, HitTestRadius);
+		Scene.UseMoveset({Montage});
+		const USkeletalMeshComponent* Mesh = Scene.Player->GetMesh();
+
+		// Speelt een slag en meet elke frame het raakvenster en de afstand van de vuist tot het doelwit ernaast.
+		const auto Swing = [&](const TCHAR* What, bool bExpectHits) {
+			const int32 TargetHits = Target->ReceivedHits.Num();
+			const int32 NeighbourHits = Neighbour->ReceivedHits.Num();
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), What), Scene.Combat->TryAttack()))
+			{
+				return;
+			}
+			int32 Frames = 0;
+			int32 OpenFrames = 0;
+			double Closest = UE_BIG_NUMBER;
+			for (; Frames < MaxAttackFrames && Scene.Combat->GetCombatState() == ERRCombatState::Attacking; ++Frames)
+			{
+				Scene.TestWorld.Tick(1, FrameTime);
+				OpenFrames += Scene.Combat->IsHitWindowOpen() ? 1 : 0;
+				Closest = FMath::Min(Closest, FVector::Dist2D(Mesh->GetSocketLocation(HitTestSocket), Neighbour->GetActorLocation()));
+			}
+			const int32 NewTargetHits = Target->ReceivedHits.Num() - TargetHits;
+			const int32 NewNeighbourHits = Neighbour->ReceivedHits.Num() - NeighbourHits;
+			Test.AddInfo(FString::Printf(TEXT("%s: raakvenster open in %d van %d frames, vuist op zijn dichtst %.1f cm van de as van het doelwit ernaast; treffers: doelwit %d, ernaast %d."),
+				What, OpenFrames, Frames, Closest, NewTargetHits, NewNeighbourHits));
+			Test.TestTrue(*FString::Printf(TEXT("%s: de vuist komt tot in het doelwit ernaast"), What), Closest < 42.0 + HitTestRadius);
+			if (bExpectHits)
+			{
+				Test.TestTrue(*FString::Printf(TEXT("%s: het raakvenster opent"), What), OpenFrames > 0);
+				Test.TestEqual(*FString::Printf(TEXT("%s: het doelwit krijgt één treffer"), What), NewTargetHits, 1);
+				Test.TestEqual(*FString::Printf(TEXT("%s: het doelwit ernaast krijgt één treffer"), What), NewNeighbourHits, 1);
+			}
+		};
+		Swing(TEXT("Slag 1"), true);
+		Swing(TEXT("Slag 2, meteen erna"), RepeatedNotify == ERepeatedNotify::BeginsPerInstance);
+		Scene.TickSeconds(0.5f);
+		Swing(TEXT("Slag 3, een halve seconde later van dezelfde plek"), true);
+
 		return true;
 	}
 }

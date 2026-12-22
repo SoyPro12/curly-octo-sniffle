@@ -245,4 +245,64 @@ bool FRRRealStickPicksDummyTest::RunTest(const FString& Parameters)
 	return RRCombatTest::RealStickPicksDummy(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRPlayerHitStaggersTest, "RobotRoguelite.Combat.Hit.PlayerHitStaggers", RRCombatTestFlags)
+bool FRRPlayerHitStaggersTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::PlayerHitStaggers(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRPlayerHitInterruptsAttackTest, "RobotRoguelite.Combat.Hit.PlayerHitInterruptsAttack", RRCombatTestFlags)
+bool FRRPlayerHitInterruptsAttackTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::PlayerHitInterruptsAttack(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStaggerWithoutMontageEndsTest, "RobotRoguelite.Combat.Hit.StaggerWithoutMontageEnds", RRCombatTestFlags)
+bool FRRStaggerWithoutMontageEndsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::StaggerWithoutMontageEnds(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStaggerSurvivesLostMontageTest, "RobotRoguelite.Combat.Hit.StaggerSurvivesLostMontage", RRCombatTestFlags)
+bool FRRStaggerSurvivesLostMontageTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::StaggerSurvivesLostMontage(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStaggerBlocksActionsTest, "RobotRoguelite.Combat.Hit.StaggerBlocksActions", RRCombatTestFlags)
+bool FRRStaggerBlocksActionsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::StaggerBlocksActions(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRPlayerDefeatAndReviveTest, "RobotRoguelite.Combat.Hit.PlayerDefeatAndRevive", RRCombatTestFlags)
+bool FRRPlayerDefeatAndReviveTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::PlayerDefeatAndRevive(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRTeamRuleTargetSelectionTest, "RobotRoguelite.Combat.Hit.TeamRuleTargetSelection", RRCombatTestFlags)
+bool FRRTeamRuleTargetSelectionTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::TeamRuleTargetSelection(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRTeamRuleSweepTest, "RobotRoguelite.Combat.Hit.TeamRuleSweep", RRCombatTestFlags)
+bool FRRTeamRuleSweepTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::TeamRuleSweep(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRStaggerBufferedAttackReadsStickTest, "RobotRoguelite.Combat.Hit.StaggerBufferedAttackReadsStick", RRCombatTestFlags)
+bool FRRStaggerBufferedAttackReadsStickTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::StaggerBufferedAttackReadsStick(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRHitSameMontageBackToBackTest, "RobotRoguelite.Combat.Attack.HitSameMontageBackToBack", RRCombatTestFlags)
+bool FRRHitSameMontageBackToBackTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::HitSameMontageBackToBack(*this, RRCombatTest::PlayerCharacterClassPath, RRCombatTest::ERepeatedNotify::BeginsPerInstance);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

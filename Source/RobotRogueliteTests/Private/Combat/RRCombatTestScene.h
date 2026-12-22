@@ -278,4 +278,52 @@ namespace RRCombatTest
 	 * sneller dan MaxTurnSpeed, en Motion Warping draait na de draai van de animatie hoogstens MaxWarpTurn bij.
 	 */
 	bool RealTurnAttackPerSector(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 4: teams, en de speler als doelwit. Er is nog geen vijand: de scenario's geven de speler zelf een slag.
+
+	/**
+	 * Een slag op de speler kost levenspunten, speelt de reactie voor de kant van de slag (zonder die kant die van Front) en
+	 * maakt hem Staggered tot de reactie begint uit te faden. Een nieuwe treffer komt aan en start de reactie opnieuw.
+	 */
+	bool PlayerHitStaggers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een slag op een aanvallende speler breekt zijn aanval af: vensters dicht, buffer leeg, combo voorbij, rechtstreeks naar Staggered. */
+	bool PlayerHitInterruptsAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Zonder reactiemontage duurt Staggered StaggerDuration, te tellen vanaf de laatste treffer. Met 0 blijft de speler niet hangen. */
+	bool StaggerWithoutMontageEnds(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Verdwijnt de reactiemontage zonder melding, of faadt ze nooit uit, dan komt de speler toch vrij. */
+	bool StaggerSurvivesLostMontage(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** In Staggered starten aanvallen en springen niet en beweegt de stick de speler niet. Een verse druk start de aanval zodra hij vrij is. */
+	bool StaggerBlocksActions(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Op nul levenspunten is de speler Defeated: geen acties, geen doelwit, tot RecoverDelay of Revive. Met RecoverDelay 0 blijft hij liggen. */
+	bool PlayerDefeatAndRevive(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De speler kiest geen doelwit van zijn eigen team, wel een vijand en een doelwit zonder team. Zelf is hij alleen voor zijn eigen team geen doelwit. */
+	bool TeamRuleTargetSelection(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een slag die door een doelwit van het eigen team gaat, raakt het niet; een vijand ernaast wel. */
+	bool TeamRuleSweep(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een druk tijdens Staggered leest de stick bij de start van de aanval, ook al beweegt de stick de speler dan niet. */
+	bool StaggerBufferedAttackReadsStick(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Wat een venster doet als dezelfde montage opnieuw start terwijl het in de vorige instantie de frame ervoor nog open stond. */
+	enum class ERepeatedNotify : uint8
+	{
+		/** Animation Blueprint: elke montage-instantie krijgt haar eigen begin (NoMergeOnConcurrentPlay). */
+		BeginsPerInstance,
+		/** UAF in 5.9: FUAFNotifyDispatcherComponent vergelijkt alleen de notify, niet de montage-instantie. De nieuwe krijgt geen begin. */
+		MergesInstances
+	};
+
+	/**
+	 * Twee keer dezelfde montage zonder wachten, met een raakvenster dat meteen opent en tot het uitfaden loopt. De tweede slag
+	 * raakt beide doelwitten, net als de eerste en een derde na een halve seconde. Bij MergesInstances meldt het scenario alleen
+	 * wat de tweede slag doet: de vuist komt even ver, maar het venster opent niet.
+	 */
+	bool HitSameMontageBackToBack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, ERepeatedNotify RepeatedNotify);
 }

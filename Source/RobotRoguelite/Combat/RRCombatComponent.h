@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/RRHitReaction.h"
 #include "Combat/RRInputBuffer.h"
 #include "Components/ActorComponent.h"
 #include "RRCombatComponent.generated.h"
@@ -8,8 +9,12 @@
 class ACharacter;
 class UAnimInstance;
 class UAnimMontage;
+class IRRCombatTarget;
 class UMotionWarpingComponent;
+class URRCombatComponent;
+class URRHealthComponent;
 class URRMoveset;
+struct FRRHitInfo;
 enum class EVisibilityBasedAnimTickOption : uint8;
 
 /** Toestand van een personage in combat. De toestand bepaalt welke acties mogen starten. */
@@ -19,8 +24,23 @@ enum class ERRCombatState : uint8
 	/** Vrij om een nieuwe actie te starten. */
 	Free,
 	/** Bezig met een aanval. */
-	Attacking
+	Attacking,
+	/** Bezig met een counter: slagen komen niet aan. */
+	Countering,
+	/** Geraakt: er start niets tot de reactie begint uit te faden. Een nieuwe treffer komt wel aan. */
+	Staggered,
+	/** Verslagen: er start niets en het personage is geen doelwit meer, tot Revive. */
+	Defeated
 };
+
+/** De toestand van het component is veranderd. Een nieuwe treffer in Staggered geeft geen melding: zie OnHitReceived. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FRRCombatStateChangedSignature, URRCombatComponent*, CombatComponent, ERRCombatState, NewState, ERRCombatState, OldState);
+
+/**
+ * Een slag kwam aan, na het verlies van de levenspunten en de wissel van toestand. Damage is de schade van de slag, ook als
+ * er minder levenspunten over waren. bDefeated: deze slag heeft het personage verslagen.
+ */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FRRHitReceivedSignature, URRCombatComponent*, CombatComponent, AActor*, Instigator, float, Damage, bool, bDefeated);
 
 /**
  * Combatlogica van een personage, los van input.
@@ -28,6 +48,9 @@ enum class ERRCombatState : uint8
  *
  * De aanvallen komen uit een moveset: elke druk speelt de volgende stap van de combo. Een druk die te vroeg komt, wacht
  * in een input buffer tot het combovenster opent, het personage vrij wordt of het landt.
+ *
+ * Wordt het personage zelf geraakt, dan geeft de eigenaar de slag door aan HandleIncomingHit. Dat kost levenspunten (als de
+ * eigenaar een URRHealthComponent heeft), breekt de lopende aanval af en speelt een reactie of een nederlaag.
  *
  * De eigenaar moet een ACharacter zijn. Heeft hij ook een UMotionWarpingComponent, dan warpt de aanval naar het doelwit.
  */
@@ -58,6 +81,28 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	ERRCombatState GetCombatState() const { return CombatState; }
+
+	/**
+	 * Een slag raakt de eigenaar. Kost hem de schade van de slag, breekt zijn lopende aanval af, maakt de input buffer leeg en
+	 * speelt de reactie voor de kant waar de slag binnenkomt: het personage is Staggered tot die begint uit te faden. Op nul
+	 * levenspunten speelt de nederlaag en is het Defeated.
+	 * @return true als de slag aankwam; false tijdens een counter en bij wie al verslagen is.
+	 */
+	bool HandleIncomingHit(const FRRHitInfo& Hit);
+
+	/**
+	 * Zet een verslagen personage weer recht: levenspunten vol, nederlaagmontage weg, toestand Free. Doet niets bij wie niet verslagen is.
+	 * Let op: dit is de enige weg uit Defeated. URRHealthComponent::ResetHealth vult alleen de levenspunten: het personage blijft
+	 * dan verslagen, zonder acties en zonder doelwit te zijn. Wie een personage weer recht wil zetten, roept Revive aan.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void Revive();
+
+	UPROPERTY(BlueprintAssignable, Category = "Combat")
+	FRRCombatStateChangedSignature OnCombatStateChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Combat")
+	FRRHitReceivedSignature OnHitReceived;
 
 	/** Doelwit van de lopende aanval, of null als er geen aanval loopt of er geen doelwit binnen bereik was. */
 	UFUNCTION(BlueprintPure, Category = "Combat")
@@ -90,8 +135,15 @@ public:
 	float GetComboResetDelay() const { return ComboResetDelay; }
 
 	/**
+	 * De eigenaar geeft hier elke frame door waar de stick heen wijst (wereld), ook als hij er niet mee mag bewegen. Zo kent een
+	 * aanval uit de buffer die net na een treffer start, de stick, terwijl de pawn dan geen bewegingsinvoer heeft.
+	 */
+	void SetStickDirection(const FVector& Direction);
+
+	/**
 	 * De stickrichting zoals de doelkeuze ze leest: de bewegingsinvoer van deze frame, en is die (bijna) nul, die van de
-	 * vorige frame. Horizontaal en niet genormaliseerd; nul als de speler niet stuurt.
+	 * vorige frame, en anders de richting uit SetStickDirection als die van deze of de vorige frame is. Horizontaal en niet
+	 * genormaliseerd; nul als de speler niet stuurt.
 	 */
 	FVector GetAttackDirection() const;
 
@@ -165,6 +217,21 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Targeting", meta = (ClampMin = "0.0"))
 	float TargetDistanceWeight = 0.5f;
 
+	/** Reactie op een treffer die het personage overleeft, per kant waar de slag binnenkomt. Ontbreekt een kant, dan speelt die van Front. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Reactions")
+	TMap<ERRHitDirection, TObjectPtr<UAnimMontage>> HitReactionMontages;
+
+	/**
+	 * Neervallen bij de treffer die de levenspunten op nul zet, per kant. Ontbreekt een kant, dan speelt die van Front.
+	 * De montage blijft in haar laatste houding staan (zonder automatisch uitfaden) tot Revive.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Reactions")
+	TMap<ERRHitDirection, TObjectPtr<UAnimMontage>> DefeatMontages;
+
+	/** Zo lang (s) blijft het personage Staggered na een treffer waarvoor geen reactiemontage speelt. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Reactions", meta = (ClampMin = "0.0", Units = "s"))
+	float StaggerDuration = 0.4f;
+
 private:
 	/** Een open raakvenster: het bot dat het volgt en waar dat bot bij de vorige sweep was. */
 	struct FHitWindow
@@ -180,6 +247,9 @@ private:
 	 * telt niet.
 	 */
 	AActor* FindAttackTarget(const FVector& Direction) const;
+
+	/** True als de eigenaar Target mag kiezen en raken: de teamregel laat het toe, en het doelwit zelf ook. */
+	bool CanAttack(const IRRCombatTarget& Target) const;
 
 	/** True als niets dat het zicht blokkeert tussen het midden van de aanvaller en TargetLocation staat. Pawns en doelwitten tellen niet. */
 	bool HasLineOfSight(const FVector& TargetLocation) const;
@@ -209,6 +279,39 @@ private:
 	/** Sluit de lopende aanval af en maakt het personage weer vrij. */
 	void FinishAttack();
 
+	/** Ruimt op wat bij de lopende aanval hoort (warp target, vensters, doelwit), zonder de toestand te wijzigen. */
+	void EndAttack();
+
+	/** Zet de toestand en meldt een wissel. Een luisteraar kan meteen een nieuwe actie starten: roep dit als laatste stap aan. */
+	void SetCombatState(ERRCombatState NewState);
+
+	/** Breekt af wat het personage deed omdat het geraakt is: de aanval, een vorige reactie, de combo en de input buffer. */
+	void InterruptForHit();
+
+	/** Na een treffer die het personage overleeft: speelt de reactie, met een timer als vangnet voor haar einde. */
+	void EnterStaggered(const FVector& StrikeDirection);
+
+	/** Op nul levenspunten: speelt de nederlaag, die blijft staan tot Revive. */
+	void EnterDefeated(const FVector& StrikeDirection);
+
+	/** Maakt een personage dat Staggered is weer vrij. Een druk die kort ervoor kwam, start dan zijn aanval. */
+	void FinishStagger();
+
+	void ClearStaggerTimer();
+
+	/** Zoals HandleAttackMontageFinished, voor de reactie met volgnummer Serial. */
+	void HandleReactionMontageFinished(UAnimMontage* Montage, bool bInterrupted, uint32 Serial);
+
+	/** De levenspunten kwamen op nul. Voor een nederlaag zonder slag, bijvoorbeeld door een effect; een slag regelt HandleIncomingHit. */
+	UFUNCTION()
+	void HandleHealthDefeated(URRHealthComponent* HealthComponent, AActor* DefeatedBy);
+
+	/** De AnimInstance die de montages speelt. Null zolang ze er nog niet is, zoals de eerste frames op UAF. */
+	UAnimInstance* GetAnimInstance() const;
+
+	/** Laat Montage uitfaden als ze nog speelt. */
+	void StopMontage(UAnimMontage* Montage) const;
+
 	/** Start de volgende stap als er een verse aanvalsdruk in de buffer zit. Een te oude druk vervalt. Moment staat in het log. */
 	void TryBufferedAttack(const TCHAR* Moment);
 
@@ -227,9 +330,17 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMotionWarpingComponent> MotionWarping;
 
+	/** De levenspunten van de eigenaar. Null: treffers kosten niets en verslaan hem nooit. */
+	UPROPERTY(Transient)
+	TObjectPtr<URRHealthComponent> Health;
+
 	/** Montage van de lopende aanval. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> CurrentAttackMontage;
+
+	/** Montage van de lopende reactie of nederlaag. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> CurrentReactionMontage;
 
 	TWeakObjectPtr<AActor> CurrentTarget;
 
@@ -237,6 +348,19 @@ private:
 
 	/** Volgnummer van de laatst gestarte aanval. */
 	uint32 AttackSerial = 0;
+
+	/** Volgnummer van de laatste reactie. Meldingen van een oudere reactie tellen niet. */
+	uint32 ReactionSerial = 0;
+
+	/** De laatste richting uit SetStickDirection, en de frame waarin ze binnenkwam. */
+	FVector StickDirection = FVector::ZeroVector;
+	uint64 StickFrame = 0;
+
+	/** Het einde van Staggered als er geen montage speelt, of als haar meldingen niet komen. */
+	FTimerHandle StaggerTimer;
+
+	/** True terwijl HandleIncomingHit de levenspunten verlaagt. */
+	bool bApplyingHit = false;
 
 	/** Montage-instantie van de lopende aanval. Vensters van een andere instantie, ook van dezelfde montage, tellen niet. */
 	int32 AttackMontageInstanceID = INDEX_NONE;

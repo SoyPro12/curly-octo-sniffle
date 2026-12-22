@@ -22,12 +22,16 @@ public:
 
 	//~ Begin IRRCombatTarget
 	virtual FVector GetCombatTargetLocation() const override { return GetActorLocation(); }
+	virtual ERRCombatTeam GetCombatTeam() const override { return Team; }
 	virtual bool CanBeTargetedBy(const AActor& Attacker) const override { return bTargetable; }
 	virtual bool ReceiveHit(const FRRHitInfo& Hit) override;
 	//~ End IRRCombatTarget
 
-	/** False: het doelwit weigert elke aanvaller, zoals een verslagen pop of later een bondgenoot. */
+	/** False: het doelwit weigert elke aanvaller, zoals een verslagen pop. Het team telt hier niet mee: dat past de aanvaller zelf toe. */
 	bool bTargetable = true;
+
+	/** De kant waarvoor het doelwit vecht. */
+	ERRCombatTeam Team = ERRCombatTeam::None;
 
 	/** Elke treffer die ReceiveHit kreeg, in volgorde. */
 	TArray<FRRHitInfo> ReceivedHits;
