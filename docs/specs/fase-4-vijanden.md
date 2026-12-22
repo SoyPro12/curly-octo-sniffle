@@ -78,7 +78,9 @@ Eén pot per wereld. Een vijand vraagt een token voor hij zijn aanval aankondigt
 | De vorige toekenning is korter dan `MinTimeBetweenGrants` geleden | Geweigerd, ook als er tokens vrij zijn |
 | De vrager gaf zijn token minder dan `HolderCooldown` geleden terug | Geweigerd; een andere vijand komt eerst aan de beurt |
 | De vrager heeft al een token | Toegekend, zonder dat er een tweede token uit gaat |
-| Een houder wordt geraakt, gecounterd, verslagen of verdwijnt uit de wereld | Zijn token komt meteen vrij. Een houder die verdwijnt zonder teruggave mag de pot nooit blokkeren |
+| Een houder wordt geraakt, gecounterd, verslagen of verdwijnt uit de wereld | Zijn token komt meteen vrij: het brein geeft het terug, ook in `EndPlay`. Een houder die vernietigd wordt zonder teruggave mag de pot nooit blokkeren: `GetNumTokensHeld()` telt hem meteen niet meer, en de eerstvolgende aanvraag ruimt hem op |
+| `MaxTokens` is 0 of negatief | Niemand krijgt een token |
+| Iemand geeft terug zonder een token te hebben | Er gebeurt niets, en hij krijgt geen cooldown |
 | `MaxTokens` gaat omlaag terwijl er meer tokens uit zijn | Niemand verliest zijn token; nieuwe aanvragen wachten tot er weer plaats is |
 
 Standaard: `MaxTokens` 1, `MinTimeBetweenGrants` 1,0 s, `HolderCooldown` 2,0 s. Het zijn de knoppen voor de moeilijkheid uit de projectomschrijving ("hoeveel vijanden tegelijk mogen aanvallen").
@@ -149,8 +151,9 @@ Haken voor Blueprint, met hun specifiers:
 | `ARRPlayerCharacter` | `DoCounter()` `BlueprintCallable`; `CounterAction` en `RecoverDelay` `EditDefaultsOnly` |
 | `ARREnemyCharacter` | `DefeatedLifeSpan` `EditDefaultsOnly`; de componenten `VisibleAnywhere, BlueprintReadOnly` |
 | `URREnemyBrainComponent` | `GetState()` `BlueprintPure`; `OnEnemyStateChanged(Brain, NewState, OldState)` `BlueprintAssignable`; `Tuning` en `RandomSeed` `EditDefaultsOnly` |
-| `URRAttackTokenSubsystem` | `SetSettings(FRRAttackTokenSettings)` en `GetNumTokensHeld()` `BlueprintCallable` en `BlueprintPure` |
-| `ARRGameMode` | `AttackTokens` `EditDefaultsOnly` |
+| `URRAttackTokenSubsystem` | `SetSettings(const FRRAttackTokenSettings&)` `BlueprintCallable` en `GetNumTokensHeld()` `BlueprintPure`, categorie `Combat\|Attack Tokens` |
+| `FRRAttackTokenSettings` | `BlueprintType`; `MaxTokens`, `MinTimeBetweenGrants` en `HolderCooldown` `EditAnywhere, BlueprintReadWrite` |
+| `ARRGameMode` | `AttackTokens` `EditDefaultsOnly`, categorie `Combat` |
 
 Bestaande namen die hernoemd of verwijderd worden: geen. `ERRCombatState` krijgt drie waarden achteraan, zodat bestaande assets hun waarde houden. `ARRTrainingDummy::ChooseReactionMontage` blijft bestaan en roept `RRHitReaction::ChooseMontage` aan.
 
@@ -203,15 +206,15 @@ Eén taak is één beurt van één builder. Na elke taak volgt een review door `
 
 ### Taak 2: de aanvalsmanager
 
-1. `Combat/RRAttackTokens.h`: `FRRAttackTokenSettings` (`USTRUCT`) en `FRRAttackTokenPool`, zonder wereld en zonder actors. Houders zijn getallen (`uint32`), tijd komt als argument binnen: `TryAcquire(Id, Now)`, `Release(Id, Now)`, `Holds(Id)`, `NumHeld()`, `Forget(Id)`.
-2. `Combat/RRAttackTokenSubsystem.h`: `URRAttackTokenSubsystem` (`UWorldSubsystem`) met `RequestToken(AActor*)`, `ReleaseToken(AActor*)`, `HasToken(const AActor*)`, `SetSettings`, `GetNumTokensHeld()`. Het houdt per houder een zwakke verwijzing bij en ruimt bij elke aanvraag houders op die niet meer bestaan.
+1. `Combat/RRAttackTokens.h`: `FRRAttackTokenSettings` (`USTRUCT`) en `FRRAttackTokenPool`, zonder wereld en zonder actors. Houders zijn getallen (`uint32`), tijd komt als argument binnen: `TryAcquire(Id, Now)`, `Release(Id, Now)`, `Holds(Id)`, `NumHeld()`, `Forget(Id)`, en `SetSettings` om de instellingen te zetten.
+2. `Combat/RRAttackTokenSubsystem.h`: `URRAttackTokenSubsystem` (`UWorldSubsystem`) met `RequestToken(AActor*)`, `ReleaseToken(AActor*)`, `HasToken(const AActor*)`, `SetSettings`, `GetNumTokensHeld()`. Het houdt per houder een zwakke verwijzing bij en ruimt bij elke aanvraag houders op die niet meer bestaan. Gebouwd: de sleutel is `TObjectKey<AActor>` (objectindex plus serienummer) met een eigen oplopend nummer per houder, zodat een nieuwe actor op de index van een vernietigde geen token of cooldown erft. Het subsystem bestaat alleen in spelwerelden (Game en PIE), niet in de editorwereld. `GetNumTokensHeld()` telt alleen houders die nog bestaan.
 3. `ARRGameMode`: `AttackTokens` (`EditDefaultsOnly`), doorgegeven aan het subsystem bij de start van het spel.
 4. Tests zonder wereld voor elke rij van de tabel "De aanvalsmanager". In een testwereld: een houder die vernietigd wordt zonder teruggave, blokkeert de pot niet.
 
 ### Taak 3: de vijand, zijn brein, het countervenster en de waarschuwing
 
 1. `AI/RREnemyBrain.h`: `ERREnemyState` (`UENUM`), `FRREnemyTuning` (`USTRUCT`, alle waarden uit de tabel als `EditAnywhere`) en het rekenwerk zonder wereld: de bewegingsinvoer per toestand (naderen, ring houden, rondlopen, uitwijken voor buren; horizontaal, lengte hoogstens 1), de wissel tussen `Approach` en `Circle` met hysterese, en of een aanval mag starten (afstand, zicht, doelwit aanvalbaar).
-2. `AI/RREnemyBrainComponent.h`: de toestandsmachine uit de tabel. Het component tikt, want bewegingsinvoer moet elke frame komen; alles wat op tijd wacht, vergelijkt tijdstippen in plaats van af te tellen.
+2. `AI/RREnemyBrainComponent.h`: de toestandsmachine uit de tabel. Het brein geeft zijn token terug in `EndPlay`, voor elke reden: het vangnet van de aanvalsmanager werkt pas na `Destroy()` of een garbage collection. Het component tikt, want bewegingsinvoer moet elke frame komen; alles wat op tijd wacht, vergelijkt tijdstippen in plaats van af te tellen.
 3. `URRCombatComponent`: `OpenCounterWindow()`, `CloseCounterWindow()`, `IsCounterWindowOpen()` en `OnCounterWindowChanged`. Het venster sluit vanzelf als de aanval stopt of het component een treffer krijgt.
 4. `Character/RREnemyCharacter.h`: `ARREnemyCharacter` (`ACharacter`, `IRRCombatTarget`, team `Enemy`) met `URRCombatComponent`, `UMotionWarpingComponent`, `URRHealthComponent`, `URREnemyBrainComponent` en een `UWidgetComponent` `AttackWarning` (schermruimte, boven het hoofd, onzichtbaar tot het countervenster opent). `AAIController` als controller, automatisch bij plaatsen en spawnen. Loopsnelheid 300 cm/s. Bij een nederlaag: capsule laat pawns door, `SetLifeSpan(DefeatedLifeSpan)`.
 5. `RobotRoguelite.Build.cs`: `AIModule`.
@@ -246,6 +249,7 @@ De gemeten tijden van `AM_Counter_01` komen na deze taak in deze spec. Ook te me
 3. `RealEnemyAttackHitsPlayer`: een echte vijand op de ring kondigt aan en raakt een stilstaande speler; de test meet de tijd van het begin van de waarschuwing tot de treffer.
 4. `RealCounterConnects`: counter tijdens de waarschuwing; de slag van `AM_Counter_01` raakt de vijand, en de speler eindigt op de eindafstand.
 5. `RealPlayerHitsCirclingEnemy`: de eerste slag van de combo landt op een vijand die net nog cirkelde.
+6. `RealGameModeIsOurs` (uit de review van taak 2): de klasse uit `GlobalDefaultGameMode` laadt en is een kind van `ARRGameMode`. `BP_ThirdPersonGameMode` komt daar via een CoreRedirect; de test pint die vast.
 
 ### Taak 7: vroeg draaien bij een doelwissel
 
@@ -261,8 +265,11 @@ Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build gesla
 |---|---|---|
 | Nulmeting | 103 | |
 | 1 | 127 | `Combat.Teams.CanTarget` en `.GetTeamOf`, `Combat.HitReaction.ChooseMontage`, `Combat.Dummy.TeamRule`. Onder `Combat.Hit.` en `UAFProef.Hit.` (elk scenario op beide personages): `PlayerHitStaggers`, `PlayerHitInterruptsAttack`, `StaggerWithoutMontageEnds`, `StaggerSurvivesLostMontage`, `StaggerBlocksActions`, `PlayerDefeatAndRevive`, `TeamRuleTargetSelection`, `TeamRuleSweep`, `StaggerBufferedAttackReadsStick`. Onder `Combat.Attack.` en `UAFProef.Attack.`: `HitSameMontageBackToBack` |
+| 2 | 142 | Onder `Combat.AttackTokens.`: `GrantsFreeToken`, `RefusesWhenAllOut`, `MinTimeBetweenGrants`, `HolderCooldown`, `HolderAsksAgain`, `ReleaseWithoutToken`, `Forget`, `LowerMaxTokens`, `NoTokens`. Onder `Combat.AttackTokenSubsystem.`: `WorldTypes`, `DefaultSettings`, `DestroyedHolder`, `ReusedObjectId`, `LowerMaxTokens`, `GameModeSettings` |
 
 De namen beginnen met `RobotRoguelite.`. De builder keek elke nieuwe test na met een tijdelijke mutatie: zonder de regel die ze bewaakt, faalt ze.
+
+Niet vastgepind na taak 2: dat de instellingen van de GameMode aankomen voor `BeginPlay` van de actors (de testwereld speelt dan al; in de engine-bron nagekeken: `StartPlay` loopt voor de actors beginnen), en dat de echte `BP_ThirdPersonGameMode` bij `ARRGameMode` uitkomt (taak 6 pint dat vast).
 
 Niet vastgepind na taak 1: het wissen van de `StaggerTimer` (door de controle in `FinishStagger` is het verschil van buiten niet te zien), het opruimen in `EndPlay`, en een reactiemontage met afspeelsnelheid nul.
 
@@ -293,6 +300,7 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - **Eén pot tokens per wereld.** Genoeg voor één speler. Vallen vijanden later ook klonen aan, dan krijgt elk doelwit zijn eigen pot.
 - **Het vangnet voor `Staggered` loopt op wereldtijd.** Verdwijnt de reactiemontage zonder melding, dan maakt een timer het personage vrij na de duur van de montage plus 0,1 s. Vertraagt een hitstop in fase 5 alleen het personage, dan kan die timer te vroeg komen; dan moet hij meeschalen.
 - **Op UAF opent een venster niet opnieuw als dezelfde montage meteen herstart.** Gevonden in taak 1 en gemeten: zie [`uaf-proef.md`](uaf-proef.md#wat-anders-is-dan-met-de-animation-blueprint). De combat draait op de Animation Blueprint, dus het raakt de game nu niet. De basisvijand heeft een moveset met één montage en is het eerste geval om na te kijken bij de overstap.
+- **Namen in testbestanden krijgen een voorvoegsel per bestand.** De modules hebben minder dan 32 bronbestanden en worden dus niet als unity gebouwd. Halen ze die drempel, dan voegt Unreal Build Tool bestanden samen en botsen gelijke namen uit anonieme namespaces, in een build die niets met die wijziging te maken heeft.
 - **De aanval van de vijand mikt op waar de speler stond.** Wie wegloopt, wordt niet geraakt. Dat is bedoeld zolang er geen ontwijkknop is.
 
 ## Open vragen

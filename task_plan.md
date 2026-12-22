@@ -9,7 +9,7 @@ Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de gi
 1. [x] **Lezen** – CLAUDE.md, projectomschrijving, de specs van fase 3, het onderzoek naar de doelwissel, Fab-catalogus, UE 5.9-notes, de code van het combat-component, de vault (hub, logboek, beslissingen, fase 4).
 2. [x] **Spec** – `docs/specs/fase-4-vijanden.md`, met de grens C++ en Blueprint en zeven taken.
 3. [x] **Taak 1, C++** – teams, treffers op personages, de speler als doelwit (`ue-cpp-builder`), review, commit.
-4. [ ] **Taak 2, C++** – de aanvalsmanager, review, commit.
+4. [x] **Taak 2, C++** – de aanvalsmanager, review, commit.
 5. [ ] **Taak 3, C++** – de vijand, zijn brein, het countervenster en de waarschuwing, review, commit.
 6. [ ] **Taak 4, C++** – de counter, review, commit.
 7. [ ] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.

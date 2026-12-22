@@ -195,3 +195,9 @@
 - Gemeten op vraag van de reviewer: op UAF opent een notify-venster niet opnieuw als dezelfde montage meteen herstart (0 van 66 frames). Oorzaak in de engine (`FindSpan` in `UAFNotifyDispatcherComponent.cpp`). In `docs/specs/uaf-proef.md` gezet; de test `HitSameMontageBackToBack` bewaakt de Animation Blueprint en meet op UAF.
 - Spec bijgewerkt: springen alleen in `Free` (de zin in taak 1 was fout), vier rijen erbij in "De speler wordt geraakt", en extra tests voor taak 3 en 4.
 
+## 22 dec 2026 – fase 4, taak 2: de aanvalsmanager
+
+- Gebouwd door `ue-cpp-builder`: `FRRAttackTokenPool` (rekenwerk zonder wereld), `URRAttackTokenSubsystem` (één pot per spelwereld, houders als `TObjectKey<AActor>` met een eigen nummer) en `AttackTokens` op `ARRGameMode`. 15 nieuwe tests, 26 mutaties.
+- Review: akkoord na kleine punten, eigen run 142 groen. Vijf kleine punten verwerkt door dezelfde builder (`ROBOTROGUELITE_API` op de struct, voorvoegsels voor namen in de testbestanden, `HasToken` van een vernietigde houder, de cooldown in `ReusedObjectId`, de null-veilige `GetSubsystem`).
+- Uit de review: de modules blijven onder de 32 bestanden en bouwen dus niet als unity; namen in anonieme namespaces krijgen een voorvoegsel per bestand. Het brein moet zijn token in `EndPlay` teruggeven.
+
