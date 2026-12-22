@@ -64,6 +64,7 @@ Notifies van het sample zijn weggehaald. Jonas besliste op 18 dec 2026 dat het v
 - Taak 3 klaar: zeven draai-aanvallen (`AS_Attack_Turn_045/090/135_L/R` en `_180_L`) uit [`Tools/EditorScripts/draai_aanval.py`](../../Tools/EditorScripts/draai_aanval.py), in stap 1 van de combo met hoekvakken van 45 graden en een kantvoorwaarde (`FRRAttackConditions::TargetSide`), tot 300 cm; verder weg speelt de opener. Onder 22,5 graden blijft de gewone slag.
 - Taak 5 deels: `RealTurnAttackPerSector` speelt elke draai-aanval op een pop aan beide randen en in het midden van haar hoekvak. Gemeten: elke slag raakt één keer, de warp draait hoogstens 20,5 graden bij (0 in het midden), en de capsule draait hoogstens 497 graden per seconde (grens 720).
 - Nog open: taak 4 (de draai zonder doelwit gebeurt nog in één frame; inertiale blend; look-at van het hoofd) en taak 6 (spelen met Jonas).
+- 18 dec 2026, Jonas: de doelwissel midden in de combo (stap 2 en 3) oogt slecht. Daar zijn geen draai-aanvallen, draait Skew Warp over de hele slag en mengen de montages 0,25 s lineair in. Onderzoek en voorstel (vroeg draaien, inertiale overgang, richtingsvarianten die beginnen in de eindpose van de vorige slag): [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md).
 
 ## Grens van deze spec
 
