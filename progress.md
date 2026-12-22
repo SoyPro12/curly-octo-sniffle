@@ -201,3 +201,11 @@
 - Review: akkoord na kleine punten, eigen run 142 groen. Vijf kleine punten verwerkt door dezelfde builder (`ROBOTROGUELITE_API` op de struct, voorvoegsels voor namen in de testbestanden, `HasToken` van een vernietigde houder, de cooldown in `ReusedObjectId`, de null-veilige `GetSubsystem`).
 - Uit de review: de modules blijven onder de 32 bestanden en bouwen dus niet als unity; namen in anonieme namespaces krijgen een voorvoegsel per bestand. Het brein moet zijn token in `EndPlay` teruggeven.
 
+## 22 en 23 dec 2026 – fase 4, taak 3: de vijand, zijn brein, het countervenster en de waarschuwing
+
+- Gebouwd door `ue-cpp-builder`: `RREnemyBrain` (rekenwerk zonder wereld), `URREnemyBrainComponent` (de toestandsmachine, tikt), `ARREnemyCharacter` (team `Enemy`, AI-controller, widgetcomponent) en het countervenster op `URRCombatComponent`. 40 nieuwe tests, 64 mutaties. 182 groen.
+- **De laptop viel in slaap** van ongeveer 20:15 tot 23:39, midden in deze taak. Er ging niets verloren; de builder werkte daarna verder. Sindsdien houdt de sessie de laptop wakker (`request_keep_awake`).
+- Review: akkoord na kleine punten, eigen run 182 groen, de bron stond samenhangend na de slaap. Acht punten verwerkt door dezelfde builder: de vijand negeert het camerakanaal, vijanden die elkaar op de ring tegemoet lopen keren om (`ShouldReverseOrbit`), het zaadje is vastgepind met een scenario, een te groot hoogteverschil houdt de aankondiging tegen, het brein tikt niet meer in `Defeated`, twee commentaren en een naam in een testbestand. 189 groen.
+- Verkenning voor taak 5, zonder editorvenster: het testlevel is niet vlak (de startplek ligt op een verhoog van 2 m), de mannequin heeft de vectorparameter `Paint Tint`, en UE 5.9 heeft een widget-API voor scripts (`WidgetBlueprintEditorSubsystem`). `fase4_assets.py` staat klaar, nog niet gedraaid.
+- **Hervatten na een onderbreking:** taak 4 (de counter) bij `ue-cpp-builder`; daarna `fase4_assets.py` draaien (taak 5).
+

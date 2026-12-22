@@ -5,7 +5,7 @@
 #include "UObject/Object.h"
 #include "RRCombatTestListener.generated.h"
 
-/** Luistert in de tests naar een combat-component en onthoudt elke wissel van toestand en elke treffer, in volgorde. */
+/** Luistert in de tests naar een combat-component en onthoudt elke wissel van toestand, elke treffer en elke wissel van het countervenster, in volgorde. */
 UCLASS(Transient)
 class URRCombatTestListener : public UObject
 {
@@ -35,10 +35,16 @@ public:
 	TArray<FStateChange> StateChanges;
 	TArray<FReceivedHit> Hits;
 
+	/** Elke melding van het countervenster: true voor open. */
+	TArray<bool> CounterWindowChanges;
+
 private:
 	UFUNCTION()
 	void HandleStateChanged(URRCombatComponent* CombatComponent, ERRCombatState NewState, ERRCombatState OldState);
 
 	UFUNCTION()
 	void HandleHitReceived(URRCombatComponent* CombatComponent, AActor* Instigator, float Damage, bool bDefeated);
+
+	UFUNCTION()
+	void HandleCounterWindowChanged(URRCombatComponent* CombatComponent, bool bOpen);
 };

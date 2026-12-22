@@ -7,13 +7,15 @@ public class RobotRogueliteTests : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
+			"AIModule",
 			"Core",
 			"CoreUObject",
 			"Engine",
 			"MotionWarping",
 			"RobotRoguelite",
 			"RobotRogueliteUAFProef",
-			"UAF"
+			"UAF",
+			"UMG"
 		});
 	}
 }

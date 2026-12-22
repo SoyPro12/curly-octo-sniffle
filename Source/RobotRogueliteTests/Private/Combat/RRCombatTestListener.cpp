@@ -4,6 +4,7 @@ void URRCombatTestListener::Listen(URRCombatComponent& Combat)
 {
 	Combat.OnCombatStateChanged.AddDynamic(this, &URRCombatTestListener::HandleStateChanged);
 	Combat.OnHitReceived.AddDynamic(this, &URRCombatTestListener::HandleHitReceived);
+	Combat.OnCounterWindowChanged.AddDynamic(this, &URRCombatTestListener::HandleCounterWindowChanged);
 }
 
 FString URRCombatTestListener::DescribeStateChanges() const
@@ -22,4 +23,9 @@ void URRCombatTestListener::HandleStateChanged(URRCombatComponent* CombatCompone
 void URRCombatTestListener::HandleHitReceived(URRCombatComponent* CombatComponent, AActor* Instigator, float Damage, bool bDefeated)
 {
 	Hits.Add({Instigator, Damage, bDefeated, CombatComponent->GetCombatState()});
+}
+
+void URRCombatTestListener::HandleCounterWindowChanged(URRCombatComponent* CombatComponent, bool bOpen)
+{
+	CounterWindowChanges.Add(bOpen);
 }

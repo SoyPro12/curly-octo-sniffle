@@ -305,4 +305,118 @@ bool FRRHitSameMontageBackToBackTest::RunTest(const FString& Parameters)
 	return RRCombatTest::HitSameMontageBackToBack(*this, RRCombatTest::PlayerCharacterClassPath, RRCombatTest::ERepeatedNotify::BeginsPerInstance);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyEngagesAndHoldsRingTest, "RobotRoguelite.Combat.Enemy.EngagesAndHoldsRing", RRCombatTestFlags)
+bool FRREnemyEngagesAndHoldsRingTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyEngagesAndHoldsRing(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyKeepsWaitingWhileChasingTest, "RobotRoguelite.Combat.Enemy.KeepsWaitingWhileChasing", RRCombatTestFlags)
+bool FRREnemyKeepsWaitingWhileChasingTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyKeepsWaitingWhileChasing(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemiesTakeTurnsTest, "RobotRoguelite.Combat.Enemy.TakeTurns", RRCombatTestFlags)
+bool FRREnemiesTakeTurnsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemiesTakeTurns(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyWarningFollowsCounterWindowTest, "RobotRoguelite.Combat.Enemy.WarningFollowsCounterWindow", RRCombatTestFlags)
+bool FRREnemyWarningFollowsCounterWindowTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyWarningFollowsCounterWindow(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyAttackHitsPlayerTest, "RobotRoguelite.Combat.Enemy.AttackHitsPlayer", RRCombatTestFlags)
+bool FRREnemyAttackHitsPlayerTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyAttackHitsPlayer(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyHitGivesUpTurnTest, "RobotRoguelite.Combat.Enemy.HitGivesUpTurn", RRCombatTestFlags)
+bool FRREnemyHitGivesUpTurnTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyHitGivesUpTurn(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyDefeatFreesTokenTest, "RobotRoguelite.Combat.Enemy.DefeatFreesToken", RRCombatTestFlags)
+bool FRREnemyDefeatFreesTokenTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyDefeatFreesToken(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyStandsStillWhenAttackedTest, "RobotRoguelite.Combat.Enemy.StandsStillWhenAttacked", RRCombatTestFlags)
+bool FRREnemyStandsStillWhenAttackedTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyStandsStillWhenAttacked(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyTeamRuleTest, "RobotRoguelite.Combat.Enemy.TeamRule", RRCombatTestFlags)
+bool FRREnemyTeamRuleTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyTeamRule(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyRetriesRefusedTokenTest, "RobotRoguelite.Combat.Enemy.RetriesRefusedToken", RRCombatTestFlags)
+bool FRREnemyRetriesRefusedTokenTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyRetriesRefusedToken(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyWithoutTargetIdlesTest, "RobotRoguelite.Combat.Enemy.WithoutTargetIdles", RRCombatTestFlags)
+bool FRREnemyWithoutTargetIdlesTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyWithoutTargetIdles(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyTargetsFirstPlayerTest, "RobotRoguelite.Combat.Enemy.TargetsFirstPlayer", RRCombatTestFlags)
+bool FRREnemyTargetsFirstPlayerTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyTargetsFirstPlayer(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyNeedsRangeAndSightTest, "RobotRoguelite.Combat.Enemy.NeedsRangeAndSight", RRCombatTestFlags)
+bool FRREnemyNeedsRangeAndSightTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyNeedsRangeAndSight(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemiesKeepApartTest, "RobotRoguelite.Combat.Enemy.KeepApart", RRCombatTestFlags)
+bool FRREnemiesKeepApartTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemiesKeepApart(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemiesTurnAroundWhenTheyMeetTest, "RobotRoguelite.Combat.Enemy.TurnAroundWhenTheyMeet", RRCombatTestFlags)
+bool FRREnemiesTurnAroundWhenTheyMeetTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemiesTurnAroundWhenTheyMeet(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyWaitComesFromSeedTest, "RobotRoguelite.Combat.Enemy.WaitComesFromSeed", RRCombatTestFlags)
+bool FRREnemyWaitComesFromSeedTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyWaitComesFromSeed(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyIgnoresTargetOnOtherLevelTest, "RobotRoguelite.Combat.Enemy.IgnoresTargetOnOtherLevel", RRCombatTestFlags)
+bool FRREnemyIgnoresTargetOnOtherLevelTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyIgnoresTargetOnOtherLevel(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyAttackThatStopsGivesUpTurnTest, "RobotRoguelite.Combat.Enemy.AttackThatStopsGivesUpTurn", RRCombatTestFlags)
+bool FRREnemyAttackThatStopsGivesUpTurnTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyAttackThatStopsGivesUpTurn(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterWindowRulesTest, "RobotRoguelite.Combat.Hit.CounterWindow", RRCombatTestFlags)
+bool FRRCounterWindowRulesTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterWindowRules(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

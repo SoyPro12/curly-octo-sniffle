@@ -91,6 +91,9 @@ namespace RRCombatTest
 		/** Zoals hierboven, met de schade van elke stap. Damages heeft evenveel waarden als StepMontages. */
 		URRMoveset* UseMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages);
 
+		/** Zoals UseMoveset, maar zonder ze op het combat-component van de speler te zetten: voor een vijand. */
+		URRMoveset* MakeMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages);
+
 	private:
 		double GetPlayerHeight() const;
 	};
@@ -279,7 +282,7 @@ namespace RRCombatTest
 	 */
 	bool RealTurnAttackPerSector(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
-	// Fase 4: teams, en de speler als doelwit. Er is nog geen vijand: de scenario's geven de speler zelf een slag.
+	// Fase 4: teams, en de speler als doelwit. Deze scenario's geven de speler zelf een slag, zonder vijand.
 
 	/**
 	 * Een slag op de speler kost levenspunten, speelt de reactie voor de kant van de slag (zonder die kant die van Front) en
@@ -326,4 +329,75 @@ namespace RRCombatTest
 	 * wat de tweede slag doet: de vuist komt even ver, maar het venster opent niet.
 	 */
 	bool HitSameMontageBackToBack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, ERepeatedNotify RepeatedNotify);
+
+	// Fase 4: de vijand. De speler is het doelwit; de vijand is de C++-klasse, met een moveset die het scenario zelf maakt.
+
+	/**
+	 * Van 1500 cm blijft een vijand in Idle. Binnen EngageDistance loopt hij recht naar de speler, en op de ring loopt hij traag
+	 * rond hem, met het gezicht in zijn looprichting. Loopt de speler ver weg, dan komt hij achter hem aan.
+	 */
+	bool EnemyEngagesAndHoldsRing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Net buiten de ring blijft de vijand cirkelen, verder weg gaat hij weer naderen. Zijn wachttijd loopt intussen door. */
+	bool EnemyKeepsWaitingWhileChasing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Twee vijanden met één token zijn nooit samen aan het aankondigen of aanvallen, en komen allebei aan de beurt. */
+	bool EnemiesTakeTurns(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De waarschuwing is zichtbaar van het begin van Telegraph tot het raakvenster van de aanval opent, precies zolang het countervenster open is. */
+	bool EnemyWarningFollowsCounterWindow(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een hele beurt: aankondigen (stil, met een draai naar de speler), één treffer op een speler die stilstaat, token terug,
+	 * RecoverDuration terug naar de ring, en pas na een nieuwe wachttijd de volgende.
+	 */
+	bool EnemyAttackHitsPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een treffer op een vijand die aankondigt of aanvalt, breekt zijn beurt af en geeft het token terug. Daarna begint een nieuwe wachttijd. */
+	bool EnemyHitGivesUpTurn(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een vijand die verslagen of vernietigd wordt, of zijn brein verliest, houdt zijn token niet vast. Een verslagen vijand laat
+	 * pawns door, is geen doelwit meer en verdwijnt na DefeatedLifeSpan.
+	 */
+	bool EnemyDefeatFreesToken(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een vijand die het doelwit is van een lopende aanval van de speler, beweegt niet; een andere vijand wel. */
+	bool EnemyStandsStillWhenAttacked(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een vijand kiest en raakt alleen het team van de speler: geen andere vijand en geen doelwit zonder team. */
+	bool EnemyTeamRule(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een vijand die geen token kreeg, vraagt het na TokenRetryInterval opnieuw. */
+	bool EnemyRetriesRefusedToken(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Zonder doelwit, of met een verslagen doelwit, gaat de vijand naar Idle en geeft hij zijn beurt terug. */
+	bool EnemyWithoutTargetIdles(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Zonder SetTarget is het doelwit de pawn van de eerste speler, ook als die van pawn wisselt. */
+	bool EnemyTargetsFirstPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Achter een muur, voorbij AttackRange of tijdens een aanval die al loopt, kondigt de vijand niets aan. */
+	bool EnemyNeedsRangeAndSight(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Vijanden op de ring wijken uit voor elkaar, maar niet voor een verslagen vijand. */
+	bool EnemiesKeepApart(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Twee vijanden die elkaar op de ring tegemoet lopen, keren om in plaats van tegenover elkaar stil te vallen, en houden de ring. */
+	bool EnemiesTurnAroundWhenTheyMeet(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De wachttijd voor een aanval ligt tussen het minimum en het maximum en komt uit RandomSeed. */
+	bool EnemyWaitComesFromSeed(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Staat de speler hoger dan een aanval reikt, dan kondigt de vijand niets aan, ook al ziet hij hem. */
+	bool EnemyIgnoresTargetOnOtherLevel(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Verdwijnt de aanvalsmontage zonder melding, of kan de aanval niet starten, dan gaat de vijand naar Recover en is zijn token vrij. */
+	bool EnemyAttackThatStopsGivesUpTurn(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Het countervenster gaat alleen open bij wie vrij is. Het blijft open als de aanval start en sluit bij het raakvenster, bij het
+	 * einde van de aanval, bij een treffer en bij een nederlaag. Elke wissel geeft één melding.
+	 */
+	bool CounterWindowRules(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

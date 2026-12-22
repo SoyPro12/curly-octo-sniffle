@@ -75,6 +75,7 @@ void URRCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// Het component kan verdwijnen terwijl het personage blijft: de mesh krijgt dan haar eigen instelling terug.
 	CloseAllHitWindows(TEXT("het component stopt"));
 	RestoreBoneRefresh();
+	CloseCounterWindow();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -99,12 +100,7 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
-	// Wisselt de mesh of de Animation Blueprint midden in een aanval, dan verdwijnt de montage zonder melding.
-	// Zonder deze controle zou het personage voorgoed in de aanval blijven hangen.
-	if (CombatState == ERRCombatState::Attacking && !IsAttackMontagePlaying(*AnimInstance))
-	{
-		FinishAttack();
-	}
+	FinishLostAttack();
 
 	// Tijdens een aanval kan alleen een vervolgslag starten, en alleen in het combovenster.
 	const bool bFollowUp = CombatState == ERRCombatState::Attacking;
@@ -248,6 +244,9 @@ void URRCombatComponent::InterruptForHit()
 
 	// Een treffer breekt de combo: de volgende aanval begint bij stap 0.
 	ComboStep = INDEX_NONE;
+
+	// Ook tijdens de aankondiging, als er nog geen aanval loopt.
+	CloseCounterWindow();
 }
 
 void URRCombatComponent::EnterStaggered(const FVector& StrikeDirection)
@@ -481,6 +480,9 @@ void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName
 	Window->LastLocation = Mesh->GetSocketLocation(SocketName);
 
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Raakvenster open (stap %d): %s, straal %.0f cm"), ComboStep, *SocketName.ToString(), Radius);
+
+	// Vanaf hier kan de slag landen: te laat om nog te counteren.
+	CloseCounterWindow();
 }
 
 void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketName)
@@ -841,6 +843,44 @@ void URRCombatComponent::FinishAttack()
 	SetCombatState(ERRCombatState::Free);
 }
 
+void URRCombatComponent::FinishLostAttack()
+{
+	if (CombatState != ERRCombatState::Attacking)
+	{
+		return;
+	}
+
+	const UAnimInstance* AnimInstance = GetAnimInstance();
+	if (!AnimInstance || !IsAttackMontagePlaying(*AnimInstance))
+	{
+		FinishAttack();
+	}
+}
+
+void URRCombatComponent::OpenCounterWindow()
+{
+	if (bCounterWindowOpen || CombatState != ERRCombatState::Free)
+	{
+		return;
+	}
+
+	bCounterWindowOpen = true;
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Countervenster open"));
+	OnCounterWindowChanged.Broadcast(this, true);
+}
+
+void URRCombatComponent::CloseCounterWindow()
+{
+	if (!bCounterWindowOpen)
+	{
+		return;
+	}
+
+	bCounterWindowOpen = false;
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Countervenster dicht"));
+	OnCounterWindowChanged.Broadcast(this, false);
+}
+
 void URRCombatComponent::EndAttack()
 {
 	UpdateWarpTarget(nullptr, AttackStandOffDistance);
@@ -857,6 +897,7 @@ void URRCombatComponent::EndAttack()
 
 	CloseAllHitWindows(TEXT("de aanval is voorbij"));
 	RestoreBoneRefresh();
+	CloseCounterWindow();
 }
 
 void URRCombatComponent::TryBufferedAttack(const TCHAR* Moment)

@@ -23,7 +23,7 @@
 namespace
 {
 	constexpr EAutomationTestFlags RRDummyTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
-	constexpr float FrameTime = 1.f / 60.f;
+	constexpr float DummyTestFrameTime = 1.f / 60.f;
 
 	using FMontageMap = TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>;
 
@@ -85,7 +85,7 @@ namespace
 
 		URRHealthComponent& Health() const { return *Dummy->GetHealthComponent(); }
 
-		void TickSeconds(float Seconds) { TestWorld.Tick(FMath::CeilToInt(Seconds / FrameTime), FrameTime); }
+		void TickSeconds(float Seconds) { TestWorld.Tick(FMath::CeilToInt(Seconds / DummyTestFrameTime), DummyTestFrameTime); }
 	};
 }
 

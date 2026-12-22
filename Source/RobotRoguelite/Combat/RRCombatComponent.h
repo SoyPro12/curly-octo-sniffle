@@ -43,8 +43,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FRRCombatStateChangedSignature, U
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FRRHitReceivedSignature, URRCombatComponent*, CombatComponent, AActor*, Instigator, float, Damage, bool, bDefeated);
 
 /**
+ * Het countervenster is open- of dichtgegaan. Start in een luisteraar geen actie: het venster sluit ook midden in het afbreken
+ * van een aanval, als de toestand nog Attacking is. Luister daarvoor naar OnCombatStateChanged, dat pas als laatste komt.
+ */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FRRCounterWindowChangedSignature, URRCombatComponent*, CombatComponent, bool, bOpen);
+
+/**
  * Combatlogica van een personage, los van input.
- * De speler roept RequestAttack aan vanuit een knop; vijanden en klonen kunnen later TryAttack vanuit AI aanroepen.
+ * De speler roept RequestAttack aan vanuit een knop; vijanden roepen TryAttack aan vanuit hun brein (URREnemyBrainComponent), klonen later ook.
  *
  * De aanvallen komen uit een moveset: elke druk speelt de volgende stap van de combo. Een druk die te vroeg komt, wacht
  * in een input buffer tot het combovenster opent, het personage vrij wordt of het landt.
@@ -103,6 +109,34 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Combat")
 	FRRHitReceivedSignature OnHitReceived;
+
+	/**
+	 * Opent het countervenster: wie dit personage nu countert, breekt zijn aanval af. Bedoeld voor de aankondiging van een
+	 * aanval, dus alleen wie Free is, kan het openen. Het blijft open als de aanval begint, en sluit vanzelf zodra het eerste
+	 * raakvenster van de aanval opent, als de aanval stopt, en bij een treffer of nederlaag.
+	 * Komt er na de aankondiging geen aanval, dan sluit wie het opende het zelf.
+	 */
+	void OpenCounterWindow();
+	void CloseCounterWindow();
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool IsCounterWindowOpen() const { return bCounterWindowOpen; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Combat")
+	FRRCounterWindowChangedSignature OnCounterWindowChanged;
+
+	/**
+	 * Sluit een aanval af waarvan de montage zonder melding verdween, bijvoorbeeld doordat de mesh of de Animation Blueprint
+	 * wisselde. Zonder deze controle bleef het personage voorgoed in de aanval hangen. Doet niets als er geen aanval loopt of
+	 * haar montage nog speelt. TryAttack kijkt dit zelf na; wie op het einde van een aanval wacht, roept het zelf aan.
+	 */
+	void FinishLostAttack();
+
+	/** True als de eigenaar Target mag kiezen en raken: de teamregel laat het toe, en het doelwit zelf ook. */
+	bool CanAttack(const IRRCombatTarget& Target) const;
+
+	/** True als niets dat het zicht blokkeert tussen het midden van de eigenaar en TargetLocation staat. Pawns en doelwitten tellen niet. */
+	bool HasLineOfSight(const FVector& TargetLocation) const;
 
 	/** Doelwit van de lopende aanval, of null als er geen aanval loopt of er geen doelwit binnen bereik was. */
 	UFUNCTION(BlueprintPure, Category = "Combat")
@@ -248,12 +282,6 @@ private:
 	 */
 	AActor* FindAttackTarget(const FVector& Direction) const;
 
-	/** True als de eigenaar Target mag kiezen en raken: de teamregel laat het toe, en het doelwit zelf ook. */
-	bool CanAttack(const IRRCombatTarget& Target) const;
-
-	/** True als niets dat het zicht blokkeert tussen het midden van de aanvaller en TargetLocation staat. Pawns en doelwitten tellen niet. */
-	bool HasLineOfSight(const FVector& TargetLocation) const;
-
 	/** Sweept het raakvenster van zijn vorige plek naar de huidige plek van het bot, en geeft de treffers door. */
 	void SweepHitWindow(FHitWindow& Window);
 
@@ -372,6 +400,8 @@ private:
 	double LastAttackEndTime = 0.0;
 
 	bool bComboWindowOpen = false;
+
+	bool bCounterWindowOpen = false;
 
 	FRRInputBuffer InputBuffer;
 

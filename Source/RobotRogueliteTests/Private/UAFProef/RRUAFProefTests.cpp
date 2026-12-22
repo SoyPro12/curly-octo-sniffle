@@ -551,6 +551,120 @@ bool FRRUAFProefHitSameMontageBackToBackTest::RunTest(const FString& Parameters)
 	return HitSameMontageBackToBack(*this, UAFCharacterClassPath, ERepeatedNotify::MergesInstances);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyEngagesAndHoldsRingTest, "RobotRoguelite.UAFProef.Enemy.EngagesAndHoldsRing", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyEngagesAndHoldsRingTest::RunTest(const FString& Parameters)
+{
+	return EnemyEngagesAndHoldsRing(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyKeepsWaitingWhileChasingTest, "RobotRoguelite.UAFProef.Enemy.KeepsWaitingWhileChasing", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyKeepsWaitingWhileChasingTest::RunTest(const FString& Parameters)
+{
+	return EnemyKeepsWaitingWhileChasing(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemiesTakeTurnsTest, "RobotRoguelite.UAFProef.Enemy.TakeTurns", RRUAFProefTestFlags)
+bool FRRUAFProefEnemiesTakeTurnsTest::RunTest(const FString& Parameters)
+{
+	return EnemiesTakeTurns(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyWarningFollowsCounterWindowTest, "RobotRoguelite.UAFProef.Enemy.WarningFollowsCounterWindow", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyWarningFollowsCounterWindowTest::RunTest(const FString& Parameters)
+{
+	return EnemyWarningFollowsCounterWindow(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyAttackHitsPlayerTest, "RobotRoguelite.UAFProef.Enemy.AttackHitsPlayer", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyAttackHitsPlayerTest::RunTest(const FString& Parameters)
+{
+	return EnemyAttackHitsPlayer(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyHitGivesUpTurnTest, "RobotRoguelite.UAFProef.Enemy.HitGivesUpTurn", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyHitGivesUpTurnTest::RunTest(const FString& Parameters)
+{
+	return EnemyHitGivesUpTurn(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyDefeatFreesTokenTest, "RobotRoguelite.UAFProef.Enemy.DefeatFreesToken", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyDefeatFreesTokenTest::RunTest(const FString& Parameters)
+{
+	return EnemyDefeatFreesToken(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyStandsStillWhenAttackedTest, "RobotRoguelite.UAFProef.Enemy.StandsStillWhenAttacked", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyStandsStillWhenAttackedTest::RunTest(const FString& Parameters)
+{
+	return EnemyStandsStillWhenAttacked(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyTeamRuleTest, "RobotRoguelite.UAFProef.Enemy.TeamRule", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyTeamRuleTest::RunTest(const FString& Parameters)
+{
+	return EnemyTeamRule(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyRetriesRefusedTokenTest, "RobotRoguelite.UAFProef.Enemy.RetriesRefusedToken", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyRetriesRefusedTokenTest::RunTest(const FString& Parameters)
+{
+	return EnemyRetriesRefusedToken(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyWithoutTargetIdlesTest, "RobotRoguelite.UAFProef.Enemy.WithoutTargetIdles", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyWithoutTargetIdlesTest::RunTest(const FString& Parameters)
+{
+	return EnemyWithoutTargetIdles(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyTargetsFirstPlayerTest, "RobotRoguelite.UAFProef.Enemy.TargetsFirstPlayer", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyTargetsFirstPlayerTest::RunTest(const FString& Parameters)
+{
+	return EnemyTargetsFirstPlayer(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyNeedsRangeAndSightTest, "RobotRoguelite.UAFProef.Enemy.NeedsRangeAndSight", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyNeedsRangeAndSightTest::RunTest(const FString& Parameters)
+{
+	return EnemyNeedsRangeAndSight(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemiesKeepApartTest, "RobotRoguelite.UAFProef.Enemy.KeepApart", RRUAFProefTestFlags)
+bool FRRUAFProefEnemiesKeepApartTest::RunTest(const FString& Parameters)
+{
+	return EnemiesKeepApart(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemiesTurnAroundWhenTheyMeetTest, "RobotRoguelite.UAFProef.Enemy.TurnAroundWhenTheyMeet", RRUAFProefTestFlags)
+bool FRRUAFProefEnemiesTurnAroundWhenTheyMeetTest::RunTest(const FString& Parameters)
+{
+	return EnemiesTurnAroundWhenTheyMeet(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyWaitComesFromSeedTest, "RobotRoguelite.UAFProef.Enemy.WaitComesFromSeed", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyWaitComesFromSeedTest::RunTest(const FString& Parameters)
+{
+	return EnemyWaitComesFromSeed(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyIgnoresTargetOnOtherLevelTest, "RobotRoguelite.UAFProef.Enemy.IgnoresTargetOnOtherLevel", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyIgnoresTargetOnOtherLevelTest::RunTest(const FString& Parameters)
+{
+	return EnemyIgnoresTargetOnOtherLevel(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyAttackThatStopsGivesUpTurnTest, "RobotRoguelite.UAFProef.Enemy.AttackThatStopsGivesUpTurn", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyAttackThatStopsGivesUpTurnTest::RunTest(const FString& Parameters)
+{
+	return EnemyAttackThatStopsGivesUpTurn(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterWindowRulesTest, "RobotRoguelite.UAFProef.Hit.CounterWindow", RRUAFProefTestFlags)
+bool FRRUAFProefCounterWindowRulesTest::RunTest(const FString& Parameters)
+{
+	return CounterWindowRules(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

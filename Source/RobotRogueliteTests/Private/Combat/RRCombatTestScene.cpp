@@ -1,5 +1,8 @@
 #include "RRCombatTestScene.h"
 
+#include "AI/RREnemyBrainComponent.h"
+#include "AI/RREnemyBrainTestListener.h"
+#include "AIController.h"
 #include "AnimNotifyState_MotionWarping.h"
 #include "Animation/AnimCurveTypes.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -8,7 +11,9 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "Character/RREnemyCharacter.h"
 #include "Character/RRPlayerCharacter.h"
+#include "Combat/RRAttackTokenSubsystem.h"
 #include "Combat/RRCombatComponent.h"
 #include "Combat/RRCombatNotifies.h"
 #include "Combat/RRCombatTargeting.h"
@@ -21,7 +26,9 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/CollisionProfile.h"
 #include "Misc/AutomationTest.h"
 #include "MotionWarpingComponent.h"
@@ -283,6 +290,13 @@ namespace RRCombatTest
 
 	URRMoveset* FCombatTestScene::UseMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages)
 	{
+		URRMoveset* Moveset = MakeMoveset(StepMontages, Damages);
+		Combat->SetMoveset(Moveset);
+		return Moveset;
+	}
+
+	URRMoveset* FCombatTestScene::MakeMoveset(const TArray<UAnimMontage*>& StepMontages, const TArray<float>& Damages)
+	{
 		check(StepMontages.Num() == Damages.Num());
 		URRMoveset* Moveset = NewObject<URRMoveset>(GetTransientPackage());
 		TestObjects.Emplace(Moveset);
@@ -292,7 +306,6 @@ namespace RRCombatTest
 			Attack.Montage = StepMontages[Step];
 			Attack.Damage = Damages[Step];
 		}
-		Combat->SetMoveset(Moveset);
 		return Moveset;
 	}
 
@@ -4878,6 +4891,1038 @@ namespace RRCombatTest
 		Swing(TEXT("Slag 2, meteen erna"), RepeatedNotify == ERepeatedNotify::BeginsPerInstance);
 		Scene.TickSeconds(0.5f);
 		Swing(TEXT("Slag 3, een halve seconde later van dezelfde plek"), true);
+
+		return true;
+	}
+
+	namespace
+	{
+		/** Een vijand in een scenario, met zijn luisteraars en de afstelling die hij gebruikt. */
+		struct FEnemyTestEnemy
+		{
+			ARREnemyCharacter* Character = nullptr;
+			URRCombatComponent* Combat = nullptr;
+			URREnemyBrainComponent* Brain = nullptr;
+			URREnemyBrainTestListener* States = nullptr;
+			URRCombatTestListener* Events = nullptr;
+			/** Hoort bij het brein: een wijziging telt meteen. */
+			FRREnemyTuning* Tuning = nullptr;
+
+			ERREnemyState GetState() const { return Brain->GetState(); }
+			bool IsWarningVisible() const { return Character->GetAttackWarning()->IsVisible(); }
+			/** Het tijdstip van de laatste wissel naar State, of -1. */
+			double GetLastEntered(ERREnemyState State) const
+			{
+				const int32 Index = States->StateChanges.FindLastByPredicate([State](const URREnemyBrainTestListener::FStateChange& Change) { return Change.NewState == State; });
+				return Index == INDEX_NONE ? -1.0 : States->StateChanges[Index].Time;
+			}
+		};
+
+		/** Een wachttijd die in geen enkel scenario verstrijkt. */
+		constexpr float EnemyTestNever = 1000.f;
+
+		constexpr float EnemyTestDamage = 7.f;
+
+		/**
+		 * De speler op de oorsprong, zonder eigen reactiemontages, en vijanden van de C++-klasse met de mesh en de Animation
+		 * Blueprint van de game. Hun moveset heeft één slag, met een raakvenster vanaf HitWindowStart.
+		 */
+		struct FEnemyTestScene
+		{
+			static constexpr float HitWindowStart = 0.3f;
+
+			FCombatTestScene Scene;
+			UAnimMontage* AttackMontage = nullptr;
+			URRMoveset* EnemyMoveset = nullptr;
+			URRAttackTokenSubsystem* Tokens = nullptr;
+			URRHealthComponent* PlayerHealth = nullptr;
+
+			bool Setup(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+			{
+				if (!Scene.Setup(Test, CharacterClassPath))
+				{
+					return false;
+				}
+				AttackMontage = Scene.MakeAttackMontage();
+				Tokens = Scene.TestWorld.GetWorld().GetSubsystem<URRAttackTokenSubsystem>();
+				PlayerHealth = Scene.Player->GetHealthComponent();
+				const FMapProperty* Reactions = FindFProperty<FMapProperty>(URRCombatComponent::StaticClass(), TEXT("HitReactionMontages"));
+				if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), AttackMontage) || !Test.TestNotNull(TEXT("De wereld heeft een aanvalsmanager"), Tokens)
+					|| !Test.TestNotNull(TEXT("De speler heeft levenspunten"), PlayerHealth) || !Test.TestNotNull(TEXT("Het combat-component heeft reactiemontages"), Reactions))
+				{
+					return false;
+				}
+				// Een reactie met root motion zou de speler verplaatsen, en de afstanden in de scenario's mee.
+				Reactions->ContainerPtrToValuePtr<FReactionMontages>(Scene.Combat)->Reset();
+				Scene.AddHitWindow(*AttackMontage, HitWindowStart, GetBlendOutStart(*AttackMontage), HitTestSocket, HitTestRadius);
+				EnemyMoveset = Scene.MakeMoveset({AttackMontage}, {EnemyTestDamage});
+				return true;
+			}
+
+			/** Elke vijand mag altijd meteen een token krijgen zolang er een vrij is. */
+			void RemoveTokenDelays()
+			{
+				FRRAttackTokenSettings Settings;
+				Settings.MinTimeBetweenGrants = 0.f;
+				Settings.HolderCooldown = 0.f;
+				Tokens->SetSettings(Settings);
+			}
+
+			/**
+			 * Een vijand op Location2D, kijkend langs +X, die met AttackInterval tussen zijn aanvallen de speler als doelwit heeft.
+			 * Zonder bTargetPlayer kiest het brein zelf zijn doelwit. Seed bepaalt zijn looprichting op de ring en zijn wachttijden.
+			 */
+			bool SpawnEnemy(FAutomationTestBase& Test, const FVector2D& Location2D, float AttackInterval, FEnemyTestEnemy& Out, bool bTargetPlayer = true, int32 Seed = 1)
+			{
+				// Altijd van het personage met de Animation Blueprint, ook als de speler op UAF draait.
+				UClass* AppearanceClass = LoadClass<ARRPlayerCharacter>(nullptr, PlayerCharacterClassPath);
+				const FTransform Transform(FVector(Location2D.X, Location2D.Y, Scene.Player->GetActorLocation().Z));
+				Out.Character = Scene.TestWorld.GetWorld().SpawnActorDeferred<ARREnemyCharacter>(ARREnemyCharacter::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (!Test.TestNotNull(TEXT("De Blueprint van het spelerspersonage laadt"), AppearanceClass) || !Test.TestNotNull(TEXT("De vijand spawnt"), Out.Character))
+				{
+					return false;
+				}
+				USkeletalMeshComponent* Appearance = AppearanceClass->GetDefaultObject<ARRPlayerCharacter>()->GetMesh();
+				Out.Character->GetMesh()->SetSkeletalMeshAsset(Appearance->GetSkeletalMeshAsset());
+				Out.Character->GetMesh()->SetAnimInstanceClass(Appearance->GetAnimClass());
+				Out.Combat = Out.Character->GetCombat();
+				Out.Brain = Out.Character->GetBrain();
+				Out.Combat->SetMoveset(EnemyMoveset);
+
+				const FStructProperty* TuningProperty = FindFProperty<FStructProperty>(URREnemyBrainComponent::StaticClass(), TEXT("Tuning"));
+				const FIntProperty* SeedProperty = FindFProperty<FIntProperty>(URREnemyBrainComponent::StaticClass(), TEXT("RandomSeed"));
+				if (!Test.TestNotNull(TEXT("Het brein heeft een afstelling"), TuningProperty) || !Test.TestNotNull(TEXT("Het brein heeft een zaadje"), SeedProperty))
+				{
+					return false;
+				}
+				Out.Tuning = TuningProperty->ContainerPtrToValuePtr<FRREnemyTuning>(Out.Brain);
+				Out.Tuning->MinAttackInterval = AttackInterval;
+				Out.Tuning->MaxAttackInterval = AttackInterval;
+				SeedProperty->SetPropertyValue_InContainer(Out.Brain, Seed);
+
+				Out.States = NewObject<URREnemyBrainTestListener>(GetTransientPackage());
+				Out.Events = NewObject<URRCombatTestListener>(GetTransientPackage());
+				Scene.TestObjects.Emplace(Out.States);
+				Scene.TestObjects.Emplace(Out.Events);
+				Out.States->Listen(*Out.Brain);
+				Out.Events->Listen(*Out.Combat);
+
+				Out.Character->FinishSpawning(Transform);
+				if (bTargetPlayer)
+				{
+					Out.Brain->SetTarget(Scene.Player);
+				}
+				return true;
+			}
+
+			double GetNow() const { return Scene.TestWorld.GetWorld().GetTimeSeconds(); }
+
+			double GetDistance(const FEnemyTestEnemy& Enemy) const { return FVector::Dist2D(Enemy.Character->GetActorLocation(), Scene.Player->GetActorLocation()); }
+
+			bool TickUntilState(const FEnemyTestEnemy& Enemy, ERREnemyState State, int32 MaxFrames = MaxAttackFrames)
+			{
+				return Scene.TickUntil([&Enemy, State] { return Enemy.GetState() == State; }, MaxFrames);
+			}
+
+			/** Zet de speler op Distance cm van de vijand, in de richting waarin hij nu al staat. */
+			void MovePlayerToDistance(const FEnemyTestEnemy& Enemy, double Distance)
+			{
+				const FVector EnemyLocation = Enemy.Character->GetActorLocation();
+				const FVector Direction = (Scene.Player->GetActorLocation() - EnemyLocation).GetSafeNormal2D();
+				FVector Location = EnemyLocation + Direction * Distance;
+				Location.Z = Scene.Player->GetActorLocation().Z;
+				Scene.Player->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+			}
+
+			/** Een slag van de speler op de vijand, van de speler weg. */
+			bool HitEnemy(const FEnemyTestEnemy& Enemy, float Damage)
+			{
+				FRRHitInfo Hit;
+				Hit.Instigator = Scene.Player;
+				Hit.Damage = Damage;
+				Hit.StrikeDirection = (Enemy.Character->GetActorLocation() - Scene.Player->GetActorLocation()).GetSafeNormal2D();
+				Hit.HitLocation = Enemy.Character->GetActorLocation();
+				return Enemy.Character->ReceiveHit(Hit);
+			}
+
+			/** De vijand heeft zijn beurt teruggegeven: geen token, geen countervenster, geen waarschuwing. */
+			void TestTurnGivenUp(FAutomationTestBase& Test, const TCHAR* What, const FEnemyTestEnemy& Enemy)
+			{
+				Test.TestFalse(*FString::Printf(TEXT("%s: de vijand heeft geen token meer"), What), Tokens->HasToken(Enemy.Character));
+				Test.TestFalse(*FString::Printf(TEXT("%s: het countervenster is dicht"), What), Enemy.Combat->IsCounterWindowOpen());
+				Test.TestFalse(*FString::Printf(TEXT("%s: de waarschuwing is weg"), What), Enemy.IsWarningVisible());
+			}
+		};
+	}
+
+	bool EnemyEngagesAndHoldsRing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Near;
+		FEnemyTestEnemy Far;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(0.0, 1100.0), EnemyTestNever, Near) || !Fight.SpawnEnemy(Test, FVector2D(1500.0, 0.0), EnemyTestNever, Far))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		const FVector FarStart = Far.Character->GetActorLocation();
+		Test.TestNotNull(TEXT("De vijand krijgt vanzelf een AI-controller"), Cast<AAIController>(Near.Character->GetController()));
+		Test.TestEqual(TEXT("Een vijand begint in Idle"), Near.GetState(), ERREnemyState::Idle);
+		Test.TestEqual(TEXT("Zijn capsule houdt de camera van de speler niet tegen"), Near.Character->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Camera), ECR_Ignore);
+		Test.TestEqual(TEXT("Zijn mesh houdt de camera van de speler niet tegen"), Near.Character->GetMesh()->GetCollisionResponseToChannel(ECC_Camera), ECR_Ignore);
+
+		Scene.TickSeconds(1.f);
+		Test.TestEqual(TEXT("Binnen EngageDistance nadert de vijand"), Near.GetState(), ERREnemyState::Approach);
+		Test.TestEqual(TEXT("Hij nadert met 300 cm/s"), Near.Character->GetVelocity().Size2D(), 300.0, 5.0);
+		Test.TestTrue(TEXT("Hij loopt recht naar de speler"), FMath::Abs(Near.Character->GetActorLocation().X) < 1.0 && Near.Character->GetVelocity().Y < 0.0);
+		if (!Test.TestTrue(TEXT("De vijand komt op de ring"), Fight.TickUntilState(Near, ERREnemyState::Circle)))
+		{
+			return false;
+		}
+		const double Radius = Near.Tuning->CircleRadius;
+		const double Tolerance = Near.Tuning->CircleTolerance;
+		Test.TestEqual(TEXT("Hij cirkelt vanaf de ring plus de speling"), Fight.GetDistance(Near), Radius + Tolerance, 6.0);
+
+		// Even tot rust laten komen, en dan drie seconden meten.
+		Scene.TickSeconds(1.f);
+		double Closest = UE_BIG_NUMBER;
+		double Farthest = 0.0;
+		double Walked = 0.0;
+		double WorstFacing = 1.0;
+		constexpr int32 MeasureFrames = 180;
+		for (int32 Frame = 0; Frame < MeasureFrames; ++Frame)
+		{
+			const FVector Before = Near.Character->GetActorLocation();
+			Scene.TestWorld.Tick(1, FrameTime);
+			Walked += FVector::Dist2D(Before, Near.Character->GetActorLocation());
+			Closest = FMath::Min(Closest, Fight.GetDistance(Near));
+			Farthest = FMath::Max(Farthest, Fight.GetDistance(Near));
+			WorstFacing = FMath::Min(WorstFacing, FVector::DotProduct(Near.Character->GetVelocity().GetSafeNormal2D(), Near.Character->GetActorForwardVector()));
+		}
+		Test.AddInfo(FString::Printf(TEXT("Op de ring: afstand %.0f tot %.0f cm, %.0f cm gelopen in 3 s."), Closest, Farthest, Walked));
+		Test.TestTrue(TEXT("De vijand houdt de ring"), Closest > Radius - Tolerance && Farthest < Radius + Tolerance);
+		Test.TestEqual(TEXT("Hij loopt traag rond de speler"), Walked / (MeasureFrames * FrameTime), 300.0 * Near.Tuning->StrafeInputScale, 15.0);
+		Test.TestTrue(TEXT("Hij kijkt in zijn looprichting"), WorstFacing > 0.95);
+		Test.TestEqual(TEXT("De wissels van toestand"), Near.States->DescribeStateChanges(), FString(TEXT("Idle>Approach Approach>Circle")));
+
+		Test.TestEqual(TEXT("Van 1500 cm blijft een vijand in Idle"), Far.GetState(), ERREnemyState::Idle);
+		Test.TestTrue(TEXT("Hij staat stil"), FVector::Dist2D(FarStart, Far.Character->GetActorLocation()) < 1.0);
+
+		// Eenmaal betrokken komt de vijand achter de speler aan, ook van voorbij EngageDistance.
+		Fight.MovePlayerToDistance(Near, Near.Tuning->EngageDistance + 500.0);
+		Scene.TickSeconds(1.f);
+		Test.TestEqual(TEXT("Loopt de speler weg, dan nadert de vijand opnieuw"), Near.GetState(), ERREnemyState::Approach);
+		Test.TestTrue(TEXT("Hij komt echt dichterbij"), Fight.GetDistance(Near) < Near.Tuning->EngageDistance + 300.0);
+
+		return true;
+	}
+
+	bool EnemyKeepsWaitingWhileChasing(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		constexpr float Interval = 1.f;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), Interval, Enemy))
+		{
+			return false;
+		}
+		if (!Test.TestTrue(TEXT("De vijand komt op de ring"), Fight.TickUntilState(Enemy, ERREnemyState::Circle, 10)))
+		{
+			return false;
+		}
+		const double WaitStart = Fight.GetNow();
+
+		// Tussen de twee grenzen blijft hij cirkelen.
+		Fight.MovePlayerToDistance(Enemy, Enemy.Tuning->CircleRadius + 1.5 * Enemy.Tuning->CircleTolerance);
+		Fight.Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestEqual(TEXT("Net buiten de ring blijft de vijand cirkelen"), Enemy.GetState(), ERREnemyState::Circle);
+
+		Fight.MovePlayerToDistance(Enemy, 700.0);
+		Fight.Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestEqual(TEXT("Verder weg gaat hij er weer op af"), Enemy.GetState(), ERREnemyState::Approach);
+		if (!Test.TestTrue(TEXT("Hij haalt de speler in"), Fight.TickUntilState(Enemy, ERREnemyState::Circle)))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De wachttijd is intussen om"), Fight.GetNow() - WaitStart > Interval);
+		Fight.Scene.TestWorld.Tick(2, FrameTime);
+		Test.TestEqual(TEXT("De wachttijd liep door tijdens het naderen: hij kondigt meteen aan"), Enemy.GetState(), ERREnemyState::Telegraph);
+
+		return true;
+	}
+
+	bool EnemiesTakeTurns(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemies[2];
+		constexpr float Interval = 0.2f;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), Interval, Enemies[0]) || !Fight.SpawnEnemy(Test, FVector2D(-350.0, 0.0), Interval, Enemies[1]))
+		{
+			return false;
+		}
+
+		const auto IsBusy = [](const FEnemyTestEnemy& Enemy) { return Enemy.GetState() == ERREnemyState::Telegraph || Enemy.GetState() == ERREnemyState::Attack; };
+		int32 MostBusy = 0;
+		bool bTokensMatch = true;
+		const bool bBothHadATurn = Fight.Scene.TickUntil([&] {
+			const int32 NumBusy = (IsBusy(Enemies[0]) ? 1 : 0) + (IsBusy(Enemies[1]) ? 1 : 0);
+			MostBusy = FMath::Max(MostBusy, NumBusy);
+			bTokensMatch &= NumBusy == Fight.Tokens->GetNumTokensHeld();
+			return Enemies[0].States->CountEntered(ERREnemyState::Recover) > 0 && Enemies[1].States->CountEntered(ERREnemyState::Recover) > 0; });
+
+		Test.AddInfo(FString::Printf(TEXT("Beide vijanden hadden hun beurt na %.1f s."), Fight.GetNow()));
+		Test.TestTrue(TEXT("Beide vijanden komen aan de beurt"), bBothHadATurn);
+		Test.TestEqual(TEXT("Er is nooit meer dan één vijand aan het aankondigen of aanvallen"), MostBusy, 1);
+		Test.TestTrue(TEXT("Wie bezig is, heeft een token, en verder niemand"), bTokensMatch);
+		Test.TestEqual(TEXT("De ene krijgt geen tweede beurt voor de andere er een had"), Enemies[0].States->CountEntered(ERREnemyState::Telegraph) + Enemies[1].States->CountEntered(ERREnemyState::Telegraph), 2);
+
+		return true;
+	}
+
+	bool EnemyWarningFollowsCounterWindow(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		const UWidgetComponent* Warning = Enemy.Character->GetAttackWarning();
+		Test.TestFalse(TEXT("De waarschuwing is onzichtbaar tot de vijand aankondigt"), Enemy.IsWarningVisible());
+		Test.TestEqual(TEXT("De waarschuwing staat in schermruimte"), Warning->GetWidgetSpace(), EWidgetSpace::Screen);
+		Test.TestEqual(TEXT("De waarschuwing botst niet"), Warning->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		Test.TestTrue(TEXT("De waarschuwing hangt boven zijn hoofd"), Warning->GetComponentLocation().Z > Enemy.Character->GetActorLocation().Z + Enemy.Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+
+		// Elke frame: zichtbaar is precies counterbaar, en dat is van de aankondiging tot het raakvenster.
+		const UAnimInstance* AnimInstance = Enemy.Character->GetMesh()->GetAnimInstance();
+		int32 Mismatches = 0;
+		int32 WrongFrames = 0;
+		bool bHitWindowSeen = false;
+		float ClosePosition = -1.f;
+		const bool bRecovered = Fight.Scene.TickUntil([&] {
+			const ERREnemyState State = Enemy.GetState();
+			bHitWindowSeen |= Enemy.Combat->IsHitWindowOpen();
+			const bool bExpectOpen = State == ERREnemyState::Telegraph || (State == ERREnemyState::Attack && !bHitWindowSeen);
+			Mismatches += Enemy.IsWarningVisible() != Enemy.Combat->IsCounterWindowOpen() ? 1 : 0;
+			WrongFrames += Enemy.IsWarningVisible() != bExpectOpen ? 1 : 0;
+			if (ClosePosition < 0.f && State == ERREnemyState::Attack && !Enemy.IsWarningVisible())
+			{
+				ClosePosition = AnimInstance->Montage_GetPosition(Fight.AttackMontage);
+			}
+			return State == ERREnemyState::Recover; });
+		if (!Test.TestTrue(TEXT("De vijand kondigt aan, valt aan en is klaar"), bRecovered))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De waarschuwing en het countervenster zijn altijd samen open"), Mismatches, 0);
+		Test.TestEqual(TEXT("De waarschuwing staat er van het begin van Telegraph tot het raakvenster opent"), WrongFrames, 0);
+		Test.TestEqual(TEXT("Ze verdwijnt midden in de aanval, als het raakvenster opent"), ClosePosition, FEnemyTestScene::HitWindowStart, 3.f * FrameTime);
+		Test.TestTrue(TEXT("Het countervenster ging één keer open en één keer dicht"), Enemy.Events->CounterWindowChanges == TArray<bool>({true, false}));
+		Test.TestEqual(TEXT("De aankondiging duurt TelegraphDuration"), Enemy.GetLastEntered(ERREnemyState::Attack) - Enemy.GetLastEntered(ERREnemyState::Telegraph), static_cast<double>(Enemy.Tuning->TelegraphDuration), 2.0 * FrameTime);
+
+		return true;
+	}
+
+	bool EnemyAttackHitsPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		constexpr float Interval = 0.5f;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(0.0, 380.0), Interval, Enemy))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Fight.RemoveTokenDelays();
+		URRCombatTestListener* PlayerEvents = NewObject<URRCombatTestListener>(GetTransientPackage());
+		Scene.TestObjects.Emplace(PlayerEvents);
+		PlayerEvents->Listen(*Scene.Combat);
+		const float FullHealth = Fight.PlayerHealth->GetHealth();
+
+		// Hoe ver (graden) de vijand naast de speler kijkt.
+		const auto GetFacingError = [&] { return RRCombatTargeting::ComputeHorizontalAngle(Enemy.Character->GetActorLocation(), Enemy.Character->GetActorForwardVector(), Scene.Player->GetActorLocation()); };
+		if (!Test.TestTrue(TEXT("De vijand kondigt een aanval aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De wachttijd begint op de ring"), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Circle), static_cast<double>(Interval), 2.0 * FrameTime);
+		Test.TestTrue(TEXT("Hij heeft een token"), Fight.Tokens->HasToken(Enemy.Character));
+		Test.TestTrue(TEXT("Bij het begin van de aankondiging kijkt hij nog opzij"), GetFacingError() > 30.0);
+		Scene.TickSeconds(0.2f);
+		const FVector TelegraphLocation = Enemy.Character->GetActorLocation();
+		Scene.TickSeconds(0.3f);
+		Test.TestEqual(TEXT("Hij kondigt nog aan"), Enemy.GetState(), ERREnemyState::Telegraph);
+		Test.TestTrue(TEXT("Tijdens de aankondiging staat hij stil"), FVector::Dist2D(TelegraphLocation, Enemy.Character->GetActorLocation()) < 1.0);
+		Test.TestTrue(TEXT("Aan het einde van de aankondiging kijkt hij naar de speler"), GetFacingError() < 1.0);
+
+		if (!Test.TestTrue(TEXT("De aanval begint"), Fight.TickUntilState(Enemy, ERREnemyState::Attack)))
+		{
+			return false;
+		}
+		Test.TestTrue(TEXT("De speler is het doelwit van de aanval"), Enemy.Combat->GetCurrentTarget() == Scene.Player);
+		Test.TestTrue(TEXT("Tijdens de aanval heeft hij zijn token nog"), Fight.Tokens->HasToken(Enemy.Character));
+		if (!Test.TestTrue(TEXT("De aanval loopt af"), Fight.TickUntilState(Enemy, ERREnemyState::Recover)))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("De speler verliest de schade van één slag"), Fight.PlayerHealth->GetHealth(), FullHealth - EnemyTestDamage);
+		if (Test.TestEqual(TEXT("De speler kreeg één treffer"), PlayerEvents->Hits.Num(), 1))
+		{
+			Test.TestTrue(TEXT("De treffer kwam van de vijand"), PlayerEvents->Hits[0].Instigator.Get() == Enemy.Character);
+		}
+		Fight.TestTurnGivenUp(Test, TEXT("Na de aanval"), Enemy);
+
+		// In Recover gaat hij terug naar de ring; daarna begint een nieuwe wachttijd.
+		const double AttackDistance = Fight.GetDistance(Enemy);
+		if (!Test.TestTrue(TEXT("Na Recover cirkelt hij weer"), Fight.TickUntilState(Enemy, ERREnemyState::Circle)))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Recover duurt RecoverDuration"), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Recover), static_cast<double>(Enemy.Tuning->RecoverDuration), 2.0 * FrameTime);
+		Test.TestTrue(TEXT("In Recover loopt hij terug naar de ring"), Fight.GetDistance(Enemy) > AttackDistance + 100.0);
+		Test.TestEqual(TEXT("De wissels van toestand"), Enemy.States->DescribeStateChanges(), FString(TEXT("Idle>Approach Approach>Circle Circle>Telegraph Telegraph>Attack Attack>Recover Recover>Circle")));
+		Test.TestTrue(TEXT("Hij kondigt een tweede aanval aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph));
+		Test.TestEqual(TEXT("Dat is na een nieuwe wachttijd op de ring"), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Circle), static_cast<double>(Interval), 2.0 * FrameTime);
+
+		return true;
+	}
+
+	bool EnemyHitGivesUpTurn(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		constexpr float Interval = 0.5f;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), Interval, Enemy))
+		{
+			return false;
+		}
+		Fight.RemoveTokenDelays();
+		const float FullHealth = Fight.PlayerHealth->GetHealth();
+
+		// Eerst tijdens de aankondiging, daarna tijdens de aanval, voor zijn raakvenster opent.
+		for (const ERREnemyState HitState : {ERREnemyState::Telegraph, ERREnemyState::Attack})
+		{
+			const FString Name = StaticEnum<ERREnemyState>()->GetNameStringByValue(static_cast<int64>(HitState));
+			if (!Test.TestTrue(*FString::Printf(TEXT("De vijand komt in %s"), *Name), Fight.TickUntilState(Enemy, HitState)))
+			{
+				return false;
+			}
+			Fight.Scene.TestWorld.Tick(5, FrameTime);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de waarschuwing staat er"), *Name), Enemy.IsWarningVisible());
+			Test.TestTrue(*FString::Printf(TEXT("%s: de slag op de vijand komt aan"), *Name), Fight.HitEnemy(Enemy, 5.f));
+			Test.TestEqual(*FString::Printf(TEXT("%s: de vijand is Staggered"), *Name), Enemy.GetState(), ERREnemyState::Staggered);
+			Fight.TestTurnGivenUp(Test, *Name, Enemy);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de vijand is nog een doelwit"), *Name), Enemy.Character->CanBeTargetedBy(*Fight.Scene.Player), true);
+
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: als hij weer vrij is, cirkelt hij"), *Name), Fight.TickUntilState(Enemy, ERREnemyState::Circle, 60)))
+			{
+				return false;
+			}
+			Test.TestEqual(*FString::Printf(TEXT("%s: zijn combat-component is dan vrij"), *Name), Enemy.Combat->GetCombatState(), ERRCombatState::Free);
+			Test.TestTrue(*FString::Printf(TEXT("%s: hij kondigt later opnieuw aan"), *Name), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph));
+			Test.TestEqual(*FString::Printf(TEXT("%s: dat is na een nieuwe wachttijd"), *Name), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Circle), static_cast<double>(Interval), 2.0 * FrameTime);
+		}
+		Test.TestEqual(TEXT("Geen van beide aanvallen raakte de speler"), Fight.PlayerHealth->GetHealth(), FullHealth);
+
+		return true;
+	}
+
+	bool EnemyDefeatFreesToken(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Fight.RemoveTokenDelays();
+		const FFloatProperty* LifeSpanProperty = FindFProperty<FFloatProperty>(ARREnemyCharacter::StaticClass(), TEXT("DefeatedLifeSpan"));
+		if (!Test.TestNotNull(TEXT("De vijand heeft DefeatedLifeSpan"), LifeSpanProperty))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("Een verslagen vijand verdwijnt standaard na 5 s"), LifeSpanProperty->GetPropertyValue_InContainer(Enemy.Character), 5.f);
+		constexpr float LifeSpan = 1.f;
+		LifeSpanProperty->SetPropertyValue_InContainer(Enemy.Character, LifeSpan);
+
+		// Verslagen tijdens de aankondiging.
+		if (!Test.TestTrue(TEXT("De vijand kondigt aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+		const UCapsuleComponent* Capsule = Enemy.Character->GetCapsuleComponent();
+		Test.TestEqual(TEXT("Een vijand die rechtstaat, houdt pawns tegen"), Capsule->GetCollisionResponseToChannel(ECC_Pawn), ECR_Block);
+		Test.TestTrue(TEXT("De laatste slag komt aan"), Fight.HitEnemy(Enemy, 1000.f));
+		Test.TestEqual(TEXT("De vijand is Defeated"), Enemy.GetState(), ERREnemyState::Defeated);
+		Test.TestFalse(TEXT("Zijn brein tikt niet meer"), Enemy.Brain->IsComponentTickEnabled());
+		Fight.TestTurnGivenUp(Test, TEXT("Verslagen"), Enemy);
+		Test.TestEqual(TEXT("Zijn capsule laat pawns door"), Capsule->GetCollisionResponseToChannel(ECC_Pawn), ECR_Ignore);
+		Test.TestFalse(TEXT("Hij is geen doelwit meer"), Enemy.Character->CanBeTargetedBy(*Scene.Player));
+		Test.TestFalse(TEXT("Een slag op een verslagen vijand komt niet aan"), Fight.HitEnemy(Enemy, 1.f));
+
+		const FVector DefeatLocation = Enemy.Character->GetActorLocation();
+		Scene.TickSeconds(LifeSpan - 0.1f);
+		Test.TestEqual(TEXT("Hij blijft Defeated"), Enemy.GetState(), ERREnemyState::Defeated);
+		Test.TestEqual(TEXT("Hij blijft op de vloer liggen"), Enemy.Character->GetActorLocation(), DefeatLocation, 5.f);
+		Enemy.Combat->Revive();
+		Fight.HitEnemy(Enemy, 1.f);
+		Test.TestEqual(TEXT("Ook als zijn combat-component weer rechtstaat en geraakt wordt, blijft het brein Defeated"), Enemy.GetState(), ERREnemyState::Defeated);
+		const TWeakObjectPtr<ARREnemyCharacter> Weak(Enemy.Character);
+		Test.TestTrue(TEXT("Voor DefeatedLifeSpan is hij er nog"), Weak.IsValid());
+		Scene.TickSeconds(0.2f);
+		Test.TestFalse(TEXT("Na DefeatedLifeSpan is hij weg"), Weak.IsValid());
+
+		// Vernietigd tijdens de aankondiging: de volgende vijand krijgt het token.
+		FEnemyTestEnemy Destroyed;
+		if (!Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Destroyed) || !Test.TestTrue(TEXT("De tweede vijand kondigt aan"), Fight.TickUntilState(Destroyed, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+		Destroyed.Character->Destroy();
+		Test.TestEqual(TEXT("Een vernietigde vijand houdt geen token vast"), Fight.Tokens->GetNumTokensHeld(), 0);
+		FEnemyTestEnemy Next;
+		if (!Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Next) || !Test.TestTrue(TEXT("De derde vijand krijgt het token"), Fight.TickUntilState(Next, ERREnemyState::Telegraph, 60)))
+		{
+			return false;
+		}
+
+		// Verdwijnt alleen het brein, dan bestaat de houder nog: alleen EndPlay geeft het token dan terug.
+		Next.Brain->DestroyComponent();
+		Fight.TestTurnGivenUp(Test, TEXT("Zonder brein"), Next);
+
+		return true;
+	}
+
+	bool EnemyStandsStillWhenAttacked(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Attacked;
+		FEnemyTestEnemy Other;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), EnemyTestNever, Attacked) || !Fight.SpawnEnemy(Test, FVector2D(-350.0, 0.0), EnemyTestNever, Other))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+
+		// De slag van de speler raakt niets: alleen de aanval zelf mag de vijand laten stilstaan.
+		Scene.UseMoveset({Scene.MakeAttackMontage()});
+		Scene.TickSeconds(0.5f);
+		Test.TestTrue(TEXT("De vijand cirkelt"), Attacked.GetState() == ERREnemyState::Circle && Attacked.Character->GetVelocity().Size2D() > 50.0);
+		PushStick(Scene, (Attacked.Character->GetActorLocation() - Scene.Player->GetActorLocation()).GetSafeNormal2D());
+		if (!Test.TestTrue(TEXT("De aanval van de speler start"), Scene.Combat->TryAttack()) || !Test.TestTrue(TEXT("De vijand is het doelwit"), Scene.Combat->GetCurrentTarget() == Attacked.Character))
+		{
+			return false;
+		}
+
+		// Een paar frames om te remmen; daarna staat hij stil tot de aanval voorbij is.
+		Scene.TestWorld.Tick(10, FrameTime);
+		const FVector AttackedLocation = Attacked.Character->GetActorLocation();
+		const FVector OtherLocation = Other.Character->GetActorLocation();
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+		Test.TestTrue(TEXT("De vijand die aangevallen wordt, beweegt niet"), FVector::Dist2D(AttackedLocation, Attacked.Character->GetActorLocation()) < 1.0);
+		Test.TestTrue(TEXT("De andere vijand beweegt wel"), FVector::Dist2D(OtherLocation, Other.Character->GetActorLocation()) > 30.0);
+		Scene.TickSeconds(0.5f);
+		Test.TestTrue(TEXT("Na de aanval beweegt hij weer"), FVector::Dist2D(AttackedLocation, Attacked.Character->GetActorLocation()) > 30.0);
+
+		return true;
+	}
+
+	bool EnemyTeamRule(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		// Ver van de speler. Het brein heeft geen doelwit en doet niets: de test laat het combat-component zelf aanvallen.
+		const FVector2D Origin(0.0, 2000.0);
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, Origin, EnemyTestNever, Enemy, false))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Scene.TestWorld.Tick(5, FrameTime);
+		UAnimInstance* AnimInstance = Enemy.Character->GetMesh()->GetAnimInstance();
+		const FTransform Start = Enemy.Character->GetActorTransform();
+
+		const auto SpawnTarget = [&Scene, &Origin](const FVector2D& Offset, ERRCombatTeam Team) {
+			ARRTestCombatTarget* Target = Scene.SpawnAt<ARRTestCombatTarget>(Origin + Offset);
+			Target->Team = Team;
+			return Target;
+		};
+		const auto TestTarget = [&](const TCHAR* What, const AActor* Expected) {
+			if (Test.TestTrue(*FString::Printf(TEXT("%s: de aanval start"), What), Enemy.Combat->TryAttack()))
+			{
+				const AActor* Chosen = Enemy.Combat->GetCurrentTarget();
+				Test.TestTrue(*FString::Printf(TEXT("%s (gekozen: %s)"), What, *GetNameSafe(Chosen)), Chosen == Expected);
+				AnimInstance->Montage_Stop(0.f, Fight.AttackMontage);
+			}
+		};
+
+		// De doelkeuze: het verste doelwit is van het team van de speler.
+		ARRTestCombatTarget* Neutral = SpawnTarget(FVector2D(0.0, -200.0), ERRCombatTeam::None);
+		ARRTestCombatTarget* Ally = SpawnTarget(FVector2D(-250.0, 0.0), ERRCombatTeam::Enemy);
+		ARRTestCombatTarget* Victim = SpawnTarget(FVector2D(450.0, 0.0), ERRCombatTeam::Player);
+		TestTarget(TEXT("De vijand kiest het team van de speler, niet een dichtere vijand of een doelwit zonder team"), Victim);
+		Victim->bTargetable = false;
+		TestTarget(TEXT("Zonder doelwit van het team van de speler kiest hij niemand"), nullptr);
+		Victim->bTargetable = true;
+		Neutral->Team = ERRCombatTeam::Player;
+		TestTarget(TEXT("Was het dichtste doelwit van het team van de speler, dan koos hij dat"), Neutral);
+
+		// De sweep: beide andere doelwitten staan naast het slachtoffer in de baan van de vuist, zoals in TeamRuleSweep.
+		Neutral->Team = ERRCombatTeam::None;
+		Victim->SetActorLocation(Start.GetLocation() + FVector(300.0, 0.0, 0.0));
+		Neutral->SetActorLocation(Start.GetLocation() + FVector(300.0, 35.0, 0.0));
+		Ally->SetActorLocation(Start.GetLocation() + FVector(300.0, 35.0, 0.0));
+		const auto Swing = [&](const TCHAR* What) {
+			Enemy.Character->SetActorTransform(Start, false, nullptr, ETeleportType::TeleportPhysics);
+			Enemy.Character->GetCharacterMovement()->StopMovementImmediately();
+			Scene.TickSeconds(0.5f);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de slag start"), What), Enemy.Combat->TryAttack());
+			Test.TestTrue(*FString::Printf(TEXT("%s: de slag loopt af"), What), Scene.TickUntil([&Enemy] { return Enemy.Combat->GetCombatState() == ERRCombatState::Free; }));
+		};
+		Swing(TEXT("Slag 1"));
+		Test.TestEqual(TEXT("Het slachtoffer krijgt één treffer"), Victim->ReceivedHits.Num(), 1);
+		Test.TestEqual(TEXT("Een andere vijand in de baan van de vuist krijgt niets"), Ally->ReceivedHits.Num(), 0);
+		Test.TestEqual(TEXT("Een doelwit zonder team in de baan van de vuist krijgt niets"), Neutral->ReceivedHits.Num(), 0);
+
+		// Ze stonden echt in de baan: van het team van de speler krijgen ze de slag wel.
+		Ally->Team = ERRCombatTeam::Player;
+		Neutral->Team = ERRCombatTeam::Player;
+		Swing(TEXT("Slag 2"));
+		Test.TestEqual(TEXT("Met het team van de speler krijgt de eerste een treffer"), Ally->ReceivedHits.Num(), 1);
+		Test.TestEqual(TEXT("Met het team van de speler krijgt de tweede een treffer"), Neutral->ReceivedHits.Num(), 1);
+		Test.TestEqual(TEXT("Zonder doelwit blijft het brein in Idle"), Enemy.States->DescribeStateChanges(), FString());
+
+		// Wie de vijand zelf mag aanvallen.
+		Test.TestEqual(TEXT("Een vijand is van het team Enemy"), RRCombatTeams::GetTeamOf(*Enemy.Character), ERRCombatTeam::Enemy);
+		Test.TestTrue(TEXT("De speler mag een vijand kiezen"), Enemy.Character->CanBeTargetedBy(*Scene.Player));
+		Ally->Team = ERRCombatTeam::Enemy;
+		Test.TestFalse(TEXT("Een vijand mag een andere vijand niet kiezen"), Enemy.Character->CanBeTargetedBy(*Ally));
+
+		return true;
+	}
+
+	bool EnemyRetriesRefusedToken(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		constexpr float Interval = 0.5f;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), Interval, Enemy))
+		{
+			return false;
+		}
+		Enemy.Tuning->TokenRetryInterval = 0.6f;
+		FRRAttackTokenSettings Settings;
+		Settings.MaxTokens = 0;
+		Fight.Tokens->SetSettings(Settings);
+		if (!Test.TestTrue(TEXT("De vijand komt op de ring"), Fight.TickUntilState(Enemy, ERREnemyState::Circle, 10)))
+		{
+			return false;
+		}
+
+		// De eerste aanvraag, na de wachttijd, wordt geweigerd. Kort daarna komt er een token vrij.
+		Fight.Scene.TickSeconds(Interval + 0.1f);
+		Test.TestEqual(TEXT("Zonder token kondigt de vijand niet aan"), Enemy.GetState(), ERREnemyState::Circle);
+		Settings.MaxTokens = 1;
+		Fight.Tokens->SetSettings(Settings);
+		Test.TestTrue(TEXT("Hij vraagt het later opnieuw"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph, 120));
+		Test.TestEqual(TEXT("Dat is TokenRetryInterval na de weigering"), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Circle), static_cast<double>(Interval + Enemy.Tuning->TokenRetryInterval), 3.0 * FrameTime);
+
+		return true;
+	}
+
+	bool EnemyWithoutTargetIdles(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Fight.RemoveTokenDelays();
+
+		// De speler wordt verslagen terwijl de vijand aankondigt.
+		if (!Test.TestTrue(TEXT("De vijand kondigt aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+		Fight.PlayerHealth->ApplyHealthChange(nullptr, -Fight.PlayerHealth->GetMaxHealth());
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestEqual(TEXT("Met een verslagen doelwit gaat de vijand naar Idle"), Enemy.GetState(), ERREnemyState::Idle);
+		Fight.TestTurnGivenUp(Test, TEXT("Met een verslagen doelwit"), Enemy);
+		Scene.TestWorld.Tick(10, FrameTime);
+		const FVector IdleLocation = Enemy.Character->GetActorLocation();
+		Scene.TickSeconds(0.5f);
+		Test.TestTrue(TEXT("In Idle staat hij stil"), FVector::Dist2D(IdleLocation, Enemy.Character->GetActorLocation()) < 1.0);
+
+		// Staat de speler weer recht, dan begint het opnieuw, met een nieuwe wachttijd.
+		Scene.Combat->Revive();
+		Scene.TestWorld.Tick(3, FrameTime);
+		Test.TestEqual(TEXT("Staat de speler weer recht, dan doet de vijand weer mee"), Enemy.GetState(), ERREnemyState::Circle);
+		if (!Test.TestTrue(TEXT("Hij kondigt opnieuw aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+
+		Enemy.Brain->SetTarget(nullptr);
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestEqual(TEXT("Zonder doelwit gaat de vijand naar Idle"), Enemy.GetState(), ERREnemyState::Idle);
+		Fight.TestTurnGivenUp(Test, TEXT("Zonder doelwit"), Enemy);
+
+		return true;
+	}
+
+	bool EnemyTargetsFirstPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(800.0, 0.0), EnemyTestNever, Enemy, false))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Scene.TestWorld.Tick(5, FrameTime);
+		Test.TestNull(TEXT("Zonder speler heeft de vijand geen doelwit"), Enemy.Brain->GetTarget());
+		Test.TestEqual(TEXT("Zonder speler staat hij stil"), Enemy.GetState(), ERREnemyState::Idle);
+
+		APlayerController* Controller = Scene.TestWorld.SpawnActor<APlayerController>(APlayerController::StaticClass(), FVector::ZeroVector);
+		if (!Test.TestNotNull(TEXT("De controller van de speler spawnt"), Controller))
+		{
+			return false;
+		}
+		Controller->SetPawn(Scene.Player);
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestTrue(TEXT("De pawn van de eerste speler is het doelwit"), Enemy.Brain->GetTarget() == Scene.Player);
+		Test.TestEqual(TEXT("De vijand gaat erop af"), Enemy.GetState(), ERREnemyState::Approach);
+
+		Controller->SetPawn(nullptr);
+		Scene.TestWorld.Tick(1, FrameTime);
+		Test.TestNull(TEXT("Verliest de speler zijn pawn, dan heeft de vijand geen doelwit meer"), Enemy.Brain->GetTarget());
+
+		return true;
+	}
+
+	bool EnemyNeedsRangeAndSight(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		// Zonder rondlopen blijft de vijand achter de muur.
+		Enemy.Tuning->StrafeInputScale = 0.f;
+		AActor* Wall = SpawnWall(Scene, FVector(175.0, 0.0, 100.0), FVector(10.0, 200.0, 200.0));
+		if (!Test.TestNotNull(TEXT("De muur spawnt"), Wall))
+		{
+			return false;
+		}
+
+		Scene.TickSeconds(1.f);
+		Test.TestEqual(TEXT("Achter een muur kondigt de vijand niet aan"), Enemy.GetState(), ERREnemyState::Circle);
+		Wall->Destroy();
+		Enemy.Tuning->AttackRange = 200.f;
+		Scene.TickSeconds(0.5f);
+		Test.TestEqual(TEXT("Verder dan AttackRange kondigt hij niet aan"), Enemy.GetState(), ERREnemyState::Circle);
+
+		// Zijn combat-component valt al aan, buiten het brein om. Een aankondiging zou dan geen countervenster hebben.
+		Test.TestTrue(TEXT("Een aanval buiten het brein om start"), Enemy.Combat->TryAttack());
+		Enemy.Tuning->AttackRange = 450.f;
+		Scene.TestWorld.Tick(5, FrameTime);
+		Test.TestEqual(TEXT("Tijdens een aanval kondigt hij er geen aan"), Enemy.GetState(), ERREnemyState::Circle);
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntil([&Enemy] { return Enemy.Combat->GetCombatState() == ERRCombatState::Free; }));
+		Scene.TestWorld.Tick(2, FrameTime);
+		Test.TestEqual(TEXT("Vrij, in zicht en binnen AttackRange kondigt hij meteen aan"), Enemy.GetState(), ERREnemyState::Telegraph);
+
+		return true;
+	}
+
+	bool EnemiesKeepApart(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy First;
+		FEnemyTestEnemy Second;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, -45.0), EnemyTestNever, First) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 45.0), EnemyTestNever, Second))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		First.Tuning->StrafeInputScale = 0.f;
+		Second.Tuning->StrafeInputScale = 0.f;
+		const auto GetGap = [&] { return FVector::Dist2D(First.Character->GetActorLocation(), Second.Character->GetActorLocation()); };
+
+		Scene.TickSeconds(2.f);
+		Test.AddInfo(FString::Printf(TEXT("Van 90 cm uit elkaar tot %.0f cm."), GetGap()));
+		Test.TestTrue(TEXT("Twee vijanden op dezelfde plek van de ring gaan uit elkaar"), GetGap() > 130.0);
+
+		// Voor een verslagen vijand wijkt niemand uit.
+		Fight.HitEnemy(First, 1000.f);
+		const FVector Beside = Second.Character->GetActorLocation() + (Second.Character->GetActorLocation() - Scene.Player->GetActorLocation()).GetSafeNormal2D().RotateAngleAxis(90.0, FVector::UpVector) * 60.0;
+		First.Character->SetActorLocation(Beside, false, nullptr, ETeleportType::TeleportPhysics);
+		const FVector SecondLocation = Second.Character->GetActorLocation();
+		Scene.TickSeconds(1.f);
+		Test.TestTrue(TEXT("Voor een verslagen vijand wijkt hij niet uit"), FVector::Dist2D(SecondLocation, Second.Character->GetActorLocation()) < 5.0);
+
+		return true;
+	}
+
+	namespace
+	{
+		/** De looprichting op de ring die een brein met dit zaadje trekt: zijn eerste waarde, voor zijn wachttijden. */
+		double DrawEnemyTestOrbit(const FRandomStream& RandomStream)
+		{
+			return RandomStream.RandRange(0, 1) == 0 ? -1.0 : 1.0;
+		}
+
+		/** Het eerste zaadje dat de looprichting OrbitDirection geeft. */
+		int32 FindEnemyTestSeed(double OrbitDirection)
+		{
+			int32 Seed = 1;
+			while (DrawEnemyTestOrbit(FRandomStream(Seed)) != OrbitDirection)
+			{
+				++Seed;
+			}
+			return Seed;
+		}
+	}
+
+	bool EnemiesTurnAroundWhenTheyMeet(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		// Op 60 graden van elkaar op de ring, elk met de looprichting naar de ander toe.
+		const FVector2D RingPoint(350.0 * FMath::Cos(UE_DOUBLE_PI / 6.0), 350.0 * FMath::Sin(UE_DOUBLE_PI / 6.0));
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemies[2];
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(RingPoint.X, -RingPoint.Y), EnemyTestNever, Enemies[0], true, FindEnemyTestSeed(1.0))
+			|| !Fight.SpawnEnemy(Test, RingPoint, EnemyTestNever, Enemies[1], true, FindEnemyTestSeed(-1.0)))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		const auto GetGap = [&Enemies] { return FVector::Dist2D(Enemies[0].Character->GetActorLocation(), Enemies[1].Character->GetActorLocation()); };
+		const double StartGap = GetGap();
+		const double Separation = Enemies[0].Tuning->SeparationDistance;
+		if (!Test.TestTrue(TEXT("De vijanden lopen naar elkaar toe tot ze elkaar in de weg staan"), Scene.TickUntil([&] { return GetGap() < Separation; }, 120)))
+		{
+			return false;
+		}
+		Scene.TickSeconds(0.5f);
+
+		double Walked[2] = {0.0, 0.0};
+		double WorstRingError = 0.0;
+		constexpr int32 MeasureFrames = 120;
+		for (int32 Frame = 0; Frame < MeasureFrames; ++Frame)
+		{
+			const FVector Before[2] = {Enemies[0].Character->GetActorLocation(), Enemies[1].Character->GetActorLocation()};
+			Scene.TestWorld.Tick(1, FrameTime);
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				Walked[Index] += FVector::Dist2D(Before[Index], Enemies[Index].Character->GetActorLocation());
+				WorstRingError = FMath::Max(WorstRingError, FMath::Abs(Fight.GetDistance(Enemies[Index]) - Enemies[Index].Tuning->CircleRadius));
+			}
+		}
+		Test.AddInfo(FString::Printf(TEXT("Van %.0f cm uit elkaar; na de ontmoeting %.0f en %.0f cm gelopen in 2 s, daarna %.0f cm uit elkaar, hoogstens %.0f cm naast de ring."), StartGap, Walked[0], Walked[1], GetGap(), WorstRingError));
+		Test.TestTrue(TEXT("De eerste blijft niet stilstaan"), Walked[0] > 200.0);
+		Test.TestTrue(TEXT("De tweede blijft niet stilstaan"), Walked[1] > 200.0);
+		Test.TestTrue(TEXT("Ze lopen van elkaar weg"), GetGap() > Separation + 100.0);
+		Test.TestTrue(TEXT("Ze houden de ring"), WorstRingError < Enemies[0].Tuning->CircleTolerance);
+
+		return true;
+	}
+
+	bool EnemyWaitComesFromSeed(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		if (!Fight.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		Fight.RemoveTokenDelays();
+
+		// Een zaadje zonder bijzondere betekenis; de test trekt dezelfde waarden als het brein.
+		constexpr int32 Seed = 4321;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.f, Enemy, true, Seed))
+		{
+			return false;
+		}
+		Enemy.Tuning->MinAttackInterval = 0.5f;
+		Enemy.Tuning->MaxAttackInterval = 3.f;
+		const FRandomStream Expected(Seed);
+		DrawEnemyTestOrbit(Expected);
+
+		for (const TCHAR* What : {TEXT("De eerste wachttijd"), TEXT("De tweede wachttijd")})
+		{
+			const float Interval = RREnemyBrain::DrawAttackInterval(Expected, *Enemy.Tuning);
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de vijand kondigt aan"), What), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+			{
+				return false;
+			}
+			Test.AddInfo(FString::Printf(TEXT("%s is %.2f s."), What, Interval));
+			Test.TestEqual(*FString::Printf(TEXT("%s komt uit het zaadje"), What), Fight.GetNow() - Enemy.GetLastEntered(ERREnemyState::Circle), static_cast<double>(Interval), 2.0 * FrameTime);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de vijand valt aan"), What), Fight.TickUntilState(Enemy, ERREnemyState::Attack));
+		}
+
+		return true;
+	}
+
+	bool EnemyIgnoresTargetOnOtherLevel(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+
+		// De speler op een zuil van 2 m, zo smal dat ze het zicht niet blokkeert.
+		constexpr double PillarHeight = 200.0;
+		const FVector GroundLocation = Scene.Player->GetActorLocation();
+		AActor* Pillar = SpawnWall(Scene, FVector(0.0, 0.0, PillarHeight * 0.5), FVector(30.0, 30.0, PillarHeight * 0.5));
+		Scene.Player->SetActorLocation(GroundLocation + FVector(0.0, 0.0, PillarHeight), false, nullptr, ETeleportType::TeleportPhysics);
+		if (!Test.TestNotNull(TEXT("De zuil spawnt"), Pillar) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		// SpawnEnemy zet een vijand op de hoogte van de speler; deze staat op de vloer.
+		Enemy.Character->SetActorLocation(FVector(350.0, 0.0, GroundLocation.Z), false, nullptr, ETeleportType::TeleportPhysics);
+		Enemy.Tuning->StrafeInputScale = 0.f;
+
+		Scene.TickSeconds(1.f);
+		Test.TestTrue(TEXT("De speler staat hoger dan een aanval reikt"), Scene.Player->GetActorLocation().Z - Enemy.Character->GetActorLocation().Z > Enemy.Combat->GetMaxTargetHeightDifference());
+		Test.TestTrue(TEXT("De vijand ziet de speler wel"), Enemy.Combat->HasLineOfSight(Scene.Player->GetActorLocation()));
+		Test.TestEqual(TEXT("Op een ander niveau kondigt de vijand niet aan"), Enemy.GetState(), ERREnemyState::Circle);
+		Test.TestEqual(TEXT("Hij vraagt ook geen token"), Fight.Tokens->GetNumTokensHeld(), 0);
+
+		Pillar->Destroy();
+		Scene.Player->SetActorLocation(GroundLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		Scene.TestWorld.Tick(2, FrameTime);
+		Test.TestEqual(TEXT("Op hetzelfde niveau kondigt hij meteen aan"), Enemy.GetState(), ERREnemyState::Telegraph);
+
+		return true;
+	}
+
+	bool EnemyAttackThatStopsGivesUpTurn(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Fight.Scene;
+		Fight.RemoveTokenDelays();
+
+		// De montage verdwijnt midden in de aanval zonder melding.
+		if (!Test.TestTrue(TEXT("De vijand valt aan"), Fight.TickUntilState(Enemy, ERREnemyState::Attack)))
+		{
+			return false;
+		}
+		Scene.TestWorld.Tick(5, FrameTime);
+		UAnimInstance* AnimInstance = Enemy.Character->GetMesh()->GetAnimInstance();
+		FAnimMontageInstance* Instance = AnimInstance->GetActiveInstanceForMontage(Fight.AttackMontage);
+		if (!Test.TestNotNull(TEXT("De aanvalsmontage speelt"), Instance))
+		{
+			return false;
+		}
+		Instance->OnMontageBlendingOutStarted.Unbind();
+		Instance->OnMontageEnded.Unbind();
+		AnimInstance->Montage_Stop(0.f, Fight.AttackMontage);
+		Test.TestEqual(TEXT("Het verlies van de montage geeft zelf geen melding"), Enemy.GetState(), ERREnemyState::Attack);
+		Scene.TestWorld.Tick(2, FrameTime);
+		Test.TestEqual(TEXT("De vijand blijft niet in een aanval zonder montage hangen"), Enemy.GetState(), ERREnemyState::Recover);
+		Test.TestEqual(TEXT("Zijn combat-component is weer vrij"), Enemy.Combat->GetCombatState(), ERRCombatState::Free);
+		Fight.TestTurnGivenUp(Test, TEXT("Zonder montage"), Enemy);
+
+		// Een aanval die niet kan starten: tijdens de aankondiging verdwijnt de moveset.
+		if (!Test.TestTrue(TEXT("De vijand kondigt opnieuw aan"), Fight.TickUntilState(Enemy, ERREnemyState::Telegraph)))
+		{
+			return false;
+		}
+		Enemy.Combat->SetMoveset(nullptr);
+		Enemy.States->StateChanges.Reset();
+		Test.TestTrue(TEXT("Een aanval die niet start, gaat naar Recover"), Fight.TickUntilState(Enemy, ERREnemyState::Recover, 60));
+		Test.TestEqual(TEXT("De wissels van toestand"), Enemy.States->DescribeStateChanges(), FString(TEXT("Telegraph>Attack Attack>Recover")));
+		Fight.TestTurnGivenUp(Test, TEXT("Zonder aanval"), Enemy);
+
+		return true;
+	}
+
+	bool CounterWindowRules(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FHitScene Hit;
+		if (!Hit.Setup(Test, CharacterClassPath))
+		{
+			return false;
+		}
+		FCombatTestScene& Scene = Hit.Scene;
+		URRCombatComponent* Combat = Scene.Combat;
+		UAnimMontage* WithHitWindow = Scene.MakeAttackMontage();
+		UAnimMontage* WithoutHitWindow = Scene.MakeAttackMontage();
+		if (!Test.TestNotNull(TEXT("Het personage heeft een aanvalsmontage"), WithHitWindow))
+		{
+			return false;
+		}
+		Scene.AddHitWindow(*WithHitWindow, 0.2f, GetBlendOutStart(*WithHitWindow), HitTestSocket, HitTestRadius);
+		TArray<bool>& Changes = Hit.Events->CounterWindowChanges;
+		const auto TestChanges = [&](const TCHAR* What, const TArray<bool>& Expected) {
+			Test.TestTrue(*FString::Printf(TEXT("%s: de meldingen kloppen (%d gekregen)"), What, Changes.Num()), Changes == Expected);
+			Changes.Reset();
+		};
+
+		Test.TestFalse(TEXT("Het venster begint dicht"), Combat->IsCounterWindowOpen());
+		Combat->CloseCounterWindow();
+		TestChanges(TEXT("Een dicht venster sluiten"), {});
+		Combat->OpenCounterWindow();
+		Combat->OpenCounterWindow();
+		Test.TestTrue(TEXT("Het venster is open"), Combat->IsCounterWindowOpen());
+		Combat->CloseCounterWindow();
+		Test.TestFalse(TEXT("Het venster is dicht"), Combat->IsCounterWindowOpen());
+		TestChanges(TEXT("Twee keer openen en sluiten"), {true, false});
+
+		// De start van de aanval houdt het open, het raakvenster sluit het.
+		Scene.UseMoveset({WithHitWindow});
+		Combat->OpenCounterWindow();
+		Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack());
+		Test.TestTrue(TEXT("Als de aanval start, blijft het venster open"), Combat->IsCounterWindowOpen());
+		Test.TestTrue(TEXT("Het raakvenster opent"), Scene.TickUntil([Combat] { return Combat->IsHitWindowOpen(); }));
+		Test.TestFalse(TEXT("Het raakvenster sluit het countervenster"), Combat->IsCounterWindowOpen());
+		Combat->OpenCounterWindow();
+		Test.TestFalse(TEXT("Tijdens een aanval gaat het niet meer open"), Combat->IsCounterWindowOpen());
+		TestChanges(TEXT("Een aanval met raakvenster"), {true, false});
+		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+
+		// Een aanval zonder raakvenster sluit het bij haar einde.
+		Scene.UseMoveset({WithoutHitWindow});
+		Combat->OpenCounterWindow();
+		Test.TestTrue(TEXT("De tweede aanval start"), Combat->TryAttack());
+		Scene.TickSeconds(0.3f);
+		Test.TestTrue(TEXT("Zonder raakvenster blijft het open"), Combat->IsCounterWindowOpen());
+		Test.TestTrue(TEXT("De tweede aanval loopt af"), Scene.TickUntilFree());
+		Test.TestFalse(TEXT("Het einde van de aanval sluit het venster"), Combat->IsCounterWindowOpen());
+		TestChanges(TEXT("Een aanval zonder raakvenster"), {true, false});
+
+		// Een treffer en een nederlaag sluiten het, ook als er geen aanval loopt, en daarna gaat het niet open.
+		Combat->OpenCounterWindow();
+		Test.TestTrue(TEXT("De slag komt aan"), Hit.HitPlayerFromFront(1.f));
+		Test.TestFalse(TEXT("Een treffer sluit het venster"), Combat->IsCounterWindowOpen());
+		Combat->OpenCounterWindow();
+		TestChanges(TEXT("Een treffer"), {true, false});
+		Test.TestTrue(TEXT("De speler komt weer vrij"), Scene.TickUntilFree());
+		Combat->OpenCounterWindow();
+		Hit.Health->ApplyHealthChange(Hit.Enemy, -Hit.Health->GetMaxHealth());
+		Test.TestFalse(TEXT("Een nederlaag sluit het venster"), Combat->IsCounterWindowOpen());
+		Combat->OpenCounterWindow();
+		TestChanges(TEXT("Een nederlaag"), {true, false});
+
+		// Verdwijnt het component, dan sluit het venster nog.
+		Combat->Revive();
+		Combat->OpenCounterWindow();
+		Changes.Reset();
+		Combat->DestroyComponent();
+		TestChanges(TEXT("Een component dat verdwijnt"), {false});
 
 		return true;
 	}
