@@ -1,0 +1,286 @@
+# Spec: fase 4, vijanden
+
+Roadmapfase 4 uit [`projectomschrijving.md`](../projectomschrijving.md#scope-en-roadmap): eenvoudige AI, een aanvalsmanager met tokens, een waarschuwingsindicator en counters. De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
+
+Status: spec geschreven op 22 dec 2026, vertrokken van `main` na PR 30 en PR 31. Nog niets gebouwd.
+
+## Doel
+
+Er staan vijanden in het level die naar de speler komen, rond hem cirkelen en om beurten aanvallen. Elke aanval kondigt zich aan met een waarschuwing boven het hoofd van de vijand. Wie dan op counter drukt, breekt de aanval af en slaat terug; wie niets doet, wordt geraakt en verliest levenspunten.
+
+## Wat erin zit en wat niet
+
+Erin:
+
+- Teams: wie wie mag aanvallen (speler, vijand, geen).
+- De speler is zelf een doelwit: levenspunten, een reactie op een treffer, en een treffer breekt zijn eigen aanval af.
+- De aanvalsmanager: een pot met tokens die bepaalt hoeveel vijanden tegelijk mogen aanvallen.
+- Eén vijandtype, de basisvijand, met een brein dat nadert, cirkelt, een token vraagt, zijn aanval aankondigt en aanvalt.
+- De waarschuwing boven het hoofd, zolang de aanval te counteren is.
+- De counter: knop, venster, afbreken van de aanval, tegenslag en schade.
+- Vroeg draaien bij een doelwissel (stap 1 uit [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md)), als laatste taak.
+
+Niet erin:
+
+| Wat | Waar het wel komt |
+|---|---|
+| Vijandtypes met schild, mes, zwaar of op afstand | Fase 8 |
+| Stun, ontwijken, combo-teller, speciale moves, grondtakedowns | Fase 5 |
+| Wave-spawner, portaal, sterven is opnieuw beginnen | Fase 6. In deze fase staat een verslagen speler na een paar seconden weer recht |
+| Gepaarde counteranimatie (speler en vijand in één beweging) | Zodra de branch `claude/lv01-tripo-speler` in `main` staat. Jonas koos op 18 dec 2026 voor Motion Matched Interactions uit GASP; Pose Search en de GASP-assets staan op die branch. Deze fase bouwt de regels van de counter en speelt aan elke kant een losse montage |
+| Een pad om obstakels heen (navmesh) | Fase 6, bij de eerste echte arena. De vijand loopt nu in rechte lijn |
+| Vijanden die zijwaarts stappen met het gezicht naar de speler | Na de merge van de Motion Matching-branch, die de animaties daarvoor meebrengt |
+| Doelwissel stap 2 (inertiale overgang) en stap 5 (hoofd kijkt vooruit) | Na de merge van `claude/lv01-tripo-speler`: die branch vervangt de Animation Blueprint van de speler, en beide stappen wijzigen precies die Blueprint |
+| Doelwissel stap 3 (richtingsvarianten) en stap 4 (Pose Search) | Een eigen ronde op de desktop: ze vragen Kimodo of GASP-materiaal |
+| Een markering op het gekozen doelwit | Open vraag uit fase 3, vraagt een pack toevoegen |
+
+## Gedrag
+
+### Teams
+
+Elk doelwit heeft een team: `None`, `Player` of `Enemy`. De trainingspop is `None`.
+
+| Aanvaller | Doelwit `None` | Doelwit `Player` | Doelwit `Enemy` |
+|---|---|---|---|
+| `None` (een actor zonder team, zoals in de bestaande tests) | Ja | Ja | Ja |
+| `Player` | Ja | Nee | Ja |
+| `Enemy` | Nee | Ja | Nee |
+
+De regel geldt op twee plekken: bij de doelkeuze en bij de sweep van een raakvenster. Een vijand kiest dus nooit een pop of een andere vijand, en zijn vuist die door een andere vijand gaat, raakt die niet.
+
+### De speler wordt geraakt
+
+| Situatie | Resultaat |
+|---|---|
+| Een slag van een vijand raakt de speler | De speler verliest de schade van die aanval, speelt een reactie naar de kant waar de slag binnenkomt en is `Staggered` tot de reactie uitfaadt |
+| De speler was zelf aan het aanvallen | Zijn aanval stopt, zijn raak- en combovenster sluiten, de input buffer is leeg |
+| De speler is `Staggered` | Aanvallen, counteren en springen starten niet. De stick beweegt het personage niet. Een nieuwe treffer komt wel aan en start de reactie opnieuw |
+| Er is geen reactiemontage voor die kant | De montage van `Front`. Is die er ook niet, dan duurt `Staggered` `StaggerDuration` (0,4 s) zonder animatie |
+| De levenspunten komen op nul | De speler speelt de nederlaagmontage en is `Defeated`: geen acties, geen doelwit meer. Na `RecoverDelay` (3 s) zijn de levenspunten weer vol en is hij `Free` |
+| De speler is aan het counteren | Een slag komt niet aan (`ReceiveHit` geeft false) |
+
+Een vijand reageert op een treffer volgens dezelfde regels, met één verschil: een verslagen vijand staat niet meer recht. Zijn capsule laat pawns door en hij verdwijnt na `DefeatedLifeSpan` (5 s).
+
+### De aanvalsmanager
+
+Eén pot per wereld. Een vijand vraagt een token voor hij zijn aanval aankondigt en geeft het terug als zijn aanval voorbij is.
+
+| Situatie | Resultaat |
+|---|---|
+| Er zijn minder dan `MaxTokens` tokens uit, de vorige toekenning is minstens `MinTimeBetweenGrants` geleden en de vrager zit niet in zijn `HolderCooldown` | De vrager krijgt een token |
+| Alle tokens zijn uit | Geweigerd |
+| De vorige toekenning is korter dan `MinTimeBetweenGrants` geleden | Geweigerd, ook als er tokens vrij zijn |
+| De vrager gaf zijn token minder dan `HolderCooldown` geleden terug | Geweigerd; een andere vijand komt eerst aan de beurt |
+| De vrager heeft al een token | Toegekend, zonder dat er een tweede token uit gaat |
+| Een houder wordt geraakt, gecounterd, verslagen of verdwijnt uit de wereld | Zijn token komt meteen vrij. Een houder die verdwijnt zonder teruggave mag de pot nooit blokkeren |
+| `MaxTokens` gaat omlaag terwijl er meer tokens uit zijn | Niemand verliest zijn token; nieuwe aanvragen wachten tot er weer plaats is |
+
+Standaard: `MaxTokens` 1, `MinTimeBetweenGrants` 1,0 s, `HolderCooldown` 2,0 s. Het zijn de knoppen voor de moeilijkheid uit de projectomschrijving ("hoeveel vijanden tegelijk mogen aanvallen").
+
+### Het brein van de vijand
+
+| Toestand | Wat de vijand doet | Gaat naar |
+|---|---|---|
+| `Idle` | Staat stil | `Approach` zodra zijn doelwit binnen `EngageDistance` (1200 cm) komt. Daarna blijft hij betrokken |
+| `Approach` | Loopt recht naar het doelwit | `Circle` zodra hij binnen `CircleRadius` + `CircleTolerance` staat |
+| `Circle` | Houdt `CircleRadius` (350 cm) aan, loopt traag rond het doelwit (`StrafeInputScale` 0,4, in een vaste richting per vijand) en wijkt uit voor buren binnen `SeparationDistance` (150 cm) | `Approach` als het doelwit verder dan `CircleRadius` + 2 × `CircleTolerance` weg is. `Telegraph` als zijn wachttijd om is, het doelwit binnen `AttackRange` (450 cm) en in zicht staat, en hij een token krijgt |
+| `Telegraph` | Staat stil, draait naar het doelwit, het countervenster staat open | `Attack` na `TelegraphDuration` (0,6 s) |
+| `Attack` | Speelt zijn aanval via `URRCombatComponent::TryAttack`. Het countervenster sluit zodra zijn eerste raakvenster opent | `Recover` als de aanval voorbij is of niet kon starten. Het token gaat terug |
+| `Recover` | Beweegt zoals in `Circle`, vraagt geen token | `Circle` na `RecoverDuration` (1,0 s), met een nieuwe wachttijd |
+| `Staggered` | Niets. Token terug, countervenster dicht | `Circle` als zijn combat-component weer `Free` is |
+| `Defeated` | Niets. Token terug, countervenster dicht | Blijft |
+
+Verder:
+
+- De wachttijd voor een aanval is een toevallige waarde tussen `MinAttackInterval` (1,5 s) en `MaxAttackInterval` (4,0 s), uit een `FRandomStream` met een zaadje per vijand, zodat een test hetzelfde verloop krijgt.
+- Een geweigerd token: de vijand probeert het na `TokenRetryInterval` (0,5 s) opnieuw.
+- Een vijand die het doelwit is van een lopende aanval van zijn eigen doelwit, beweegt niet. Zo landt de slag van de speler op een vijand die net nog cirkelde.
+- Heeft de vijand geen doelwit, of is het verslagen, dan gaat hij naar `Idle` en geeft hij zijn token terug.
+- Het doelwit is de pawn van de eerste speler. Een test zet het met `SetTarget`.
+- De vijand kijkt in zijn looprichting. Pas bij `Telegraph` draait hij naar het doelwit.
+
+### De waarschuwing
+
+| Situatie | Resultaat |
+|---|---|
+| Het countervenster van een vijand opent | De widget boven zijn hoofd is zichtbaar |
+| Het countervenster sluit (het raakvenster opent, de aanval stopt, de vijand wordt geraakt of gecounterd) | De widget is onzichtbaar |
+
+Het countervenster en de waarschuwing zijn altijd tegelijk open: wat de speler ziet, is wat hij kan counteren.
+
+### De counter
+
+| Situatie | Resultaat |
+|---|---|
+| De speler drukt op counter terwijl een vijand binnen `MaxCounterDistance` (500 cm) een open countervenster heeft | De aanval van die vijand stopt en zijn token komt vrij. De speler speelt `CounterMontage` en warpt naar de vijand, tot op `CounterStandOffDistance`. De slag van de countermontage raakt de vijand via haar raakvenster, met `CounterDamage` (30) |
+| De speler was zelf aan het aanvallen | Zijn aanval stopt en de counter begint. Een counter mag op elk moment van een eigen aanval |
+| Er zijn meer vijanden met een open countervenster binnen bereik | Ze worden allemaal afgebroken. De speler warpt naar de dichtste; de andere krijgen `CounterDamage` op het moment van de druk |
+| Geen vijand heeft een open countervenster binnen bereik | Er gebeurt niets. De druk wordt niet onthouden |
+| De speler is `Staggered`, `Defeated`, in de lucht of al aan het counteren | Er gebeurt niets |
+| De speler drukt op aanvallen tijdens de counter | De druk gaat in de input buffer en start een aanval zodra de countermontage begint uit te faden |
+| Er is geen `CounterMontage` ingesteld | De aanvallen worden afgebroken, elke vijand krijgt `CounterDamage` meteen, en de speler blijft `Free` |
+| Een gecounterde vijand | Is `Staggered` met `CounteredMontage`; zonder die montage speelt zijn reactie van `Front` |
+
+## Grens C++ en Blueprint
+
+| Onderdeel | C++ (`ue-cpp-builder`) | Blueprint en assets (`ue-blueprint-builder`, scripts) |
+|---|---|---|
+| Teams | `ERRCombatTeam`, `RRCombatTeams::CanTarget` en `GetTeamOf`, `IRRCombatTarget::GetCombatTeam()` | Geen |
+| Treffers op personages | `URRCombatComponent::HandleIncomingHit`, de toestanden `Countering`, `Staggered` en `Defeated`, `Revive()`, `RRHitReaction::ChooseMontage` | Geen |
+| Speler | `ARRPlayerCharacter` implementeert `IRRCombatTarget`, krijgt een `URRHealthComponent` en `RecoverDelay` | Reactie- en nederlaagmontages op het combat-component van `BP_ThirdPersonCharacter` |
+| Aanvalsmanager | `FRRAttackTokenPool` (zonder wereld), `URRAttackTokenSubsystem`, `FRRAttackTokenSettings` op `ARRGameMode` | Geen. De standaardwaarden staan in C++ |
+| Vijand | `ARREnemyCharacter`, `URREnemyBrainComponent`, `RREnemyBrain` (rekenwerk zonder wereld), `FRREnemyTuning` | `BP_Enemy_Basic`: mesh, Animation Blueprint, moveset, montages, afstelling |
+| Waarschuwing | Het `UWidgetComponent` op de vijand en wanneer het zichtbaar is | `WBP_AttackWarning`: hoe het eruitziet |
+| Counter | `TryCounter`, het countervenster, `HandleCountered`, `ARRPlayerCharacter::DoCounter` | `IA_Counter`, de mapping in `IMC_Default`, `AM_Counter_01`, de waarden op het combat-component |
+| Data | Geen nieuw type: de vijand gebruikt `URRMoveset` | `DA_Moveset_Enemy_Basic` |
+| Level | Geen | Drie vijanden in `Lvl_ThirdPerson` |
+
+Haken voor Blueprint, met hun specifiers:
+
+| Klasse | Haak |
+|---|---|
+| `URRCombatComponent` | `TryCounter()` `BlueprintCallable`; `Revive()` `BlueprintCallable`; `IsCounterWindowOpen()` `BlueprintPure`; `OnCombatStateChanged(Component, NewState, OldState)`, `OnHitReceived(Component, Instigator, Damage, bDefeated)` en `OnCounterWindowChanged(Component, bOpen)` `BlueprintAssignable`; `HitReactionMontages`, `DefeatMontages`, `StaggerDuration`, `CounterMontage`, `CounteredMontage`, `CounterDamage`, `MaxCounterDistance`, `CounterStandOffDistance` `EditDefaultsOnly, BlueprintReadOnly` |
+| `ARRPlayerCharacter` | `DoCounter()` `BlueprintCallable`; `CounterAction` en `RecoverDelay` `EditDefaultsOnly` |
+| `ARREnemyCharacter` | `DefeatedLifeSpan` `EditDefaultsOnly`; de componenten `VisibleAnywhere, BlueprintReadOnly` |
+| `URREnemyBrainComponent` | `GetState()` `BlueprintPure`; `OnEnemyStateChanged(Brain, NewState, OldState)` `BlueprintAssignable`; `Tuning` en `RandomSeed` `EditDefaultsOnly` |
+| `URRAttackTokenSubsystem` | `SetSettings(FRRAttackTokenSettings)` en `GetNumTokensHeld()` `BlueprintCallable` en `BlueprintPure` |
+| `ARRGameMode` | `AttackTokens` `EditDefaultsOnly` |
+
+Bestaande namen die hernoemd of verwijderd worden: geen. `ERRCombatState` krijgt drie waarden achteraan, zodat bestaande assets hun waarde houden. `ARRTrainingDummy::ChooseReactionMontage` blijft bestaan en roept `RRHitReaction::ChooseMontage` aan.
+
+## Bronnen
+
+Fab-catalogus ([`../fab-catalogus.md`](../fab-catalogus.md)), nagekeken op 22 dec 2026:
+
+| Pack | Oordeel voor deze fase |
+|---|---|
+| Parry Attack System (counters en finishers, 5.0 tot 5.6, score 3,4) | Niet gebruikt. De regels van de counter staan in ons eigen component; de animaties komen via Motion Matched Interactions (keuze van Jonas) |
+| Hyper Outliner and Symbol System V5 | Kan aanvallers omlijnen. Niet in deze fase: de waarschuwing is een widget. Blijft een open vraag samen met de markering van het gekozen doelwit |
+| Military Mercenary Bandit (basisvijand, UE4-skelet) en Sci-fi Mech | Niet in deze fase. De basisvijand is de mannequin (`SKM_Manny_Simple`), zodat alle bestaande animaties passen. Een eigen uiterlijk vraagt een pack toevoegen en Jonas' ja |
+| Flexible Combat System - Basic (50 combat-animaties) | Niet toegevoegd. Blijft een bron voor een countermontage als de tijdelijke niet volstaat |
+| Advanced AI Spawn System | Fase 6 |
+
+Er komt dus geen pack bij. Alle animaties van deze fase staan al in het project: `MM_Attack_01` (aanval van de vijand), `MM_Attack_02` (de counter, vrij sinds de Kimodo-stoot de tweede slag werd) en de reactie- en nederlaagmontages van fase 2.
+
+UE 5.9 ([`../referenties/ue-5-9-release-notes.md`](../referenties/ue-5-9-release-notes.md)):
+
+| Functie | Wat we ermee doen |
+|---|---|
+| StateTree (completion-status, geforceerde transities) | Niet in deze fase, zie [Ontwerpkeuzes](#ontwerpkeuzes-en-bekende-grenzen). Het rekenwerk van het brein staat los, zodat StateTree-taken het later kunnen aanroepen |
+| Motion Warping: warp-doel vastleggen bij het begin van het venster, een component volgen met een offset | De aanval van de vijand mikt op waar de speler stond toen de aanval startte; dat is wat we willen, want zo kan de speler eruit lopen. Voor de speler die een cirkelende vijand aanvalt, meet taak 6 of de slag landt. Landt ze niet, dan is het volgen van het doelwit met `AddOrUpdateWarpTargetFromComponent` de volgende stap |
+| In-world widgets die met de scène mengen (experimenteel) | Taak 5 probeert het voor `WBP_AttackWarning`. De terugweg is de gewone widget in schermruimte, en die is het uitgangspunt |
+| Socket-warp voor gepaarde counters | Niet nodig: de gepaarde counter komt via Motion Matched Interactions |
+| `warp_rotation_time_multiplier` op Skew Warp | Taak 7 |
+| UAF | De nieuwe combat-scenario's draaien op het personage met de Animation Blueprint en op het UAF-proefpersonage. `URRCombatComponent` krijgt niets wat alleen een Animation Blueprint kan |
+
+## Taken
+
+Eén taak is één beurt van één builder. Na elke taak volgt een review door `ue-qa-reviewer`; pas na een akkoord en groene tests commit de hoofdsessie en begint de volgende taak.
+
+| Nr | Builder | Taak | Klaar als |
+|---|---|---|---|
+| 1 | `ue-cpp-builder` | Teams, treffers op personages, de speler als doelwit | Volledige build geslaagd, alle bestaande tests en de nieuwe van taak 1 groen |
+| 2 | `ue-cpp-builder` | De aanvalsmanager | Idem, met de tests van taak 2 |
+| 3 | `ue-cpp-builder` | De vijand, zijn brein, het countervenster en de waarschuwing | Idem, met de tests van taak 3 |
+| 4 | `ue-cpp-builder` | De counter | Idem, met de tests van taak 4 |
+| 5 | Hoofdsessie met scripts, `ue-blueprint-builder` voor de widget | De assets | Assets bestaan en zijn teruggelezen; een tweede run van het script wijzigt niets |
+| 6 | `ue-cpp-builder` | Tests op de echte assets | Idem, met de tests van taak 6 |
+| 7 | Hoofdsessie met script, `ue-cpp-builder` voor de test | Vroeg draaien | Montages opnieuw gemaakt, test groen, de bestaande metingen van fase 2 en 3 blijven binnen hun grenzen |
+
+### Taak 1: teams, treffers en de speler als doelwit
+
+1. `Combat/RRCombatTeams.h`: `ERRCombatTeam` (`UENUM`), `RRCombatTeams::CanTarget(Attacker, Target)` volgens de tabel, en `RRCombatTeams::GetTeamOf(const AActor&)` (het team van een `IRRCombatTarget`, anders `None`). `IRRCombatTarget::GetCombatTeam()` met `None` als standaard. `ARRTrainingDummy::CanBeTargetedBy` past de teamregel toe.
+2. `RRHitReaction::ChooseMontage(Montages, VictimForward, StrikeDirection)`: de montage voor de kant waar de slag binnenkomt, anders die van `Front`, anders null. De pop gebruikt ze.
+3. `URRCombatComponent`: de toestanden `Countering`, `Staggered` en `Defeated`; `HandleIncomingHit(const FRRHitInfo&)` volgens de tabel "De speler wordt geraakt", met schade via de `URRHealthComponent` van de eigenaar als die er is; `Revive()`; `OnCombatStateChanged` en `OnHitReceived`. Een personage mag nooit in `Staggered` blijven hangen: verdwijnt de reactiemontage zonder melding (de mesh of de animatie wisselt), dan maakt een timer het vrij.
+4. `ARRPlayerCharacter`: implementeert `IRRCombatTarget` (team `Player`), krijgt `URRHealthComponent`, geeft `ReceiveHit` door aan het combat-component, en staat `RecoverDelay` na een nederlaag weer recht (0: blijft liggen). `DoMove` voegt geen beweging toe en springen start niet zolang het combat-component niet `Free` of `Attacking` is.
+5. Tests. Zonder wereld: `CanTarget` (elke cel van de tabel), `ChooseMontage`. Scenario's in `RRCombatTestScene.cpp`, op beide personages: een treffer kost levenspunten en geeft `Staggered` en daarna `Free`; een treffer breekt de eigen aanval af en maakt de buffer leeg; `Staggered` zonder montage eindigt na `StaggerDuration`; een verdwenen reactiemontage laat het personage niet vastzitten; nederlaag en rechtstaan; aanvallen en springen starten niet in `Staggered`; de teamregel bij de doelkeuze en bij de sweep.
+
+### Taak 2: de aanvalsmanager
+
+1. `Combat/RRAttackTokens.h`: `FRRAttackTokenSettings` (`USTRUCT`) en `FRRAttackTokenPool`, zonder wereld en zonder actors. Houders zijn getallen (`uint32`), tijd komt als argument binnen: `TryAcquire(Id, Now)`, `Release(Id, Now)`, `Holds(Id)`, `NumHeld()`, `Forget(Id)`.
+2. `Combat/RRAttackTokenSubsystem.h`: `URRAttackTokenSubsystem` (`UWorldSubsystem`) met `RequestToken(AActor*)`, `ReleaseToken(AActor*)`, `HasToken(const AActor*)`, `SetSettings`, `GetNumTokensHeld()`. Het houdt per houder een zwakke verwijzing bij en ruimt bij elke aanvraag houders op die niet meer bestaan.
+3. `ARRGameMode`: `AttackTokens` (`EditDefaultsOnly`), doorgegeven aan het subsystem bij de start van het spel.
+4. Tests zonder wereld voor elke rij van de tabel "De aanvalsmanager". In een testwereld: een houder die vernietigd wordt zonder teruggave, blokkeert de pot niet.
+
+### Taak 3: de vijand, zijn brein, het countervenster en de waarschuwing
+
+1. `AI/RREnemyBrain.h`: `ERREnemyState` (`UENUM`), `FRREnemyTuning` (`USTRUCT`, alle waarden uit de tabel als `EditAnywhere`) en het rekenwerk zonder wereld: de bewegingsinvoer per toestand (naderen, ring houden, rondlopen, uitwijken voor buren; horizontaal, lengte hoogstens 1), de wissel tussen `Approach` en `Circle` met hysterese, en of een aanval mag starten (afstand, zicht, doelwit aanvalbaar).
+2. `AI/RREnemyBrainComponent.h`: de toestandsmachine uit de tabel. Het component tikt, want bewegingsinvoer moet elke frame komen; alles wat op tijd wacht, vergelijkt tijdstippen in plaats van af te tellen.
+3. `URRCombatComponent`: `OpenCounterWindow()`, `CloseCounterWindow()`, `IsCounterWindowOpen()` en `OnCounterWindowChanged`. Het venster sluit vanzelf als de aanval stopt of het component een treffer krijgt.
+4. `Character/RREnemyCharacter.h`: `ARREnemyCharacter` (`ACharacter`, `IRRCombatTarget`, team `Enemy`) met `URRCombatComponent`, `UMotionWarpingComponent`, `URRHealthComponent`, `URREnemyBrainComponent` en een `UWidgetComponent` `AttackWarning` (schermruimte, boven het hoofd, onzichtbaar tot het countervenster opent). `AAIController` als controller, automatisch bij plaatsen en spawnen. Loopsnelheid 300 cm/s. Bij een nederlaag: capsule laat pawns door, `SetLifeSpan(DefeatedLifeSpan)`.
+5. `RobotRoguelite.Build.cs`: `AIModule`.
+6. Tests. Zonder wereld: elke regel van het rekenwerk. In een testwereld, met een vijand van de C++-klasse en een moveset die de test zelf maakt: van 1500 cm blijft hij `Idle`, binnen `EngageDistance` nadert hij en houdt hij de ring; twee vijanden met één token kondigen nooit tegelijk aan en komen binnen een redelijke tijd allebei aan de beurt; de waarschuwing is zichtbaar van het begin van `Telegraph` tot het raakvenster opent; de aanval raakt een stilstaande speler en kost hem levenspunten; een treffer op een vijand in `Telegraph` breekt de aankondiging af en geeft het token terug; een verslagen of vernietigde vijand geeft zijn token terug; een vijand die het doelwit is van een lopende aanval van de speler, beweegt niet.
+
+### Taak 4: de counter
+
+1. `URRCombatComponent`: `TryCounter()` en `HandleCountered(AActor* CounteredBy)` volgens de tabel "De counter", met de zes instellingen. Tijdens `Countering` geeft `HandleIncomingHit` false. De schade van het raakvenster tijdens de counter is `CounterDamage`.
+2. `ARRPlayerCharacter`: `CounterAction` en `DoCounter()`.
+3. Scenario's in `RRCombatTestScene.cpp`, op beide personages, één per rij van de tabel. De belangrijkste: een counter tijdens `Telegraph` laat de aanval van de vijand nooit landen, kost de vijand `CounterDamage`, laat de levenspunten van de speler ongemoeid en geeft het token terug.
+
+### Taak 5: de assets
+
+Alles wat kan via `Tools/EditorScripts/fase4_assets.py`, herhaalbaar en zonder editorvenster, zoals `fase2_assets.py` en `fase3_assets.py`. Het script bewaart alleen wat verschilt en leest terug wat het schreef.
+
+| Asset | Inhoud |
+|---|---|
+| `/Game/Input/Actions/IA_Counter` | Digitaal. In `IMC_Default`: Y op de controller (`Gamepad_FaceButton_Top`) en de rechtermuisknop |
+| `/Game/Combat/Animations/AM_Counter_01` | Uit `MM_Attack_02`, opgezet zoals de aanvalsmontages (warp-venster, gemeten raakvenster, `DisableFootIK`), zonder combovenster |
+| `BP_ThirdPersonCharacter` | `CounterAction`; op het combat-component `CounterMontage`, `HitReactionMontages` (`AM_HitReact_Front`, `_Back`) en `DefeatMontages` (`AM_Death_*`) |
+| `/Game/Combat/Data/DA_Moveset_Enemy_Basic` | Eén stap met `AM_Attack_01`, schade 10 |
+| `/Game/Combat/Blueprints/BP_Enemy_Basic` | Kind van `ARREnemyCharacter`: `SKM_Manny_Simple` met `ABP_Unarmed`, de moveset, dezelfde reactie- en nederlaagmontages, `WBP_AttackWarning` als widgetklasse. Een rode tint op het materiaal als dat met een materiaalinstantie kan |
+| `/Game/Combat/UI/WBP_AttackWarning` | Een eenvoudig waarschuwingsteken. Gemaakt door `ue-blueprint-builder` in de open editor als het script het niet kan |
+| `Lvl_ThirdPerson` | Drie `BP_Enemy_Basic`, minstens 1500 cm van de startplek en van de poppen, zodat de hoek met de poppen rustig blijft tot de speler naar de vijanden loopt |
+
+De gemeten tijden van `AM_Counter_01` komen na deze taak in deze spec.
+
+### Taak 6: tests op de echte assets
+
+1. `RealEnemyBlueprintIsComplete`: `BP_Enemy_Basic` laadt, zijn moveset heeft geen problemen, de reactie- en nederlaagmontages en de widgetklasse zijn gezet.
+2. `RealPlayerCounterSetupIsComplete`: `CounterMontage` heeft een warp- en een raakvenster, `CounterAction` is gezet, en de speler heeft reactiemontages.
+3. `RealEnemyAttackHitsPlayer`: een echte vijand op de ring kondigt aan en raakt een stilstaande speler; de test meet de tijd van het begin van de waarschuwing tot de treffer.
+4. `RealCounterConnects`: counter tijdens de waarschuwing; de slag van `AM_Counter_01` raakt de vijand, en de speler eindigt op de eindafstand.
+5. `RealPlayerHitsCirclingEnemy`: de eerste slag van de combo landt op een vijand die net nog cirkelde.
+
+### Taak 7: vroeg draaien bij een doelwissel
+
+Stap 1 uit [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md#1-vroeg-draaien-in-plaats-van-over-de-hele-slag): in `setup_attack_montage` van `fase2_assets.py` krijgt elke aanval een `warp_rotation_time_multiplier`, zo dat de draai klaar is aan het einde van de aanloop, en een `warp_max_rotation_rate` als vangnet. De test speelt stap 2 en stap 3 van de echte combo op een pop op 90 en op 180 graden en kijkt na dat de capsule na de aanloop binnen een paar graden van het doelwit staat, dat de slag nog raakt, en dat `RealTurnAttackPerSector` binnen zijn grenzen blijft. De gemeten waarden komen in dit document.
+
+Deze taak staat los van de vijanden. Ze zit in deze fase omdat ze alleen het script en de montages raakt en dus niet botst met de branch die de Animation Blueprint van de speler vervangt.
+
+## Tests
+
+De namen en het aantal volgen na de bouw. De eerste run op de laptop telt hoeveel tests `main` nu heeft; dat getal komt hier als uitgangspunt.
+
+In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één aankondigt, counteren op de waarschuwing, een aanval laten landen, en midden in een eigen combo counteren.
+
+## Samenloop met andere branches
+
+`claude/lv01-tripo-speler` (de speler op het Tripo-model met Manny, GASP-locomotion met Motion Matching) is nog niet gemerged en raakt deels dezelfde bestanden.
+
+| Bestand | Wat er gebeurt bij de merge |
+|---|---|
+| `RobotRoguelite.Build.cs`, `RobotRogueliteTests.Build.cs` | Beide voegen modules toe op naburige regels. Met de hand samenvoegen |
+| `RRPlayerCharacter.cpp` | Die branch wijzigt de bewegingsinstellingen in de constructor, deze fase voegt het levenscomponent en de counter toe. Samen te voegen |
+| `BP_ThirdPersonCharacter.uasset` | Binair, aan beide kanten gewijzigd. De versie van die branch nemen en `fase4_assets.py` opnieuw draaien: het script zet `CounterAction` en de montages terug |
+| `Lvl_ThirdPerson` | Het level bewaart elke actor in een eigen bestand. De vijanden zijn nieuwe bestanden en botsen niet |
+
+## Ontwerpkeuzes en bekende grenzen
+
+- **Het brein is C++, geen StateTree.** De documenten gaven StateTree de voorkeur en lieten de keuze aan deze fase. Voor één vijandtype met acht toestanden wegen de nadelen zwaarder: een StateTree is een binair asset dat in de open editor gemaakt moet worden (het zwakke punt van elke ronde tot nu toe), het is niet te reviewen in een diff, en elke test zou het asset nodig hebben. Het brein staat nu als rekenwerk zonder wereld plus een kleine toestandsmachine in een component, allebei onder test. Komen er in fase 8 vijandtypes met een eigen opbouw, dan kunnen StateTree-taken hetzelfde rekenwerk aanroepen. Jonas kan dit omkeren; de keuze kost dan vooral het maken van het asset.
+- **De vijand loopt in rechte lijn.** `Lvl_ThirdPerson` is open en vlak. Een navmesh komt met de eerste arena met obstakels.
+- **De vijand kijkt waar hij loopt.** De Animation Blueprint van de template heeft alleen lopen vooruit. Zijwaarts stappen met het gezicht naar de speler komt met de animaties van de Motion Matching-branch.
+- **Geen eigen aanloopanimatie.** Tijdens de aankondiging staat de vijand stil en draait hij; de waarschuwing is het signaal. Een zichtbare aanloop is de eerste verbetering voor de leesbaarheid.
+- **De counter is niet gepaard.** De speler speelt een slag en de vijand een reactie, elk los. Ze sluiten dus niet op elkaar aan zoals een gepaarde animatie. Jonas' keuze (Motion Matched Interactions) vervangt beide montages zonder dat de regels veranderen.
+- **Meer aanvallers tegelijk counteren heeft geen eigen animatie.** De regels kloppen (iedereen wordt afgebroken en krijgt schade), het beeld toont alleen de counter op de dichtste.
+- **Een counter zonder aanvaller doet niets en kost niets.** Zonder combo-teller is er nog geen straf voor blind drukken. Die komt in fase 5.
+- **Onkwetsbaar tijdens de counter.** Eenvoudig en voorspelbaar; met één token is er toch maar één aanvaller. Of dat zo blijft bij twee of drie tokens, is een vraag voor het afstellen.
+- **De speler sterft nog niet.** Hij staat na 3 s weer recht, zoals de pop. Fase 6 maakt er het einde van de run van.
+- **Eén pot tokens per wereld.** Genoeg voor één speler. Vallen vijanden later ook klonen aan, dan krijgt elk doelwit zijn eigen pot.
+- **De aanval van de vijand mikt op waar de speler stond.** Wie wegloopt, wordt niet geraakt. Dat is bedoeld zolang er geen ontwijkknop is.
+
+## Open vragen
+
+- [ ] Blijft het brein in C++, of wil Jonas toch StateTree voor de vijanden?
+- [ ] Hoeveel tokens op de standaardmoeilijkheid: 1, of 2 zoals de projectomschrijving als bovengrens noemt?
+- [ ] Mag blind op counter drukken straffeloos blijven tot fase 5?
+- [ ] Krijgt de basisvijand een eigen uiterlijk uit een pack (Military Mercenary Bandit), of blijft hij de mannequin tot de stijl van de game vastligt?

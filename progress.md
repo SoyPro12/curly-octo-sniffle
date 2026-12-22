@@ -173,3 +173,10 @@
 - Tegengekomen: de builder haalde clang-format over twee Python-scripts (hersteld, regel in CLAUDE.md); een line trace in de editorwereld raakt niets zonder venster; het level heeft een trede van 10 cm bij de start. De sessie startte buiten de repo en had daardoor de subagents, hooks en unreal-mcp van de repo niet.
 - Jonas' combat-principes (17 dec 2026) in de spec verwerkt: geen idle tussen aanvallen geldt voor de openingsaanval; het hoofd dat vooraf draait is genoteerd voor fase 4.
 - Vault: niet op de desktop. Update staat in `vault-updates/2026-12-17-fase-3-doelselectie.md`.
+
+## 22 dec 2026 – roadmapfase 4 (Vijanden), start
+
+- PR 30 (onderzoek doelwissel) en PR 31 (ontwerp gunslinger) staan in `main` (`8f3673b`). Branch `claude/project-thread-syb6p4` vertrekt daar.
+- Spec geschreven in een cloudsessie: [`docs/specs/fase-4-vijanden.md`](docs/specs/fase-4-vijanden.md). Fab-catalogus en UE 5.9-notes nagekeken: er komt geen pack bij, alle animaties staan al in het project.
+- Keuzes in de spec: het brein van de vijand is C++ en geen StateTree; de counter speelt aan elke kant een losse montage tot de gepaarde counter via Motion Matched Interactions kan (na de merge van `claude/lv01-tripo-speler`); van het doelwisselonderzoek zit alleen stap 1 (vroeg draaien) in deze fase.
+- Volgende stap: taak 1 op de laptop (`ue-cpp-builder`), dan review.
