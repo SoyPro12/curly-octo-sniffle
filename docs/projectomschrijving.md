@@ -101,6 +101,8 @@ Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop 
 
 De gunslinger wijkt het meest af: hij is nog steeds "melee", maar zijn aanvallen zijn grotendeels met pistolen. Er komt dus geen mikken aan te pas: hij richt zijn wapens automatisch met de aanvalsknoppen. Zijn zwakte is melee van dichtbij.
 
+**De gunslinger speelt als het dronken zwaard (Jonas, 19 dec 2026).** Hij werkt zoals The Fanatic's Broken Blade in Phantom Blade Zero: de mechaniek van melee, maar de slagen komen aan op afstand. De stick kiest het doelwit en de combo loopt met hetzelfde ritme en combovenster als bij de andere klassen, maar hij warpt niet naar de vijand. Elke aanval is een schot, gespeeld als een slag met het hele lichaam, en de schade neemt af boven middelafstand. Waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen (Jonas, 19 dec 2026): pas met kogels vecht hij op afstand, leeg rest hem een kolfslag of trap. Daarbovenop komen een overdrive met automatisch ontwijken (zoals dronken) en een kogelstorm die het magazijn leegt (zoals de salvo), dus de hele cyclus (Jonas, 19 dec 2026). Ontwerp: [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
+
 ## Combatsysteem: freeflow
 
 De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassin's Creed-games: de speler vecht tegen een groep vijanden tegelijk en springt vloeiend van doelwit naar doelwit, met knoppen voor aanvallen en één voor counters. Het ritme en de timing zijn belangrijker dan ingewikkelde combo-inputs.
@@ -156,7 +158,7 @@ Voorstel voor een controller-indeling in Xbox-benaming, gebaseerd op de Batman A
 | Schouderknoppen | Abilities, zoals klonen | Abilities, zoals klonen |
 | Y+B bij volle combo-teller | Speciale takedown | Speciale schot-takedown |
 
-De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Hoe hij aanvallen afweert, ligt nog open.
+De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Voorstel (19 dec 2026): hij ontwijkt met A en de ontwijking gaat over in een tegenschot; in overdrive ontwijkt hij vanzelf. Zie [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
 
 ## Speciale ability: klonen
 
@@ -268,7 +270,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
 | 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels | Gepland |
 | 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes | Gepland |
-| 9 | Gunslinger | Apart systeem voor vuurwapens en herladen | Gepland |
+| 9 | Gunslinger | Freeflow op afstand zoals het dronken zwaard uit Phantom Blade Zero: aanvallen als melee, schoten als slag, herladen, overdrive en kogelstorm | Ontwerp (19 dec 2026), zie [ontwerp](specs/fase-9-gunslinger.md) |
 | 10 | Eindbaas | Unieke map, transformatie en de blijvende upgrade als beloning | Gepland |
 
 ### Wat er staat na fase 1
@@ -331,7 +333,8 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke definitieve titel krijgt de game?
 - [ ] Is de robotmens een aparte klasse, of krijgt elke klasse een robotprogressie?
 - [ ] Transformeert bij de eindbaas de baas zelf, de speler, of allebei?
-- [ ] Hoe weert de gunslinger aanvallen af zonder counterknop?
+- [ ] Hoe weert de gunslinger aanvallen af zonder counterknop? Voorstel (19 dec 2026): ontwijken dat overgaat in een tegenschot, en automatisch ontwijken in overdrive ([ontwerp](specs/fase-9-gunslinger.md)). Jonas beslist.
+- [x] Krijgt de gunslinger naast herladen ook een overdrive met automatisch ontwijken en een kogelstorm als afsluiter? Ja, de hele cyclus (Jonas, 19 dec 2026).
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
