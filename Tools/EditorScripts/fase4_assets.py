@@ -232,10 +232,13 @@ def setup_counter_montage():
     }
     unreal.log(f"{COUNTER['montage']}: lengte {length:.2f} s, warp 0.00-{warp_end:.2f} s ({travel:.1f} cm), uitfaden vanaf {blend_out_start:.2f} s. {'; '.join(hits)}")
 
+    # Vroeg draaien, zoals de aanvallen: de speler staat naar de aanvaller gedraaid voor de counterslag vertrekt.
+    rotation = fase2.warp_rotation(COUNTER, warp_end)
+    report["AM_Counter_01"]["warp_rotation"] = rotation
     montage, created = fase2.make_montage(COUNTER["montage"], animation)
     fase2.check_montage_source(montage, animation)
     desired = {
-        "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", fase2.WARP_MODIFIER_CLASS, fase2.WARP_TARGET_NAME)],
+        "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", fase2.WARP_MODIFIER_CLASS, fase2.WARP_TARGET_NAME, rotation[0], r(rotation[1]), r(rotation[2]))],
         "hit": [(r(start), r(end - start), bone, r(radius)) for bone, start, end, radius in COUNTER["hit_windows"]],
         # Geen combovenster.
         "combo": None,
@@ -245,9 +248,7 @@ def setup_counter_montage():
         "curve": ((0.0, r(length)), (1.0, 1.0)),
     }
     if fase2.report_difference(COUNTER["montage"], fase2.attack_montage_state(montage), desired) or created:
-        fase2.reset_notify_track(montage, fase2.WARP_TRACK_NAME)
-        warp = anim_library.add_animation_notify_state_event(montage, fase2.WARP_TRACK_NAME, 0.0, warp_end, unreal.AnimNotifyState_MotionWarping)
-        warp.get_editor_property("root_motion_modifier").set_editor_property("warp_target_name", fase2.WARP_TARGET_NAME)
+        fase2.add_warp_window(montage, warp_end, rotation)
         fase2.set_blend_time(montage, "blend_out", blend_out)
         montage.set_editor_property("enable_auto_blend_out", True)
         montage.set_editor_property("blend_out_trigger_time", -1.0)
