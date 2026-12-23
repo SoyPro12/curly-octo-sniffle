@@ -1,6 +1,6 @@
 # Spec: het level 1-personage, fotorealistisch (LV01 / A)
 
-> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Jonas koos op 23 dec voor Manny's skelet met exacte verhoudingen (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)); daarmee is taak 0 gestart. De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
+> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Jonas koos op 23 dec voor Manny's skelet met exacte verhoudingen (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)); taak 0 en taak 1 zijn die dag afgerond en poort 1 ligt bij Jonas (zie [Stand](#stand)). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
 Hoort bij het hoofdpersonage in [`projectomschrijving.md`](../projectomschrijving.md#hoofdpersonage-de-robotmens) en loopt vooruit op roadmapfase 7 (modulaire onderdelen). Het vervangt het Tripo-basismodel van 18 dec als speler.
 
@@ -111,7 +111,7 @@ Eén taak is één beurt van één builder. Na elke taak kijkt Fable na; pas daa
 
 | Nr | Builder | Taak | Klaar als |
 |---|---|---|---|
-| 0 | Fable | Voorbereiding: Manny's skelet en mesh uit Unreal naar Blender, referentiebord op schaal (180 cm), werkmap op de desktop, de vier nieuwe referentiebeelden in de repo zetten, controle dat Blender en de MCP draaien | Het skelet in Blender heeft dezelfde botnamen, ouders en rustpose als `SK_Mannequin` |
+| 0 | Fable | Voorbereiding: Manny's skelet en mesh uit Unreal naar Blender, referentiebord op schaal (183 cm van haarpunt tot zool), werkmap op de desktop, de vier nieuwe referentiebeelden in de repo zetten, controle dat Blender en de MCP draaien | Het skelet in Blender heeft dezelfde botnamen, ouders en rustpose als `SK_Mannequin` |
 | 1 | Opus (Blender) | Blockout rond het skelet: lichaam, kleding en arm als eenvoudige vormen, silhouet gelegd over de vier A-pose-aanzichten | Poort 1: Jonas ziet silhouet en gewrichten over de referentie |
 | 2 | Opus (Blender) | Lichaam en hoofd in hoge resolutie, zonder kleren, in A-pose: de magere bouw, de aders en pezen van de linkerarm, het gezicht naar de close-up | Renders naast de close-up en de aanzichten; Fable meet de verhoudingen van het gezicht tegen de referentie |
 | 3 | Opus (Unreal, MetaHuman Creator) | Het hoofd en lichaam van taak 2 door From Custom Mesh, daarna huid, ogen en tanden afstellen | Een MetaHuman met gezichtsrig die op de referentie lijkt, in A-pose. Lukt de gelijkenis na twee rondes niet: terugweg kiezen (MetaHuman Creator of Tripo) |
@@ -125,6 +125,58 @@ Eén taak is één beurt van één builder. Na elke taak kijkt Fable na; pas daa
 | 11 | `ue-blueprint-builder` | Import met een herhaalbaar script, materialen, physics asset met de hand, cloth en botfysica voor de schort, socket en asset voor de sigaret, speler omzetten | Tests groen, schermafdrukken in negen houdingen, meting op de laptop |
 | 12 | `ue-blueprint-builder` | Cutsceneversie samenstellen en één proefshot met een gesproken zin, gerenderd op de desktop met Movie Render Queue | Poort 4: Jonas ziet de video |
 | 13 | Fable | Projectomschrijving, architectuurdiagram, vault, Fab-catalogus als er een pack bij kwam | Documenten kloppen met wat er staat |
+
+## Stand
+
+Bijgewerkt op 23 dec 2026.
+
+| Taak | Stand | Waar |
+|---|---|---|
+| 0 | Klaar. Manny's skelet (89 botten van `SKM_Manny_Simple`) staat in Blender en gaat ongewijzigd terug naar Unreal: grootste afwijking 0,000153 cm en 0,000308 graden. | Verslag: [`personage-lv01-taak0.md`](personage-lv01-taak0.md). Scripts: `Tools/Blender/manny_rondreis.py`, `Tools/EditorScripts/manny_*.py` |
+| 1 | Klaar, poort 1 ligt bij Jonas. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
+| 2 | Gestart met het hoofd, omdat dat niet afhangt van de keuze over de schouders. | `Tools/Blender/lv01/hoofd.py` |
+
+### Gereedschap in Blender
+
+De scripts staan in `Tools/Blender/lv01/` en met dezelfde inhoud in de werkmap op de desktop (`C:\Users\Gebruiker\Claude projects\LV01-personage\scripts`). Het werkbestand is `blender\lv01_werk.blend` in die map.
+
+- `referentiebord.py` zet de referentiebeelden op schaal in de scène. Het personage kijkt langs -Y, zijn linkerkant is +X, de zool staat op z = 0 en de man is 183 cm van haarpunt tot zool (0,122 cm per pixel). De robotarm is zijn rechterarm.
+- `silhouet.py` rendert het model orthografisch op het vlak van een referentiebeeld en vergelijkt de twee maskers: de overlap voor het hele beeld, de overlap voor romp en benen (binnen 26 cm van de middellijn) en de randen per hoogte.
+- `toon.py` maakt per aanzicht een paneel met de referentie, het model en de overlap, telkens met Manny's skelet erover.
+- `blockout.py` bouwt het ruwe model. `bouw()` gebruikt Manny's gewrichten uit het armature; `bouw(GEWRICHTEN_REFERENTIE, "LV01_blockout_ref")` bouwt hetzelfde model op de gewrichten die uit de tekening gemeten zijn, om te vergelijken.
+
+Een ijkblok van 50 bij 30 bij 183 cm lag in de meting op 1 mm van de randen van het referentiebord.
+
+### Poort 1: het ruwe model op Manny's skelet
+
+Overlap met de A-pose-beelden zonder schort (1 is volledig):
+
+| Aanzicht | Op de gewrichten uit de tekening | Op Manny's gewrichten |
+|---|---|---|
+| Voor, romp en benen | 0,936 | 0,906 |
+| Achter, romp en benen | 0,938 | 0,905 |
+| Rechts | 0,915 | 0,872 |
+| Links | 0,924 | 0,883 |
+| Voor, hele beeld met armen | 0,909 | 0,801 |
+
+Het hele beeld scoort op Manny lager omdat zijn rustpose de armen wijder houdt en de ellebogen buigt. Dat verschil komt van de houding; de vorm van de armen is dezelfde.
+
+Wat de meting over Manny zegt, op dezelfde schaal als de tekening:
+
+- De schoudergewrichten staan 38,0 cm uit elkaar tegen 31,4 cm in de tekening: 3,3 cm per kant breder, en 3,4 cm lager.
+- Heup en knie liggen op een halve centimeter van de tekening.
+- De enkel ligt op 8,2 cm boven de vloer; in de tekening op 14 cm, door de laars. De laars krijgt daarom een zool van 3,8 cm en de enkel zit 4,4 cm boven de binnenzool. Het bot `ball_l` ligt in de zool. (Cijfers van de modelleur, niet apart nagemeten.)
+- De romp houdt de maat van de tekening (halve breedte 14,4 cm op z = 1,30 m en 14,8 cm op 1,40 m). Alleen de schouderkop volgt Manny's gewricht. De wervelbotten liggen volgens de modelleur 7,5 tot 11 cm onder het oppervlak; ze hoeven de vorm niet te bepalen.
+- De negen delen van de robotarm hebben hun oorsprong exact op hun bot (`clavicle_r`, `upperarm_r`, `lowerarm_r`, `hand_r` en de eerste kootjes van de vijf vingers).
+- Het model is 180,4 cm hoog, 59.909 vlakken, zonder open randen.
+
+De keuze voor Jonas bij deze poort: Manny's schouders houden (weg A) of ze 3 cm per kant versmallen (weg B). Het advies is A.
+
+Vastgesteld tijdens het werk:
+
+- De bretels lopen op de rug evenwijdig. Alle achteraanzichten tonen dat zo.
+- De zijaanzichten spreken elkaar tegen: in het rechterprofiel staat het hoofd 3 cm verder naar voren dan in het linker.
+- Zwak in het ruwe model, en bewust zo gelaten: het gezicht heeft geen gelijkenis, het haar bestaat uit dikke strengen, de linkerarm is te glad, en gereedschap, halsdraadjes en extra slangen ontbreken.
 
 ## Tests
 
@@ -140,7 +192,7 @@ Eén taak is één beurt van één builder. Na elke taak kijkt Fable na; pas daa
 - **Fotorealisme van het gezicht** is het grootste risico. Het hangt af van wat Opus uit code haalt en van hoe goed From Custom Mesh de gelijkenis bewaart. De eerste poging zal niet meteen raak zijn; reken op enkele rondes bij poort 2. De terugwegen staan in de aanpak.
 - **Fable ziet stilstaande beelden, geen beweging.** Vervorming controleren we op losse frames uit animaties. Of het in beweging goed voelt, moet Jonas zeggen.
 - **De desktop heeft 16 GB werkgeheugen.** De hoge versie wordt per onderdeel bewerkt en niet als één sculpt van miljoenen vlakken.
-- **Blender stond op 23 dec niet open.** De MCP-server is aangemeld, maar Blender zelf moet draaien met de add-on gestart voor taak 0 kan beginnen.
+- **Blender moet open staan.** De modelleur werkt via de MCP-server in de open Blender (5.3.1) op de desktop, met de add-on gestart. Staat Blender dicht, dan ligt het werk stil.
 - **De bronbestanden zijn groot.** De `.blend`-bestanden van de hoge versie blijven op de desktop in `C:\Users\Gebruiker\Claude projects\LV01-personage`. In de repo komen de exports (FBX en textures) via LFS en de scripts.
 
 ## Manny's skelet: voor- en nadelen
@@ -190,4 +242,7 @@ Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooi
 
 ## Open vragen
 
+- [ ] Extra botten (schort, kabels, zuigers) breiden bij de import het skelet-asset uit. Of dat het gedeelde `SK_Mannequin` raakt of een eigen, compatibel skelet vraagt, is nog niet uitgezocht (zie het verslag van taak 0).
+- [ ] De import in Unreal moet `use_t0_as_ref_pose` gebruiken, want Unreal keurt de bind pose uit Blender af. Skinning in beweging is nog niet getest.
+- [ ] De knie ligt in de diepte niet centraal in de broekspijp (5,6 cm stof voor, 10,6 cm achter). Te bekijken bij het skinnen.
 - [ ] Of de desktop Substance Painter, ZBrush of Marvelous Designer heeft, is niet beantwoord. Het plan rekent er niet op: textures en plooien komen uit Blender.
