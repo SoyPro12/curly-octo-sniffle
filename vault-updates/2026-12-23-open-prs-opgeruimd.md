@@ -11,8 +11,8 @@ Geschreven in een cloudsessie, waar de vault niet bereikbaar is. De eerstvolgend
 
 ## Logboek.md (nieuwe ingang)
 
-**23 dec 2026: open PR's opgeruimd.** Jonas liet PR 35 (drie verwerkte vault-updates uit de repo) en PR 27 (de metingen van de Kimodo-promptstudie) mergen. PR 32 (effectreferentie stof en puin) en PR 25 (proef met MotionBricks) botsten met `main` en zijn bijgewerkt; ze wachten op zijn ja om te mergen. Alleen documentatie, geen code.
+**23 dec 2026: open PR's opgeruimd.** Jonas liet vier PR's met documentatie mergen: PR 35 (drie verwerkte vault-updates uit de repo), PR 27 (de metingen van de Kimodo-promptstudie), PR 32 (effectreferentie stof en puin) en PR 25 (proef met MotionBricks). De laatste twee botsten met `main` en zijn eerst bijgewerkt. Geen code gewijzigd.
 
 ## Robot Roguelite.md (hub)
 
-Bij de status: de Kimodo-promptstudie staat in `main`. Open PR's: 32 en 25, beide zonder conflicten.
+Bij de status: de Kimodo-promptstudie, de effectreferentie en het verslag van de MotionBricks-proef staan in `main`. Open blijven de branches waar nog aan gewerkt wordt (de combatcode voor UAF en het level 1-personage).

@@ -261,5 +261,6 @@
 - Jonas vroeg om PR 35 en PR 27 te mergen en de twee andere bij te werken. PR 35 (drie verwerkte vault-updates uit de repo) en PR 27 (de metingen van de Kimodo-promptstudie) staan in `main` (`4bba3a1`).
 - PR 32 (effectreferentie stof en puin) heeft `main` binnengekregen. Twee conflicten opgelost: in `CLAUDE.md` blijven de regels van fase 4 staan en krijgt de Kimodo-regel de verwijzing naar de effectreferentie; in de projectomschrijving staan de alinea over de promptstudie en die over de effecten na elkaar.
 - PR 25 (proef met MotionBricks) heeft `main` binnengekregen. In `docs/hulpmiddelen.md` komt de rij van Cascadeur uit `main` en houdt de rij van MotionBricks de uitkomst van de proef. De vault-update van 17 dec was op `main` al verwerkt en verwijderd; de aanvulling over de proef staat nu in `vault-updates/2026-12-17-motionbricks-proef.md`.
-- Nagekeken: GitHub meldt PR 32 en PR 25 als zonder conflicten, en een proefmerge van beide samen op `main` is schoon. Alleen documentatie, dus geen build en geen testrun.
-- **Hierna:** Jonas beslist of PR 32 en PR 25 gemerged worden. In `vault-updates/` wachten dan vijf bestanden op de laptop.
+- Nagekeken: GitHub meldde PR 32 en PR 25 als zonder conflicten, en een proefmerge van beide samen op `main` was schoon. Alleen documentatie, dus geen build en geen testrun.
+- Jonas gaf daarna zijn ja voor de rest: PR 32 en PR 25 staan ook in `main` (`0489867`), en deze ingang komt erbij met PR 37. Er staan geen PR's met alleen documentatie meer open.
+- **Hierna:** in `vault-updates/` wachten vijf bestanden op de laptop: de Kimodo-promptstudie, de proef met MotionBricks, de effectreferentie, de animatieplugins en deze opruimronde.
