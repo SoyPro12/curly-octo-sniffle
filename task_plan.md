@@ -10,12 +10,12 @@ Het vorige plan (roadmapfase 4, Vijanden) is afgerond met PR 33; zie de git-gesc
 2. [x] **Nakijken** – de kernbeweringen van het rapport tegen `main` (`83619ec`). Vijf afwijkingen of nuances, in het referentiedocument.
 3. [x] **Vastleggen** – het rapport als referentie, de roadmap (helper en test nu, beweging in fase 7), CLAUDE.md, het verslag van de proef.
 4. [x] **Spec** – `docs/specs/montage-naad.md`.
-5. [x] **C++, in de cloud** – `RRMontagePlayback` met tests, het combat-component, de trainingspop en de notifyklassen erop overgezet, `RealTurnAttackPerSector` geregistreerd voor UAF. Niet gecompileerd.
-6. [ ] **Bouwen en testen op de desktop** – volledige build, de nieuwe tests, daarna de hele suite. De laptop is offline.
-7. [ ] **Review** – `ue-qa-reviewer` op de diff tegen de spec.
-8. [ ] **Afronden** – resultaat in de spec, vault-update, PR.
+5. [x] **C++, in de cloud** – `RRMontagePlayback` met tests, het combat-component, de trainingspop en de notifyklassen erop overgezet, `RealTurnAttackPerSector` geregistreerd voor UAF. Gecompileerd in stap 6.
+6. [x] **Bouwen en testen op de desktop** – volledige build zonder compileerfout, de vier nieuwe tests groen, `RealTurnAttackPerSector` groen op UAF, de hele suite 251 groen.
+7. [x] **Review** – `ue-qa-reviewer` op de diff tegen de spec: akkoord na kleine punten, verwerkt, eindrun 251 groen.
+8. [ ] **Afronden** – het resultaat staat in de spec en de vault-update is aangevuld. De PR doet de cloudthread.
 
-Branch: `claude/project-thread-hhnqx8`, vertrokken van `main` (`83619ec`). De sessie op de desktop krijgt een eigen pushbranch.
+Branch: `claude/project-thread-hhnqx8`, vertrokken van `main` (`83619ec`). De sessie op de desktop werkte op `claude/montage-naad-desktop`, vertrokken van `hhnqx8` (`6fea922`).
 
 Niet in dit plan: de invoer van de beweging aanleveren vanuit de gamecode (regel 1). Dat staat in de roadmap bij fase 7.
 

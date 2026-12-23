@@ -255,3 +255,13 @@
 - Jonas koos op de kaart in de projectchat: de montagehelper en de ontbrekende test nu, de invoer van de beweging in fase 7. Roadmap, CLAUDE.md en het verslag van de proef zijn bijgewerkt.
 - Spec `docs/specs/montage-naad.md`. C++ in de cloud geschreven: `RRMontagePlayback` (namespace met vrije functies), vier tests ervoor, het combat-component, de trainingspop en de notifyklassen erop overgezet, en `RealTurnAttackPerSector` geregistreerd voor het UAF-personage. Niet gecompileerd: de cloud heeft geen engine.
 - **Hierna:** volledige build en testrun op de desktop (de laptop is offline), review, resultaat in de spec, PR.
+
+## 23 dec 2026 – de montagenaad gebouwd en getest op de desktop
+
+- Branch `claude/montage-naad-desktop`, vertrokken van `claude/project-thread-hhnqx8` (`6fea922`). De volledige build slaagde bij de eerste poging: de C++ uit de cloud had geen compileerfout, en clang-format wijzigde niets.
+- Vooraf nagekeken in `AnimInstance.cpp` van UE 5.9: `Montage_Play` met `Duration` geeft precies nul als de montage niet start, en anders de lengte gedeeld door de afspeelsnelheid maal `RateScale`. De helper is niet aangepast.
+- `RobotRoguelite.Combat.MontagePlayback`: 4 van 4 groen. `RobotRoguelite.UAFProef.Attack.RealTurnAttackPerSector`: groen, met dezelfde cijfers als op de Animation Blueprint (21 slagen, elk één treffer, warp hoogstens 20,5 graden, snelste frame 497 graden per seconde). Hele suite: 251 groen, tegen 246 voor de wijziging.
+- Review door `ue-qa-reviewer`: akkoord na kleine punten, geen bevinding in de code, eigen run 251 groen. Verwerkt in de tests: `SameMontageTwice` wacht nu op de blend-in van de nieuwe beurt (daarmee laat de engine de oude uitfaden), `PlaysStopsAndReports` bewijst dat `Stop` laat uitfaden, en `DurationAndFailedStart` test ook een montage zonder geldig slot. Het commentaar bij `Duration` noemt nu `Duration > 0` naast `FMath::IsFinite`.
+- Eindrun na de reviewpunten, volledige build en de hele suite: `Geslaagd: 251, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21.20 s`.
+- Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en de vault (geen vault op de desktop; `vault-updates/2026-12-23-uaf-regels-en-montagenaad.md` is aangevuld). De wijziging van Jonas in `RobotRoguelite.uproject` staat nog in de werkmap en is niet gecommit.
+- **Hierna:** de cloudthread opent de PR vanaf `claude/montage-naad-desktop`.

@@ -97,8 +97,8 @@ Het rapport stelt drie aanpassingen voor, alle drie in C++ of in de tests, bewaa
 
 | Aanpassing | Regel | Wanneer | Stand |
 |---|---|---|---|
-| De montage-aanroepen achter één naad. Een kleine helper met afspelen, stoppen, speelt-ze-nog, de melding bij het uitfaden en een nummer per slag vervangt de 12 aanroepen in het combat-component en de 2 in de trainingspop | 6 | Nu, voor fase 5 de gepaarde takedowns toevoegt | Spec: [`../specs/montage-naad.md`](../specs/montage-naad.md) |
-| `RealTurnAttackPerSector` registreren voor het UAF-personage, of in het testbestand noteren waarom het daar niet kan draaien | 6 | Nu | Zelfde spec |
+| De montage-aanroepen achter één naad. Een kleine helper met afspelen, stoppen, speelt-ze-nog, de melding bij het uitfaden en een nummer per slag vervangt de 12 aanroepen in het combat-component en de 2 in de trainingspop | 6 | Nu, voor fase 5 de gepaarde takedowns toevoegt | Gebouwd en getest op 23 dec 2026, zie [`../specs/montage-naad.md`](../specs/montage-naad.md) |
+| `RealTurnAttackPerSector` registreren voor het UAF-personage, of in het testbestand noteren waarom het daar niet kan draaien | 6 | Nu | Geregistreerd en groen op 23 dec 2026, met dezelfde cijfers als op de Animation Blueprint. Zelfde spec |
 | De gamecode levert de invoer van de beweging aan. Een component op het personage vult `FRRLocomotionInput` en een vlag "er speelt een montage" en geeft ze aan de animatie-instantie, die `TryGetPawnOwner` en `IsSlotActive` niet meer aanroept. Op UAF roept hetzelfde component `SetVariable` aan | 1 | Voor de tweede UAF-proef in fase 7 | Gepland, zie de [roadmap](../projectomschrijving.md#scope-en-roadmap) |
 
 Vier dingen blijven liggen tot de proef in fase 7:

@@ -15,7 +15,7 @@ Geschreven vanuit de cloud terwijl de laptop offline was. De eerstvolgende sessi
 
 ## Logboek.md (bovenaan)
 
-- **23 dec 2026**: Jonas' rapport "RobotRoguelite combat code against the six UAF rules" vastgelegd in de repo en nagekeken tegen `main` (`83619ec`). De code volgt vijf van de zes regels. De cijfers van het rapport kloppen; vijf punten kregen een correctie of nuance (onder meer: de 0,6 s van de vijand is zijn aankondiging en niet de wachttijd tussen aanvallen). De montagehelper en de UAF-test zijn dezelfde dag geschreven; het resultaat van de build staat in `docs/specs/montage-naad.md`.
+- **23 dec 2026**: Jonas' rapport "RobotRoguelite combat code against the six UAF rules" vastgelegd in de repo en nagekeken tegen `main` (`83619ec`). De code volgt vijf van de zes regels. De cijfers van het rapport kloppen; vijf punten kregen een correctie of nuance (onder meer: de 0,6 s van de vijand is zijn aankondiging en niet de wachttijd tussen aanvallen). De montagehelper en de UAF-test zijn dezelfde dag geschreven, en op de desktop gebouwd en getest: de build slaagde zonder compileerfout, `RealTurnAttackPerSector` is groen op het UAF-personage met dezelfde cijfers als op de Animation Blueprint, en de hele suite staat op 251 groen (was 246). De reviewer gaf akkoord na kleine punten, alle in de nieuwe tests. Details in `docs/specs/montage-naad.md` onder Resultaat.
 
 ## Techniek/UAF-proef (aanvulling)
 
@@ -34,4 +34,4 @@ Geschreven vanuit de cloud terwijl de laptop offline was. De eerstvolgende sessi
 
 ## Hub (Robot Roguelite.md)
 
-- Status: de combatcode is nagekeken tegen de zes UAF-regels; de montagehelper staat op de branch `claude/project-thread-hhnqx8`.
+- Status: de combatcode is nagekeken tegen de zes UAF-regels; de montagehelper is gebouwd en getest (251 groen) en staat op de branch `claude/montage-naad-desktop`, klaar voor een PR.
