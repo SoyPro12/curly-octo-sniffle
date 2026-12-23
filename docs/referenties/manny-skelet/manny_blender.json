@@ -1,0 +1,180 @@
+{
+ "variant": "a",
+ "uitleg": "scène in meters, Manny 1,8 eenheden hoog",
+ "blender": "5.3.1",
+ "scene": {
+  "scale_length": 1.0,
+  "length_unit": "METERS",
+  "cm_per_eenheid": 100.0
+ },
+ "import": {
+  "instellingen": {
+   "use_anim": false,
+   "automatic_bone_orientation": false,
+   "primary_bone_axis": "Y",
+   "secondary_bone_axis": "X",
+   "ignore_leaf_bones": false,
+   "force_connect_children": false,
+   "use_prepost_rot": true,
+   "use_manual_orientation": false,
+   "bake_space_transform": false,
+   "global_scale": 1.0,
+   "use_custom_normals": true,
+   "use_image_search": false
+  },
+  "objecten_zoals_ingelezen": {
+   "root": {
+    "type": "ARMATURE",
+    "schaal": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "draai_graden": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "plaats": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ouder": "SKM_Manny_Simple"
+   },
+   "SKM_Manny_Simple": {
+    "type": "EMPTY",
+    "schaal": [
+     0.01,
+     0.01,
+     0.01
+    ],
+    "draai_graden": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "plaats": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ouder": null
+   },
+   "SKM_Manny_Simple.001": {
+    "type": "MESH",
+    "schaal": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "draai_graden": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "plaats": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ouder": "root"
+   }
+  },
+  "rootbot_teruggezet": "root",
+  "afwijking_voor_het_bijstellen": {
+   "translatie_cm": {
+    "waarde": 0.0004392662859228586,
+    "bot": "lowerarm_r"
+   },
+   "rotatie_graden": {
+    "waarde": 0.0008582396537719138,
+    "bot": "upperarm_twist_01_r"
+   }
+  }
+ },
+ "objecten": {
+  "armature": "Armature",
+  "meshes": [
+   "SKM_Manny_Simple"
+  ],
+  "vertices": 46098,
+  "vlakken": 92178,
+  "vertexgroepen": 74,
+  "materialen": [
+   "M_HeadLegs",
+   "M_Torso"
+  ],
+  "hoogte_in_eenheden": 1.8054390590259572
+ },
+ "mesh_cm": {
+  "min": [
+   -55.43702840805054,
+   -28.09947431087494,
+   -0.0202838666155003
+  ],
+  "max": [
+   55.43702840805054,
+   14.392334222793579,
+   180.52362203598022
+  ]
+ },
+ "rustpose_tegen_unreal": {
+  "geslaagd": true,
+  "aantal_botten": {
+   "unreal": 89,
+   "blender": 89
+  },
+  "zelfde_volgorde": true,
+  "ontbrekende_botten": [],
+  "extra_botten": [],
+  "verkeerde_ouder": [],
+  "grootste_afwijking": {
+   "translatie_cm": {
+    "waarde": 6.333225227228686e-05,
+    "bot": "calf_r"
+   },
+   "rotatie_graden": {
+    "waarde": 0.00024567843163663354,
+    "bot": "middle_02_r"
+   }
+  },
+  "grens": {
+   "translatie_cm": 0.001,
+   "rotatie_graden": 0.01
+  }
+ },
+ "rustpose_ongewijzigd_na_export": true,
+ "export": {
+  "instellingen": {
+   "use_selection": true,
+   "object_types": [
+    "ARMATURE",
+    "MESH"
+   ],
+   "apply_unit_scale": true,
+   "apply_scale_options": "FBX_SCALE_NONE",
+   "global_scale": 1.0,
+   "axis_forward": "Y",
+   "axis_up": "Z",
+   "bake_space_transform": false,
+   "primary_bone_axis": "Y",
+   "secondary_bone_axis": "X",
+   "armature_nodetype": "NULL",
+   "use_armature_deform_only": false,
+   "add_leaf_bones": false,
+   "bake_anim": false,
+   "use_mesh_modifiers": false,
+   "mesh_smooth_type": "FACE",
+   "use_tspace": false,
+   "use_custom_props": false,
+   "path_mode": "AUTO",
+   "embed_textures": false
+  },
+  "via_kopie_in_centimeters": true,
+  "schaalfactor": 100.0,
+  "bestand": "SKM_Manny_rondreis_a.fbx",
+  "bytes": 3760924
+ },
+ "blend": "manny_basis_a.blend"
+}
