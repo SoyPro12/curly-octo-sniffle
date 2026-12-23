@@ -1,6 +1,6 @@
 # Spec: het level 1-personage, fotorealistisch (LV01 / A)
 
-> Plan van 23 dec 2026, op vraag van Jonas. Nog niets gebouwd: de taken starten na zijn antwoorden op de [open vragen](#open-vragen). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
+> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Nog niets gebouwd: het modelleren start zodra Jonas over het skelet beslist heeft (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
 Hoort bij het hoofdpersonage in [`projectomschrijving.md`](../projectomschrijving.md#hoofdpersonage-de-robotmens) en loopt vooruit op roadmapfase 7 (modulaire onderdelen). Het vervangt het Tripo-basismodel van 18 dec als speler.
 
@@ -25,9 +25,10 @@ De oude man van karaktersheet [Level 1 · A](../referenties/game-references/Robo
 | Karaktersheet LV 01 / A | Voor, rechterprofiel, achter, met details van gezicht, schouder en hand, en zes materiaalstalen | [`Robotarm-L01/LV01.png`](../referenties/game-references/Robotarm-L01/LV01.png) |
 | Zeven aanzichten met schort, ontspannen houding | Voor, achter, links, rechts, twee schuin, boven | [`Robotarm-L01/AssetHub/`](../referenties/game-references/Robotarm-L01/AssetHub/) |
 | Vier aanzichten zonder schort, A-pose (nieuw, 23 dec) | Voor, achter, links, rechts | Nog niet in de repo: Git LFS aanvaardt geen upload vanuit de cloudsessie. Ze staan in de projectbestanden onder `personage-lv01/referenties-zonder-schort/` en komen bij taak 0 vanaf de desktop in `Robotarm-L01/AssetHub-LV01-ZonderSchort/` |
+| Vier grotere beelden (nieuw, 23 dec, na de vragen) | Voor, rechterprofiel, achter en een close-up van het gezicht van voren | Projectbestanden, `personage-lv01/referenties-23dec/`; komen bij taak 0 in `Robotarm-L01/LV01-groot/` |
 | Ontwerpnotities | Leeftijd, bouw, arm, kleding | [`Robotarm-L01/README.md`](../referenties/game-references/Robotarm-L01/README.md) |
 
-De beelden zijn 1024 bij 1536 pixels. Dat volstaat voor vorm en verhoudingen. Voor de huid en de fijne details van het gezicht is het weinig: het gezicht op de sheet is ongeveer 400 pixels breed.
+Alle beelden zijn 1024 bij 1536 pixels. Dat volstaat voor vorm en verhoudingen. De close-up van 23 dec toont het gezicht van voren op ongeveer 600 pixels breed, met de rimpels, de vlekken, de baard en de kabels in de hals. Een close-up van opzij is er niet; het profiel komt uit de zijaanzichten van het hele lichaam.
 
 Waar de twee reeksen elkaar tegenspreken:
 
@@ -48,19 +49,20 @@ De ontwerpnotities zeggen over de hand: gebouwd voor vijf vingers, enkele ontbre
 
 ## Aanpak in het kort
 
-1. **Manny's skelet is de maat.** De gewrichten van het personage staan exact waar die van Manny staan. Het lichaam wordt rond het skelet gevormd in plaats van het skelet naar het lichaam te verschuiven. Dan speelt elke animatie zonder retarget, staan de voeten waar de animatie ze zet en komt de hand uit waar de combatcode rekent. De onzichtbare mannequin met `Retarget Pose From Mesh` van nu valt weg.
-2. **Het menselijke deel komt uit MetaHuman.** MetaHuman Creator in de editor heeft de tool From Custom Mesh: die maakt van een eigen of AI-gegenereerde mesh een MetaHuman met de standaardtopologie en de gezichtsrig. Die topologie vervormt goed bij schouder en elleboog, en de gezichtsrig is nodig zodra hij in een cutscene praat of reageert. Jonas' to-do van 18 dec (een MetaHuman-hoofd op het eigen lijf) wordt hiermee de basis.
-3. **De robotarm wordt met code gemodelleerd.** Een open skelet van stangen, klemmen, zuigers en kabels is precies wat een AI-generator tot één klomp smelt. Opus bouwt de arm in Blender met Python: elk bewegend deel een eigen object met het draaipunt op het juiste gewricht van Manny, zodat zuigers echt schuiven en scharnieren echt draaien.
-4. **De kleding start van een AI-basis en wordt opnieuw opgebouwd.** De vier A-pose-aanzichten zijn de invoer voor een generator met meerdere aanzichten (Tripo, Hy3D of Meshy). Het resultaat dient als vorm en als bron voor de bake. De echte meshes krijgen nieuwe topologie.
-5. **De schort is een eigen mesh.** Vlakke panelen (borststuk, twee voorpanden, twee achterpanden, zak, bretellen) met dikte. Hij krijgt zowel een doeksimulatie (Chaos Cloth) als een rij botten per pand, zodat we in het spel kunnen kiezen wat het best standhoudt bij snelle aanvallen en warps.
-6. **Twee versies uit één bron.** De cutsceneversie is de volledige MetaHuman met haar in strengen, doeksimulatie en textures tot 8K. De spelversie is daarvan afgeleid: een gewone skeletal mesh op Manny's skelet, zonder de zware gezichtsrig, met haarkaarten en een paar morphs (knipperen, inspanning, pijn).
+1. **Manny's skelet is de maat (voorstel, Jonas beslist nog).** De gewrichten van het personage staan waar die van Manny staan, en het lichaam wordt rond het skelet gevormd. Dan speelt elke animatie zonder retarget, staan de voeten waar de animatie ze zet en komt de hand uit waar de combatcode rekent. De onzichtbare mannequin met `Retarget Pose From Mesh` van nu valt weg. De afweging staat in [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen).
+2. **Opus modelleert alles zelf.** Jonas wil vooral zien wat Opus 5.6 kan (23 dec). Elk onderdeel start dus als werk van Opus in Blender, met Python en de gereedschappen van Blender: het lichaam en het hoofd, de robotarm, de kleding, de schort, het haar en de sigaret. Een AI-generator is geen vertrekpunt meer.
+3. **Tripo is een aanvulling, tot 3000 credits.** Tripo komt er alleen bij als een onderdeel van Opus na twee rondes bij een poort nog tekortschiet, en dan voor dat ene onderdeel. Elk gebruik staat met zijn credits in het verslag van de taak. Hy3D en Meshy gebruiken we niet.
+4. **De robotarm wordt met code gemodelleerd.** Een open skelet van stangen, klemmen, zuigers en kabels is exact werk: elk bewegend deel een eigen object met het draaipunt op het juiste gewricht, zodat zuigers echt schuiven en scharnieren echt draaien. Hier verwacht ik het sterkste resultaat van Opus.
+5. **Het hoofd is het moeilijkste onderdeel.** Een fotorealistisch gezicht uit code is veel lastiger dan metaal of doek. Opus maakt het hoofd zelf, met de close-up als maat. Omdat hij in cutscenes praat, heeft het hoofd daarna een gezichtsrig nodig: het hoofd van Opus gaat door From Custom Mesh in MetaHuman Creator, dat er de MetaHuman-topologie en de gezichtsrig op zet en de verhoudingen bewaart. Haalt het hoofd van Opus de gelijkenis niet, dan zijn de terugwegen het beeldhouwen in MetaHuman Creator zelf of een hoofd uit Tripo.
+6. **De schort bestaat uit twee meshes.** Het borststuk met de bretellen zit vast aan het lichaam. Het rokdeel (twee voorpanden, twee achterpanden, zak) beweegt als doek. Het krijgt zowel een doeksimulatie (Chaos Cloth) als een rij botten per pand, zodat we in het spel kunnen kiezen wat het best standhoudt bij snelle aanvallen en warps.
+7. **Twee versies uit één bron.** De cutscenes worden vooraf gerenderd op de desktop. De cutsceneversie hoeft dus nooit op de laptop te draaien en mag zo zwaar zijn als de desktop aankan: de volledige MetaHuman-gezichtsrig voor spraak, haar in strengen, doeksimulatie en textures tot 8K. De spelversie is daarvan afgeleid: een gewone skeletal mesh zonder de zware gezichtsrig, met haarkaarten en een tiental morphs voor mimiek tijdens het spelen (knipperen, inspanning, pijn, woede).
 
 ## Rolverdeling
 
 | Wie | Model | Doet |
 |---|---|---|
 | Hoofdsessie | Fable 5.2 | Spec, opdracht per taak, nakijken met metingen en renders, beslissen wat opnieuw moet |
-| Modelleur | Opus 5.6 (subagent) | Blender op de desktop via de Blender-MCP: modelleren, retopologie, UV's, bakes, skinning |
+| Modelleur | Opus 5.6 (subagent) | Blender op de desktop via de Blender-MCP: al het modelleren, retopologie, UV's, bakes, skinning |
 | `ue-blueprint-builder` | Opus | Import, materialen, physics asset, cloth en sockets in de open editor |
 | `ue-cpp-builder` | Opus | Alleen de kleine C++-haken uit de tabel hieronder |
 | `ue-qa-reviewer` | Fable | Review van elke Unreal-ronde en de testrun |
@@ -74,12 +76,13 @@ Voorstellen, bij te stellen na de eerste meting op de laptop (4 GB VRAM blijft d
 
 | | Spelversie | Cutsceneversie |
 |---|---|---|
-| Driehoeken, LOD0 | Ongeveer 80.000 voor alles samen | 0,5 tot 1,5 miljoen |
+| Draait op | Laptop (4 GB VRAM) en desktop | Alleen de desktop, vooraf gerenderd tot video |
+| Driehoeken, LOD0 | Ongeveer 80.000 voor alles samen | Enkele miljoenen, zolang de desktop het rendert |
 | LOD's | Vier, de laagste rond 8.000 | Eén of twee |
 | Textures | 4K als bron, 2K op de laptop | 4K, 8K voor hoofd en arm |
 | Materialen | Huid, kleding, leer en laarzen, metaal, haar | Zelfde indeling, plus ogen en tanden van MetaHuman |
 | Haar en baard | Haarkaarten | Strengen (groom) |
-| Gezicht | Enkele morphs | Volledige MetaHuman-gezichtsrig |
+| Gezicht | Een tiental morphs voor mimiek | Volledige MetaHuman-gezichtsrig, spraak via MetaHuman Animator |
 | Schort | Botten met fysica of Chaos Cloth, de proef beslist | Chaos Cloth |
 | Botten per vertex | Hoogstens 8 op LOD0, 4 op de lagere | Geen grens |
 
@@ -100,7 +103,7 @@ Namen die verdwijnen: `ABP_LV01_Volger`, `IK_LV01`, `IK_Mannequin`, `RTG_Mannequ
 
 - Fab-catalogus ([`../fab-catalogus.md`](../fab-catalogus.md)): MetaHumans en de MetaHuman-plugin staan erin als bron voor het menselijke gezicht, met de waarschuwing dat ze zwaar zijn voor 4 GB. Daarom is de spelversie een afgeleide mesh zonder de MetaHuman-rig. Sci-fi Mech dient als materiaalvoorbeeld voor het metaal. Een kant-en-klaar personage dat past, zit niet in de bibliotheek. Voor leer, roest en stof zoeken we eerst in de bibliotheek (Megascans-oppervlakken, voor zover Jonas ze heeft).
 - UE 5.9 ([`../referenties/ue-5-9-release-notes.md`](../referenties/ue-5-9-release-notes.md)): skeletal meshes behouden hun quads bij import (Retain Polygons), MetaHuman Animator kan door een script draaien (voor gezichtsanimatie in cutscenes), Mutable is stabiel (fase 7). De MetaHuman-tool From Custom Mesh staat beschreven in de [MetaHuman-documentatie](https://dev.epicgames.com/documentation/metahuman/metahuman-creator-from-custom-mesh-tool-in-unreal-engine): hij verwacht een menselijke vorm in A-pose en behandelt kleding als huid, dus de invoer is een hoofd en lichaam zonder kleren.
-- AI-generatoren, stand december 2026: Tripo P2.0 levert quads tot 25.000 vlakken en neemt vier aanzichten ([test van Digital Production](https://digitalproduction.com/2026/09/29/tripo-p2-0-put-quad-mesh-generation-to-the-test/), die erbij zegt dat quads alleen nog geen goede topologie voor gewrichten zijn). Hy3D 3.6 van Tencent (27 nov 2026) mikt op zware geometrie met PBR-textures en draait alleen als dienst ([Pandaily](https://pandaily.com/tencent-hunyuan-hy3d-3-6-professional-3d-assets)). De Meshy-skill staat in dit project klaar maar vraagt een aanmelding.
+- Tripo, als aanvulling (Jonas: tot 3000 credits): Tripo P2.0 levert quads tot 25.000 vlakken en neemt vier aanzichten ([test van Digital Production](https://digitalproduction.com/2026/09/29/tripo-p2-0-put-quad-mesh-generation-to-the-test/), die erbij zegt dat quads alleen nog geen goede topologie voor gewrichten zijn). Hy3D 3.6 en Meshy zijn bekeken en vallen af: Jonas noemde alleen Tripo.
 
 ## Taken
 
@@ -110,17 +113,17 @@ Eén taak is één beurt van één builder. Na elke taak kijkt Fable na; pas daa
 |---|---|---|---|
 | 0 | Fable | Voorbereiding: Manny's skelet en mesh uit Unreal naar Blender, referentiebord op schaal (180 cm), werkmap op de desktop, de vier nieuwe referentiebeelden in de repo zetten, controle dat Blender en de MCP draaien | Het skelet in Blender heeft dezelfde botnamen, ouders en rustpose als `SK_Mannequin` |
 | 1 | Opus (Blender) | Blockout rond het skelet: lichaam, kleding en arm als eenvoudige vormen, silhouet gelegd over de vier A-pose-aanzichten | Poort 1: Jonas ziet silhouet en gewrichten over de referentie |
-| 2 | Opus (Blender) en Jonas' diensten | AI-basis genereren uit de A-pose-aanzichten met twee generatoren, vergelijken, de beste kiezen | Vergelijking met renders; keuze vastgelegd |
-| 3 | Opus (Unreal, MetaHuman Creator) | Hoofd en lichaam door From Custom Mesh, daarna in MetaHuman Creator de huid, ogen en tanden afstellen | Een MetaHuman die op de referentie lijkt, in A-pose |
+| 2 | Opus (Blender) | Lichaam en hoofd in hoge resolutie, zonder kleren, in A-pose: de magere bouw, de aders en pezen van de linkerarm, het gezicht naar de close-up | Renders naast de close-up en de aanzichten; Fable meet de verhoudingen van het gezicht tegen de referentie |
+| 3 | Opus (Unreal, MetaHuman Creator) | Het hoofd en lichaam van taak 2 door From Custom Mesh, daarna huid, ogen en tanden afstellen | Een MetaHuman met gezichtsrig die op de referentie lijkt, in A-pose. Lukt de gelijkenis na twee rondes niet: terugweg kiezen (MetaHuman Creator of Tripo) |
 | 4 | Opus (Blender) | Robotarm, batterij en kabels met code, elk bewegend deel los, draaipunten op Manny's gewrichten | Renders naast de detailbeelden van schouder en hand; elk gewricht draait zonder doorsnijding |
-| 5 | Opus (Blender) | Kleding in hoge resolutie: onderhemd, broek, riem, laarzen, gereedschap | Renders naast de referentie |
-| 6 | Opus (Blender) | Schort als panelen met dikte, rafels en gaten; haar en baard als strengen; sigaret | Poort 2: Jonas ziet de volledige hoge versie rondom |
+| 5 | Opus (Blender) | Kleding in hoge resolutie: onderhemd, de wijde broek met zakken en gereedschap, riem, laarzen, borststuk met bretellen. Plooien uit een doeksimulatie over het lichaam van taak 2 | Renders naast de referentie |
+| 6 | Opus (Blender) | Rokdeel van de schort als panelen met dikte, rafels en gaten; haar en baard als strengen; sigaret | Poort 2: Jonas ziet de volledige hoge versie rondom |
 | 7 | Opus (Blender) | Spelversie: nieuwe topologie met lussen op de gewrichten, UV's, bake van normal, AO en kromming, LOD's | Budget gehaald, geen gaten of omgekeerde vlakken, bake zonder naden |
 | 8 | Opus (Blender) | Textures en materialen voor beide versies | Renders in neutraal licht naast de materiaalstalen van de sheet |
-| 9 | Opus (Blender) | Skinning op Manny, twistbotten, starre arm, extra botten; test met echte animaties uit het project (combo, opener, draaien, hurken, arm omhoog) | Poort 3: Jonas ziet beelden uit die animaties; geen ingeklapte schouder of elleboog, geen kleding die door het lichaam steekt |
+| 9 | Opus (Blender) | Skinning op het gekozen skelet, twistbotten, starre arm, extra botten; test met echte animaties uit het project (combo, opener, draaien, hurken, arm omhoog) | Poort 3: Jonas ziet beelden uit die animaties; geen ingeklapte schouder of elleboog, geen kleding die door het lichaam steekt |
 | 10 | `ue-cpp-builder` | De cloth-reset bij een verre warp, met test | Build geslaagd, test groen |
 | 11 | `ue-blueprint-builder` | Import met een herhaalbaar script, materialen, physics asset met de hand, cloth en botfysica voor de schort, socket en asset voor de sigaret, speler omzetten | Tests groen, schermafdrukken in negen houdingen, meting op de laptop |
-| 12 | `ue-blueprint-builder` | Cutsceneversie samenstellen en één proefshot in Sequencer | Poort 4: Jonas ziet het shot |
+| 12 | `ue-blueprint-builder` | Cutsceneversie samenstellen en één proefshot met een gesproken zin, gerenderd op de desktop met Movie Render Queue | Poort 4: Jonas ziet de video |
 | 13 | Fable | Projectomschrijving, architectuurdiagram, vault, Fab-catalogus als er een pack bij kwam | Documenten kloppen met wat er staat |
 
 ## Tests
@@ -133,21 +136,58 @@ Eén taak is één beurt van één builder. Na elke taak kijkt Fable na; pas daa
 
 - **Verhoudingen volgen Manny.** De man op de sheet is mager met lange ledematen. Waar dat botst met Manny's gewrichten, wint het skelet: de armen en benen krijgen Manny's lengte en de magerte zit in de omtrek. De robotarm wordt dikker dan de linkerarm maar even lang, zodat de hand uitkomt waar de animatie haar zet.
 - **Gebogen houding is animatie.** De ronde rug van de ontspannen beelden komt in de idle en de gang, niet in de rustpose.
-- **Wat de referentie niet toont, wordt ingevuld**: de binnenkant van de armen, de zolen, de bovenkant van de schouders onder het haar.
-- **Fotorealisme van het gezicht** hangt af van MetaHuman en van hoe goed From Custom Mesh de gelijkenis haalt. De eerste poging zal niet meteen raak zijn; reken op enkele rondes bij poort 2.
+- **Wat de referentie niet toont, wordt ingevuld**: de binnenkant van de armen, de zolen, de bovenkant van de schouders onder het haar, en het gezicht van opzij in detail.
+- **Fotorealisme van het gezicht** is het grootste risico. Het hangt af van wat Opus uit code haalt en van hoe goed From Custom Mesh de gelijkenis bewaart. De eerste poging zal niet meteen raak zijn; reken op enkele rondes bij poort 2. De terugwegen staan in de aanpak.
 - **Fable ziet stilstaande beelden, geen beweging.** Vervorming controleren we op losse frames uit animaties. Of het in beweging goed voelt, moet Jonas zeggen.
 - **De desktop heeft 16 GB werkgeheugen.** De hoge versie wordt per onderdeel bewerkt en niet als één sculpt van miljoenen vlakken.
 - **Blender stond op 23 dec niet open.** De MCP-server is aangemeld, maar Blender zelf moet draaien met de add-on gestart voor taak 0 kan beginnen.
 - **De bronbestanden zijn groot.** De `.blend`-bestanden van de hoge versie blijven op de desktop in `C:\Users\Gebruiker\Claude projects\LV01-personage`. In de repo komen de exports (FBX en textures) via LFS en de scripts.
 
+## Manny's skelet: voor- en nadelen
+
+Jonas vroeg dit op 23 dec, voor de start. Er zijn vier wegen:
+
+| Weg | Wat het is |
+|---|---|
+| A. Manny exact | Het skelet `SK_Mannequin` met dezelfde botten en dezelfde gewrichtsposities. Het lichaam wordt eromheen gevormd. |
+| B. Manny met eigen verhoudingen | Dezelfde botten en namen, maar de gewrichten verschoven naar het lichaam van de oude man. Unreal past de animaties aan via de retarget-instelling van het skelet. Zo zat het Tripo-model in elkaar. |
+| C. MetaHuman-skelet | Het lichaamsskelet van MetaHuman, met veel extra correctiebotten. Animaties van Manny komen er via een retarget op. |
+| D. Eigen skelet met onzichtbare mannequin | Wat nu in main staat: Manny animeert onzichtbaar, het model neemt elke frame de pose over. |
+
+Voordelen van Manny (A of B):
+
+- Alles wat het project aan animatie heeft, staat op `SK_Mannequin`: de GASP-locomotion met haar Motion Matching-databases, de combomontages, de counter, wat Kimodo oplevert en bijna elk animatiepack op Fab. Het speelt zonder tussenstap.
+- Geen tweede skelet dat elke frame meerekent. Bij weg D animeren er twee meshes per personage.
+- Wat de code berekent, is wat je ziet. Warps, raakvensters en sockets rekenen op de botten van de mesh die je ziet, zodat een vuist het doel raakt waar ze volgens de code raakt. Dat was Jonas' bevinding van 16 dec.
+- Voetplaatsing, IK-rig, Control Rig en physics asset van de mannequin zijn herbruikbaar.
+- Latere onderdelen (Robotbeen B, Beide Benen) en Mutable in fase 7 hangen allemaal aan één skelet.
+- Vijanden gebruiken hetzelfde skelet, wat gepaarde animaties (counter, takedown) eenvoudiger maakt.
+
+Nadelen van Manny:
+
+- **De verhoudingen zijn die van een atletische man.** Bij weg A krijgt de oude man Manny's schouderbreedte en beenlengte. Mager kan, smal in de schouders niet. Weg B lost dat op, maar dan komt een hand een paar centimeter anders uit dan in de bronanimatie; voet-IK en sockets op de zichtbare mesh vangen dat op.
+- **Geen botten voor het gezicht.** Manny heeft alleen een hoofdbot. Mimiek in het spel loopt via morphs, en spraak in cutscenes via het MetaHuman-gezicht als apart onderdeel bovenop het lichaam.
+- **Weinig hulp bij vervorming.** Manny heeft twistbotten voor armen en benen, maar niet de tientallen correctiebotten van MetaHuman. De blote linkerschouder en elleboog zijn daardoor het gevoeligste punt. Oplossing: correctiemorphs of enkele extra hulpbotten, gestuurd door de pose.
+- **De robotarm moet een mensenarm volgen.** Schouder, elleboog, pols en vijf vingers met elk drie kootjes liggen vast. Zuigers en losse kabels vragen extra botten met een eigen aansturing.
+- **Schort, kabels en haar hebben geen botten.** Die komen erbij als bladbotten. Dat wijzigt het gedeelde skelet-asset, of het personage krijgt een eigen skelet dat Unreal als compatibel met Manny behandelt.
+- **Het karakter zit niet in het skelet.** Animaties voor Manny zijn gemaakt voor een gezond lichaam. De gebroken gang en de kromme rug moeten uit eigen animaties komen (fase 7), welk skelet we ook kiezen.
+- Manny is van Epic en mag alleen in Unreal-projecten gebruikt worden. Voor deze game is dat geen beperking.
+
+Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooier, maar elke animatie moet er via een retarget op en het kost veel meer botten, wat op de laptop telt. De onzichtbare mannequin (D) werkt vandaag, maar kost dubbel rekenwerk en zet een foutmarge tussen wat de code berekent en wat de speler ziet. Poort 1 toont het silhouet op Manny's exacte gewrichten naast de referentie. Ziet de oude man er daar te breed uit, dan versmallen we de schouders met weg B, zonder de botnamen of de animaties te verliezen.
+
+## Beslissingen van Jonas (23 dec 2026)
+
+- LV 01 / A is het startpersonage. Robotbeen B en Beide Benen zijn latere upgrades op dit model.
+- De wijde broek met gereedschap van de sheet.
+- Alleen het rokdeel van de schort gaat af, en dat beweegt als doek. Borststuk en bretellen blijven.
+- Robothand: duim en drie werkende vingers, de pink een stomp.
+- Cutscenes worden vooraf gerenderd.
+- Hij praat in cutscenes; tijdens het spelen volstaat mimiek.
+- Tripo mag tot 3000 credits, maar Jonas wil vooral zien wat Opus 5.6 zelf kan modelleren.
+- Er zijn vier grotere beelden bijgekomen (voor, zij, achter, gezicht).
+- De MetaHuman-plugin mag op de desktop.
+
 ## Open vragen
 
-- [ ] Is LV 01 / A het startpersonage, en worden Robotbeen B en Beide Benen latere upgrades op dit model? (Aanname: ja.)
-- [ ] Welke broek: de wijde met gereedschap van de sheet, of de rechte van de A-pose-beelden? (Voorstel: de wijde van de sheet.)
-- [ ] Zonder schort blijven borststuk en bretellen staan. Is de schort één stuk dat helemaal af kan, of gaat alleen het rokdeel weg? (Voorstel: borststuk met bretellen en het rokdeel zijn twee meshes; alleen het rokdeel beweegt als doek.)
-- [ ] Robothand: duim en drie werkende vingers, de pink een stomp? (Voorstel: ja, zoals de sheet.)
-- [ ] Cutscenes: live op de laptop, of vooraf gerenderd op de desktop tot video? Dat bepaalt hoe zwaar de cutsceneversie mag zijn.
-- [ ] Praat hij in cutscenes, of volstaat mimiek? (Bepaalt hoeveel van de gezichtsrig we afstellen.)
-- [ ] Welke diensten mogen kosten maken, en tot welk bedrag: Tripo (welk abonnement), Hy3D 3.6, Meshy? Heeft Jonas Substance Painter, ZBrush of Marvelous Designer?
-- [ ] Zijn er grotere versies van de referentiebeelden, of een close-up van het gezicht van opzij en van voren?
-- [ ] Mag de MetaHuman-plugin met zijn inhoud op de desktop geïnstalleerd worden (enkele GB)?
+- [ ] Het skelet: Manny (advies) of een andere weg? Het modelleren wacht hierop.
+- [ ] Of de desktop Substance Painter, ZBrush of Marvelous Designer heeft, is niet beantwoord. Het plan rekent er niet op: textures en plooien komen uit Blender.
