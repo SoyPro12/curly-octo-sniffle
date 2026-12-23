@@ -25,22 +25,27 @@ GRENZEN = ((0.0, 10.2), (-17.4, 9.6), (142.6, 182.4))  # de helft met x >= 0; de
 # Maten (cm, referentieruimte). Hoogten en breedten uit Front.png, diepten uit het gemiddelde van Right.png en Left.png,
 # verhoudingen in het gezicht uit de close-up LV01-gezicht.png.
 
-OOG = np.array([3.15, -11.15, 170.35])
+OOG = np.array([3.15, -10.95, 170.35])
 OOG_R = 1.20
+HOORNVLIES = (-0.49, 0.80)  # y van het midden tegenover de oogbol, en de straal
+IRIS, PUPIL = 0.57, 0.22  # stralen
+# de lidranden tegenover het midden van de oogbol: x, boven, onder
+LID = np.array([(-1.42, -0.86, -0.55, -0.25, 0.15, 0.55, 0.90, 1.24), (-0.42, -0.14, 0.10, 0.24, 0.22, 0.10, -0.04, -0.27),
+                (-0.42, -0.55, -0.60, -0.62, -0.62, -0.57, -0.46, -0.27)])
 MIDDEN = np.array([0.0, -3.5, 169.5])  # het schedeloppervlak is van hieruit in elke richting één keer te raken
 
 SCHEDEL = [
     # middellijn, van de kruin over het gezicht naar onder de kin
-    (0, -2.0, 181.0), (0, -7.0, 180.3), (0, -10.6, 178.4), (0, -12.5, 175.9), (0, -13.3, 173.9), (0, -13.7, 172.2),
+    (0, -2.0, 181.0), (0, -6.6, 180.7), (0, -9.4, 179.7), (0, -11.5, 178.0), (0, -12.6, 176.0), (0, -13.4, 173.9), (0, -13.7, 172.2),
     (0, -12.9, 170.2), (0, -12.4, 167.8), (0, -12.5, 165.6), (0, -13.1, 164.2), (0, -13.1, 163.0), (0, -12.9, 161.9),
     (0, -13.3, 160.6), (0, -12.2, 159.5), (0, -8.8, 159.3), (0, -4.5, 159.0),
     # middellijn achter
     (0, 2.4, 179.9), (0, 4.8, 177.0), (0, 5.9, 173.0), (0, 5.3, 169.0), (0, 3.4, 165.8), (0, 0.5, 162.5),
     # voorhoofd en kruin
-    (2.4, -12.2, 175.9), (4.2, -10.9, 176.0), (2.4, -10.1, 178.3), (4.4, -8.3, 178.0), (3.4, -2.5, 180.2), (5.6, -2.5, 178.2),
+    (2.4, -12.3, 176.0), (4.2, -11.2, 176.0), (2.4, -10.9, 178.2), (4.4, -9.3, 178.0), (3.4, -2.5, 180.2), (5.6, -2.5, 178.2),
     (5.5, -8.9, 175.2), (3.0, -12.9, 173.4), (4.9, -11.0, 173.4),
     # slaap: de ingevallen kuil achter de rand van het voorhoofd
-    (5.9, -8.4, 172.9), (6.2, -6.4, 172.4), (6.6, -5.0, 174.4), (6.5, -3.4, 171.0),
+    (5.8, -8.4, 172.9), (6.05, -6.4, 172.4), (6.6, -5.0, 174.4), (6.5, -3.4, 171.0),
     # zijkant en achterkant van de schedel
     (7.0, -1.0, 175.2), (7.0, 1.0, 172.0), (6.2, 3.4, 173.0), (3.9, 5.1, 173.0), (6.3, 0.8, 168.6), (4.4, 3.6, 168.4),
     (3.6, 2.6, 165.4), (5.9, 1.4, 177.0), (3.4, 3.8, 177.2),
@@ -49,7 +54,7 @@ SCHEDEL = [
     # jukbeen en jukboog
     (4.5, -11.2, 168.2), (5.8, -9.5, 168.4), (6.5, -7.2, 168.8), (6.75, -4.6, 169.2),
     # bovenkaak en wang
-    (2.5, -12.0, 167.6), (2.6, -12.1, 165.5), (4.3, -10.5, 165.5), (5.0, -8.5, 165.4), (5.45, -5.8, 165.6),
+    (2.5, -12.0, 167.6), (2.6, -12.1, 165.5), (4.2, -10.5, 165.5), (4.8, -8.5, 165.4), (5.35, -5.8, 165.6),
     # mond en kin
     (1.6, -12.95, 163.0), (2.9, -11.7, 163.0), (3.9, -10.1, 162.9), (4.6, -7.8, 162.9), (1.5, -12.9, 160.8),
     # kaakhoek en kaaklijn
@@ -328,58 +333,62 @@ def _neus(v):
     d = np.maximum(d, np.maximum(166.05 - z, z - 172.6))
     v._meng(i, d, 0.7, False)
     # punt, tussenschot en neusvleugels
-    v.bol((0, -14.62, 166.60), (1.05, 0.98, 0.95), 0.9)
+    v.bol((0, -14.60, 166.55), (1.07, 1.02, 1.0), 0.9)
+    v.bol((0, -14.55, 165.95), (0.62, 0.70, 0.58), 0.6)
     v.bol((0.42, -14.85, 166.38), (0.56, 0.56, 0.52), 0.6)
     v.bol((0, -13.7, 166.15), (0.70, 1.3, 0.52), 0.5)
     v.bol((0, -12.9, 166.0), (0.45, 0.8, 0.42), 0.6)
     v.bol((1.02, -13.7, 166.65), (0.66, 1.0, 0.52), 0.6, _draai((0, 0, 1), -18))
-    v.bol((1.30, -13.35, 166.52), (0.38, 1.10, 0.74), 0.95, _draai((0, 0, 1), -14))
+    v.bol((1.30, -13.35, 166.52), (0.46, 1.10, 0.74), 0.7, _draai((0, 0, 1), -14))
     # neusgaten, van voren net te zien
-    v.bol((0.98, -13.95, 165.86), (0.30, 0.62, 0.40), 0.14, _draai((0, 0, 1), -16), af=True)
+    v.bol((1.02, -13.95, 165.86), (0.32, 0.62, 0.46), 0.14, _draai((0, 0, 1), -16), af=True)
     v.bol((0.85, -13.5, 166.25), (0.26, 0.42, 0.45), 0.12, af=True)
     # groef tussen punt en vleugel, en boven en achter de vleugel
     v.streek([(0.98, -14.75, 165.9, 0.40, -0.08), (1.05, -14.65, 166.5, 0.45, -0.07), (1.30, -14.2, 167.05, 0.5, -0.06),
-              (1.75, -13.3, 167.15, 0.5, -0.08), (1.98, -12.7, 166.6, 0.5, -0.12), (1.8, -12.6, 165.7, 0.4, -0.08)], 0.4)
+              (1.75, -13.3, 167.15, 0.45, -0.14), (2.0, -12.7, 166.6, 0.45, -0.18), (1.8, -12.6, 165.7, 0.4, -0.08)], 0.4)
 
 
 def _lidrand(x):
-    """Hoogte van de bovenste en onderste ooglidrand bij een x, tegenover de oogbol."""
-    t = np.clip((x - (OOG[0] - 1.34)) / 2.72, 0, 1)
-    # binnenhoek laag, bovenrand afgeplat door de huidplooi, buitenhoek iets hoger dan de binnenhoek
-    hoek = OOG[2] - 0.22 + 0.16 * t
-    boven = hoek + 0.29 * (np.maximum(np.sin(math.pi * t ** 0.85), 0) ** 0.6)
-    onder = hoek - 0.33 * (np.maximum(np.sin(math.pi * t ** 1.10), 0) ** 0.8)
-    return boven, onder
+    """Hoogte van de bovenste en onderste ooglidrand bij een x, punt voor punt afgelezen uit de close-up."""
+    boven = np.interp(x, OOG[0] + LID[0], OOG[2] + LID[1])
+    onder = np.interp(x, OOG[0] + LID[0], OOG[2] + LID[2])
+    return boven.astype(np.float32), onder.astype(np.float32)
+
+
+def _oogbol_afstand(x, y, z):
+    """Afstand tot de oogbol met de bolling van het hoornvlies, met het midden in de oorsprong."""
+    bol = np.sqrt(x * x + y * y + z * z) - OOG_R
+    return np.minimum(bol, np.sqrt(x * x + (y - HOORNVLIES[0]) ** 2 + z * z) - HOORNVLIES[1])
 
 
 def _oog(v):
     c = OOG
-    # Het weefsel in de oogkas en de leden als een schil om de bol.
-    v.bol(c + (0, 0.05, 0), OOG_R + 0.25, 0.45)
+    # het weefsel in de oogkas en de leden als een schil om de bol
+    v.bol(c + (0, 0.05, 0), OOG_R + 0.24, 0.45)
     # traanheuvel en buitenhoek vullen
-    v.bol(c + (-1.35, -0.25, -0.2), (0.45, 0.4, 0.4), 0.4)
-    v.bol(c + (1.40, 0.25, -0.1), (0.45, 0.5, 0.45), 0.4)
-    # bovenste plooi: de huid onder de wenkbrauw hangt over het bovenlid, het zwaarst aan de buitenkant
-    v.buis([(*(c + p), r) for p, r in (((-0.6, -1.20, 1.25), 0.35), ((0.5, -1.15, 1.38), 0.48), ((1.5, -0.55, 1.18), 0.52),
-                                           ((2.3, 0.55, 0.85), 0.40))], 0.7)
-    v.buis([(*(c + p), r) for p, r in (((-1.55, -1.00, 0.52), 0.20), ((-0.6, -1.30, 0.74), 0.33), ((0.5, -1.28, 0.78), 0.40),
-                                           ((1.4, -0.76, 0.54), 0.41), ((2.05, 0.10, 0.24), 0.30), ((2.6, 1.45, -0.30), 0.06))], 0.5)
-    # de zak onder het oog
-    v.bol(c + (0.0, -0.58, -1.15), (1.45, 0.74, 0.88), 0.9, _draai((0, 0, 1), 20))
+    v.bol(c + (-1.30, -0.30, -0.35), (0.50, 0.45, 0.45), 0.4)
+    v.bol(c + (1.40, 0.15, -0.2), (0.45, 0.55, 0.5), 0.4)
+    # de zak onder het oog: één losse kwab, onderaan het dikst
+    v.bol(c + (0.05, -0.42, -1.22), (1.60, 0.82, 1.05), 0.6, _draai((0, 0, 1), 22))
+    v.bol(c + (0.20, -0.62, -1.66), (1.30, 0.70, 0.66), 0.6, _draai((0, 0, 1), 22))
+    # buiten de ooghoek loopt de huid van de wenkbrauw zonder kuil over in het jukbeen
+    v.bol((5.05, -9.75, 169.0), (0.95, 1.05, 1.0), 0.9)
+    # de huid van de wenkbrauw hangt over het bovenlid, aan de buitenkant tot over de ooghoek
+    v.buis([(0.95, -12.75, 171.12, 0.55), (1.7, -12.85, 171.27, 0.62), (2.7, -12.65, 171.40, 0.66), (3.7, -12.10, 171.12, 0.70),
+            (4.6, -11.20, 170.72, 0.72), (5.25, -10.20, 170.12, 0.62), (5.75, -9.10, 169.45, 0.36)], 0.5, n=16)
 
 
 def _oog_open(v):
     """Snijdt de oogspleet open en haalt de ruimte voor de oogbol uit de kop."""
     c = OOG
-    i, x, y, z = v.blok(c - (1.9, 1.9, 1.6), c + (1.9, 1.5, 1.6))
+    i, x, y, z = v.blok(c - (1.9, 2.6, 1.6), c + (1.9, 1.5, 1.6))
     boven, onder = _lidrand(x)
-    spleet = np.maximum(z - boven, onder - z)
-    spleet = np.maximum(spleet, np.abs(x - c[0]) - 1.45)
-    spleet = np.maximum(spleet, y - c[1] - 0.1)
-    bol = np.sqrt((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2) - (OOG_R + 0.012)
-    d = v.d[i]
-    d = -_vloei(-d, spleet, 0.09)
-    v.d[i] = np.maximum(d, -bol)
+    spleet = np.maximum(np.maximum(z - boven, onder - z), np.abs(x - c[0] - (LID[0, 0] + LID[0, -1]) / 2) - (LID[0, -1] - LID[0, 0]) / 2)
+    # in de hoeken naast de bol is de spleet ondiep: daar ligt de traanheuvel
+    bodem = np.interp(x - c[0], (-1.5, -1.0, -0.8, 0.8, 1.0, 1.3), (-0.80, -0.60, 0.1, 0.1, -0.30, -0.42)).astype(np.float32)
+    spleet = np.maximum(spleet, y - c[1] - bodem)
+    d = -_vloei(-v.d[i], spleet, 0.13)
+    v.d[i] = np.maximum(d, 0.012 - _oogbol_afstand(x - c[0], y - c[1], z - c[2]))
 
 
 def _mond(v):
@@ -387,7 +396,7 @@ def _mond(v):
     # vlezige ring rond de mond, dunne lippen
     v.streek([(0, y0, 164.6, 1.6, 0.18), (1.6, -12.7, 164.3, 1.4, 0.14), (2.7, -11.8, 163.4, 1.1, 0.05)])
     v.buis([(0, y0 + 0.08, 163.36, 0.24), (0.4, y0 + 0.06, 163.42, 0.25), (1.0, y0 + 0.22, 163.33, 0.21), (1.65, y0 + 0.62, 163.12, 0.12)], 0.6)
-    v.buis([(0, y0 + 0.10, 162.46, 0.47), (0.7, y0 + 0.15, 162.47, 0.44), (1.25, y0 + 0.42, 162.58, 0.32), (1.7, y0 + 0.75, 162.75, 0.14)], 0.55)
+    v.buis([(0, y0 + 0.10, 162.46, 0.41), (0.7, y0 + 0.15, 162.47, 0.39), (1.25, y0 + 0.42, 162.58, 0.32), (1.7, y0 + 0.75, 162.75, 0.14)], 0.55)
     # lippenlijn: een echte vouw, met de hoeken omlaag
     v.streek([(0, y0 - 0.36, 162.96, 0.32, -0.32), (0.45, y0 - 0.33, 163.03, 0.32, -0.32), (1.1, y0 - 0.10, 163.00, 0.32, -0.32),
               (1.7, y0 + 0.32, 162.90, 0.36, -0.32), (2.1, y0 + 0.64, 162.74, 0.42, -0.26), (2.35, -12.1, 162.45, 0.4, 0)], 0.85)
@@ -400,57 +409,55 @@ def _mond(v):
 
 def _gezicht(v):
     c = OOG
-    # wenkbrauwboog: zwaar, naar de neuswortel omlaag getrokken
-    v.streek([(0.0, -13.7, 171.8, 1.0, 0.04), (0.95, -13.6, 171.15, 0.95, 0.28), (1.9, -13.4, 171.35, 0.95, 0.46),
-              (3.3, -12.9, 171.75, 1.0, 0.48), (4.7, -11.7, 171.9, 1.0, 0.44), (5.7, -10.2, 171.4, 0.9, 0.24), (6.1, -9.2, 171.0, 0.8, 0)])
-    # oogkas naast de neuswortel en onder de boog
-    v.streek([(1.25, -12.7, 170.1, 0.6, -0.12), (1.5, -12.6, 170.85, 0.7, -0.34), (2.2, -12.6, 171.1, 0.55, -0.22), (3.2, -12.5, 171.25, 0.45, 0)])
-    # frons: twee verticale vouwen met een kussen ertussen en ernaast
-    v.streek([(0.95, -13.4, 170.5, 0.5, -0.15), (0.72, -13.9, 171.4, 0.55, -0.48), (0.58, -13.8, 172.6, 0.52, -0.46),
-              (0.66, -13.3, 174.2, 0.45, 0)], 0.5)
-    v.bult((0, -13.9, 172.0), (0.75, 1.2, 1.5), 0.16)
-    v.bult((1.55, -13.6, 172.1), (1.0, 1.1, 1.4), 0.30)
-    v.streek([(0, -13.6, 170.85, 0.42, -0.12), (0.7, -13.3, 170.75, 0.4, -0.12)], 0.5)
-    # voorhoofdsrimpels: de grote golven, met een kussen onder elke vouw
-    for z, d, uit, golf in ((174.1, 0.15, 4.4, 0.65), (174.95, 0.24, 5.1, 0.45), (176.05, 0.20, 5.2, 0.25), (176.75, 0.09, 3.0, 0.10), (177.6, 0.12, 4.4, 0.05)):
-        lijn, kussen = [], []
-        for x in np.linspace(0, uit, 9):
-            y = -13.05 + (z - 173.9) * 0.55 + (z - 173.9) ** 2 * 0.05 + 0.085 * x * x
-            zz = z + golf * math.sin(x / uit * math.pi) ** 2 - 0.45 * (x / uit) ** 3 + 0.08 * math.sin(2.3 * x + 2.7 * z)
-            lijn.append((x, y, zz, 0.42, -d))
-            kussen.append((x, y, zz - 0.5, 0.5, d * 0.5))
-        v.streek(lijn, 0.6)
-        v.streek(kussen)
-    # rand van het voorhoofdsbeen met de slaap erachter
-    v.streek([(5.5, -10.2, 172.0, 0.9, 0.12), (5.6, -9.4, 174.0, 1.2, 0.14), (5.2, -8.4, 176.4, 1.3, 0.08)])
-    v.streek([(6.2, -8.2, 171.2, 1.6, -0.12), (6.3, -7.3, 172.8, 2.1, -0.28), (6.3, -6.2, 175.0, 2.3, -0.14)])
-    # jukbeen en jukboog
-    v.streek([(3.4, -12.0, 167.7, 1.2, 0.05), (4.9, -10.8, 168.3, 1.4, 0.40), (6.0, -9.0, 168.7, 1.4, 0.42),
-              (6.5, -6.8, 169.0, 1.3, 0.18), (6.8, -4.0, 169.2, 1.2, 0.05)])
-    # wallen: de zak onder het oog, met plooien erin en de traangoot eronder
-    v.streek([tuple(c + (-1.35, -1.25, -0.75)) + (0.32, -0.05), tuple(c + (-0.5, -1.45, -1.10)) + (0.34, -0.07),
-              tuple(c + (0.5, -1.25, -1.12)) + (0.34, -0.07), tuple(c + (1.7, -0.2, -0.75)) + (0.34, -0.07)], 0.6)
-    v.streek([tuple(c + (-1.55, -1.2, -0.45)) + (0.45, -0.14), tuple(c + (-1.45, -1.25, -1.2)) + (0.5, -0.26),
-              tuple(c + (-0.75, -1.2, -2.05)) + (0.6, -0.42), tuple(c + (0.25, -1.0, -2.25)) + (0.6, -0.40),
-              tuple(c + (1.15, -0.5, -1.90)) + (0.55, -0.28), tuple(c + (1.9, 0.3, -1.1)) + (0.4, 0)], 0.55)
-    v.streek([tuple(c + (-1.0, -1.0, -0.55)) + (0.24, -0.05), tuple(c + (0.0, -1.32, -0.68)) + (0.26, -0.10),
-              tuple(c + (1.0, -0.88, -0.58)) + (0.24, -0.07)], 0.5)
+
+    def rond_oog(*punten):
+        return [tuple(c + p[:3]) + tuple(p[3:]) for p in punten]
+    # wenkbrauw: het kussen boven de overhangende rand, naar de neuswortel omlaag getrokken
+    v.streek([(0.9, -13.6, 171.3, 0.9, 0.12), (1.9, -13.4, 171.4, 0.95, 0.34), (3.2, -12.9, 171.5, 1.0, 0.38), (4.5, -11.8, 171.3, 1.0, 0.28),
+              (5.5, -10.3, 170.6, 0.9, 0.12), (6.0, -9.2, 169.9, 0.8, 0)])
+    # de scherpe plooi waar de wenkbrauw over het lid valt
+    v.streek([(1.3, -12.5, 170.75, 0.4, -0.16), (2.2, -12.5, 170.78, 0.36, -0.16), (3.2, -12.3, 170.72, 0.3, -0.10), (4.3, -11.2, 170.0, 0.30, -0.10),
+              (4.9, -10.4, 169.5, 0.34, -0.12), (5.4, -9.8, 168.9, 0.36, 0)], 0.6)
+    v.streek([(1.15, -12.6, 169.8, 0.6, -0.10), (1.35, -12.6, 170.6, 0.6, -0.26), (1.9, -12.6, 170.9, 0.4, 0)])
+    # frons: twee scherpe vouwen die onderaan naar buiten draaien, met de wenkbrauwkussens ertegenaan
+    v.bult((1.35, -13.7, 171.7), (1.05, 1.2, 1.35), 0.46)
+    v.streek([(0.38, -13.5, 173.7, 0.34, 0), (0.42, -13.7, 172.8, 0.42, -0.50), (0.44, -13.8, 171.8, 0.44, -0.72), (0.56, -13.7, 171.1, 0.44, -0.66),
+              (0.95, -13.4, 170.8, 0.40, -0.24), (1.4, -13.0, 170.7, 0.36, 0)], 0.8)
+    v.streek([(0, -13.6, 170.62, 0.42, -0.18), (0.8, -13.3, 170.55, 0.4, -0.12)], 0.6)
+    # voorhoofdsrimpels: vier ondiepe vouwen, ongelijk van lengte en onderbroken; de rest is voor de texture
+    for z, begin, eind, d in ((173.5, 1.0, 4.7, 0.09), (174.25, 0, 5.1, 0.13), (175.1, 0, 3.4, 0.11), (175.0, 3.7, 5.0, 0.07), (175.95, 1.3, 4.3, 0.06)):
+        lijn = [(x, -13.35 + (z - 174) * 0.45 + 0.085 * x * x, z + 0.10 * math.sin(1.9 * x + 1.7 * z) - 0.75 * (x / 5.2) ** 4, 0.34, -d)
+                for x in np.linspace(begin, eind, 8)]
+        v.streek(lijn, 0.7)
+        v.streek([(x, y, z - 0.42, 0.5, d * 0.45) for x, y, z, _, _ in lijn])
+    # slaap: ingevallen achter de rand van voorhoofd, oogkas en jukboog
+    v.streek([(5.6, -10.1, 171.4, 0.8, 0.12), (5.65, -9.5, 173.4, 1.3, 0.15), (5.4, -8.8, 175.6, 1.4, 0.09), (5.0, -8.6, 177.2, 1.2, 0)])
+    v.streek([(6.1, -8.0, 171.3, 1.4, -0.06), (6.3, -7.3, 172.6, 2.1, -0.20), (6.4, -6.2, 174.4, 2.4, -0.12), (6.4, -5.2, 176.4, 2.0, 0)])
+    # jukbeen en jukboog: een harde rand tot voor het oor
+    v.streek([(3.4, -12.0, 167.5, 1.0, 0.04), (4.8, -10.9, 167.9, 1.2, 0.34), (5.9, -9.1, 168.35, 1.4, 0.30), (6.6, -6.8, 168.8, 1.5, 0.10),
+              (6.9, -4.6, 169.0, 1.4, 0.02), (6.9, -3.2, 169.2, 1.2, 0)])
+    # wal: scherpe rand naar de wang, twee plooien erin
+    v.streek(rond_oog((-1.45, -1.2, -0.65, 0.45, -0.14), (-1.35, -1.25, -1.35, 0.42, -0.26), (-0.60, -1.2, -2.22, 0.42, -0.34),
+                      (0.25, -1.0, -2.52, 0.42, -0.34), (1.05, -0.6, -2.25, 0.42, -0.30), (1.50, 0.0, -1.70, 0.40, -0.20), (1.75, 0.4, -1.05, 0.4, 0)), 0.75)
+    v.streek(rond_oog((-1.25, -1.1, -0.80, 0.26, -0.03), (-0.45, -1.4, -1.12, 0.30, -0.07), (0.45, -1.3, -1.18, 0.30, -0.08), (1.3, -0.6, -0.85, 0.28, -0.04)), 0.7)
+    v.streek(rond_oog((-0.5, -1.4, -1.62, 0.26, -0.03), (0.2, -1.4, -1.86, 0.30, -0.08), (0.9, -1.0, -1.70, 0.30, -0.08), (1.5, -0.3, -1.15, 0.28, -0.03)), 0.7)
     # kraaienpoten
-    for dz, l in ((0.25, 0.09), (-0.30, 0.11), (-0.85, 0.09), (-1.5, 0.06)):
-        v.streek([tuple(c + (1.75, 0.30, dz * 0.6 - 0.1)) + (0.30, -l), tuple(c + (2.3, 1.0, dz)) + (0.32, -l),
-                  tuple(c + (2.8, 2.2, dz * 1.6)) + (0.32, -l), tuple(c + (3.1, 3.3, dz * 2.0)) + (0.3, 0)], 0.6)
-    # neus-lippenplooi, met de wang als kussen erbuiten
-    v.streek([(1.90, -12.8, 167.6, 0.5, -0.24), (2.25, -12.6, 166.7, 0.5, -0.30), (2.8, -12.1, 165.7, 0.6, -0.55),
-              (3.3, -11.5, 164.6, 0.65, -0.52), (3.65, -11.0, 163.4, 0.65, -0.36), (3.7, -10.7, 161.9, 0.55, 0)], 0.8)
-    v.streek([(2.3, -12.4, 168.0, 0.9, 0.05), (2.9, -12.2, 167.1, 1.0, 0.22), (3.5, -11.6, 165.7, 1.0, 0.22), (4.0, -10.9, 164.2, 0.9, 0.15),
-              (4.0, -10.6, 162.8, 0.7, 0.0)])
-    # ingevallen wang onder het jukbeen, met de lange plooi naar de kaak
-    v.streek([(4.1, -11.2, 167.0, 1.4, -0.08), (4.8, -9.9, 165.9, 2.0, -0.55), (5.3, -7.8, 165.5, 2.3, -0.52), (5.6, -5.4, 165.6, 2.0, -0.12)])
-    v.streek([(4.2, -11.0, 167.3, 0.5, -0.06), (4.4, -10.5, 165.9, 0.6, -0.16), (4.4, -10.0, 164.2, 0.6, -0.14), (4.2, -9.8, 162.4, 0.5, 0)], 0.6)
-    # mondhoek naar kaak, het hangwangetje en de kaakrand
-    v.bult((2.7, -11.8, 161.8), (0.9, 1.0, 1.2), -0.10)
-    v.bult((3.4, -10.3, 161.2), (1.3, 1.6, 1.2), 0.15)
-    v.streek([(5.7, -3.0, 164.0, 1.2, 0.12), (5.0, -4.8, 162.0, 1.2, 0.16), (4.0, -7.8, 160.8, 1.1, 0.12), (2.4, -11.0, 160.0, 0.9, 0.05)])
+    for a, b, l in ((-1.15, -1.35, 0.10), (-1.55, -2.05, 0.09)):
+        v.streek(rond_oog((1.95, 0.5, a, 0.30, -l), (2.45, 1.3, (a + b) / 2 + 0.05, 0.32, -l), (2.95, 2.4, b, 0.32, -l), (3.2, 3.3, b - 0.2, 0.3, 0)), 0.7)
+    # neus-lippenplooi: begint boven de neusvleugel en loopt recht naar buiten; de wang hangt er als een kussen overheen
+    v.streek([(2.5, -12.5, 167.0, 0.9, 0.14), (3.05, -12.1, 165.9, 0.85, 0.30), (3.5, -11.5, 164.7, 0.75, 0.32), (3.75, -11.0, 163.4, 0.75, 0.24),
+              (3.6, -10.8, 162.0, 0.8, 0.10)])
+    v.streek([(1.55, -13.0, 167.3, 0.45, -0.24), (2.06, -12.8, 166.2, 0.5, -0.44), (2.72, -12.3, 165.05, 0.55, -0.56), (3.3, -11.6, 163.95, 0.55, -0.46),
+              (3.6, -11.0, 162.9, 0.5, -0.18), (3.65, -10.8, 162.1, 0.45, 0)], 0.75)
+    # diepe holte onder het jukbeen, met de verticale plooi in de wang
+    v.streek([(6.2, -5.4, 165.8, 1.8, -0.05), (5.7, -7.2, 165.8, 2.0, -0.22), (5.1, -9.0, 165.8, 1.9, -0.55), (4.6, -10.0, 164.9, 1.5, -0.60),
+              (4.4, -9.9, 163.4, 1.3, -0.30), (4.2, -9.6, 162.0, 1.0, 0)])
+    v.streek([(3.85, -11.3, 166.6, 0.45, -0.06), (3.95, -11.1, 165.5, 0.5, -0.24), (4.08, -10.8, 164.3, 0.5, -0.28), (4.1, -10.4, 163.0, 0.5, -0.14),
+              (4.0, -10.2, 162.0, 0.45, 0)], 0.75)
+    # doorgezakt vel: plooi van de mondhoek omlaag, kwabje over de kaakrand
+    v.streek([(2.3, -12.2, 162.6, 0.45, -0.10), (2.65, -11.9, 161.8, 0.6, -0.22), (2.75, -11.8, 160.9, 0.6, -0.18), (2.6, -11.6, 160.1, 0.45, 0)], 0.6)
+    v.bult((3.7, -9.6, 161.0), (1.6, 2.6, 1.6), 0.30)
+    v.streek([(5.7, -3.0, 164.0, 1.2, 0.12), (5.0, -4.8, 162.0, 1.2, 0.14), (4.2, -7.4, 160.7, 1.0, 0.10), (3.4, -9.6, 160.0, 0.9, 0.0)])
     # kauwspier
     v.bult((5.7, -4.6, 164.4), (1.2, 1.6, 2.4), 0.12)
 
@@ -510,17 +517,23 @@ def _hals(v):
     v.bol((0, -6.4, 156.5), (0.75, 0.65, 1.10), 1.1)
     v.streek([(0, -6.7, 155.1, 0.7, -0.06), (0.9, -6.2, 155.0, 0.6, -0.04)])
     # huidplooien van de kin naar het halskuiltje, met de holte ernaast
-    v.streek([(1.2, -10.6, 159.8, 0.9, 0.0), (1.3, -8.4, 158.9, 0.9, 0.05), (1.35, -6.7, 157.0, 0.8, 0.20), (1.3, -6.1, 155.4, 0.65, 0.32),
-              (1.05, -6.2, 153.8, 0.6, 0.34), (0.72, -6.4, 151.8, 0.55, 0.34), (0.50, -7.0, 150.4, 0.55, 0.30), (0.35, -7.4, 149.2, 0.5, 0)])
-    v.streek([(2.3, -7.2, 158.6, 0.9, -0.14), (2.3, -5.8, 156.6, 0.9, -0.25), (1.95, -5.4, 154.6, 0.8, -0.25), (1.5, -5.8, 152.6, 0.6, -0.05)])
+    v.streek([(1.2, -10.6, 159.8, 0.9, 0.0), (1.3, -8.4, 158.9, 0.9, 0.05), (1.4, -6.7, 157.0, 0.8, 0.28), (1.5, -6.1, 155.4, 0.7, 0.36),
+              (1.5, -6.2, 153.6, 0.65, 0.38), (1.15, -6.6, 151.6, 0.6, 0.36), (0.70, -7.1, 150.4, 0.55, 0.28), (0.35, -7.4, 149.4, 0.5, 0)])
+    v.streek([(2.3, -7.2, 158.6, 0.9, -0.14), (2.3, -5.8, 156.6, 0.9, -0.25), (2.35, -5.4, 154.4, 0.8, -0.25), (2.1, -5.8, 152.4, 0.6, -0.08)])
+    # losse huid: schuine plooien van onder de kaak naar voren
+    for h, l in ((-0.2, 0.17), (-2.6, 0.13)):
+        v.streek([(4.3, -2.6, 160.3 + h, 0.5, -l * 0.5), (3.7, -4.4, 158.9 + h, 0.55, -l), (2.9, -5.6, 157.3 + h, 0.55, -l), (2.0, -6.2, 155.6 + h, 0.5, 0)], 0.5)
+        v.streek([(4.2, -2.8, 159.5 + h, 0.8, l * 0.4), (3.5, -4.6, 158.1 + h, 0.85, l * 0.8), (2.7, -5.7, 156.5 + h, 0.8, l * 0.6), (1.9, -6.3, 154.9 + h, 0.6, 0)])
+    # de losse plooi van de kaak onder de kin door
+    v.streek([(0, -9.9, 158.9, 0.7, -0.14), (1.7, -9.5, 159.0, 0.7, -0.22), (3.2, -7.6, 159.6, 0.7, -0.12)], 0.4)
     # slappe huid onder de kin
     v.streek([(0, -11.2, 159.2, 1.2, 0.08), (0, -9.4, 158.9, 1.3, 0.25), (0, -7.9, 158.6, 1.2, 0.18)])
     # sleutelbeenderen: van het kuiltje met een S-bocht naar buiten
     v.buis([(1.35, -6.95, 149.75, 0.66), (2.4, -7.1, 150.15, 0.56), (4.6, -6.85, 150.6, 0.47), (7.0, -5.4, 151.1, 0.44),
-            (9.4, -3.5, 151.7, 0.50), (11, -2.4, 151.9, 0.5)], 0.8)
-    v.bult((1.5, -7.6, 149.8), 1.0, 0.12)
+            (9.4, -3.5, 151.7, 0.50), (11, -2.4, 151.9, 0.5)], 0.55)
+    v.bult((1.9, -7.6, 149.7), (1.3, 1.3, 1.0), 0.28)
     # halskuiltje, de holte boven het sleutelbeen, en de groef op het borstbeen
-    v.bult((0, -6.3, 152.6), (0.95, 1.8, 3.0), -0.50)
+    v.bult((0, -6.4, 152.0), (1.35, 1.8, 3.0), -0.42)
     v.bult((5.2, -4.4, 152.9), (3.9, 3.6, 2.4), -0.40)
     v.streek([(0, -8.6, 148.4, 0.8, -0.10), (0, -9.6, 146.4, 0.9, -0.14), (0, -10.6, 144.0, 0.8, -0.10)])
     v.streek([(1.6, -9.0, 147.6, 1.4, 0.10), (4.0, -9.4, 146.6, 1.6, 0.12), (6.5, -8.5, 146.4, 1.5, 0.05)])
@@ -560,6 +573,8 @@ def _scheef(p):
         return (1 - q) ** 2
     p = p.copy()
     p[:, 0] -= 0.20 * gewicht((0, -14.6, 166.6), (3.2, 3.6, 4.2))
+    p[:, 0] -= 0.22 * gewicht((0, -13.8, 172.0), (1.8, 2.2, 2.6))
+    p[:, 2] += 0.13 * np.sin(1.3 * p[:, 0] + 0.8) * gewicht((0, -12.5, 175.0), (5.6, 6.0, 2.6))
     p[:, 2] -= 0.09 * gewicht((-3.4, -12.6, 171.6), (2.6, 2.4, 1.15))
     p[:, 2] -= 0.08 * gewicht((2.3, -12.2, 162.8), (1.6, 2.0, 1.3))
     return p
@@ -569,9 +584,10 @@ def _vrij_van_oog(p):
     """Duwt huid die door de asymmetrie in een oogbol zakte, terug tot net buiten de bol."""
     for s in (1, -1):
         c = OOG * (s, 1, 1)
-        r = np.linalg.norm(p - c, axis=1)
-        diep = r < OOG_R + 0.012
-        p[diep] = c + (p[diep] - c) * ((OOG_R + 0.012) / r[diep])[:, None]
+        for m, straal in ((c, OOG_R + 0.012), (c + (0, HOORNVLIES[0], 0), HOORNVLIES[1] + 0.012)):
+            r = np.linalg.norm(p - m, axis=1)
+            diep = r < straal
+            p[diep] = m + (p[diep] - m) * (straal / r[diep])[:, None]
     return p
 
 
@@ -654,24 +670,30 @@ def bouw(stap=VOXEL, asymmetrie=True, collectie=COLLECTIE):
 
 
 def _oogbol(naam, plek, col):
-    """Bol met de oorsprong in het midden; de iris is een eigen materiaal, het hoornvlies een lichte welving."""
+    """Bol met de oorsprong in het midden, een bol hoornvlies voorop, en eigen materialen voor iris en pupil."""
     import bmesh
     import bpy
     import blockout
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=48, radius=OOG_R / 100)
+    bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=96, radius=1)
     mesh = bpy.data.meshes.new(naam)
     for w in bm.verts:  # de pool naar voren (-Y)
-        w.co = (w.co.x, -w.co.z, w.co.y)
-    iris = math.cos(math.asin(0.56 / OOG_R)) * OOG_R / 100
+        opzij = math.hypot(w.co.x, w.co.y)
+        vlies = max(HOORNVLIES[1] ** 2 - (HOORNVLIES[0] * opzij) ** 2, 0) ** 0.5 - HOORNVLIES[0] * w.co.z
+        w.co = type(w.co)((w.co.x, -w.co.z, w.co.y)) * max(OOG_R, vlies) / 100
     for vlak in bm.faces:
+        m = vlak.calc_center_median() * 100
+        r = math.hypot(m.x, m.z) if m.y < 0 else 9
         vlak.smooth = True
-        vlak.material_index = 1 if -vlak.calc_center_median().y > iris else 0
+        vlak.material_index = 2 if r < PUPIL else 1 if r < IRIS else 0
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bm.to_mesh(mesh)
     bm.free()
     mesh.materials.append(blockout._materiaal("oog"))
-    mesh.materials.append(blockout._materiaal("rubber"))
+    for stof, kleur in (("iris", (0.10, 0.055, 0.025, 1)), ("pupil", (0.005, 0.005, 0.005, 1))):
+        mat = bpy.data.materials.get("LV01_" + stof) or bpy.data.materials.new("LV01_" + stof)
+        mat.diffuse_color, mat.roughness = kleur, 0.1
+        mesh.materials.append(mat)
     obj = bpy.data.objects.new(naam, mesh)
     obj.location = plek
     col.objects.link(obj)
@@ -702,7 +724,7 @@ def keuring(collectie=COLLECTIE):
            "euler": len(p) - randen + n, "eilanden": _grootste_eiland(p, f)[2], "zelfdoorsnijdingen": snijdt}
     for naam in ("LV01_oog_l", "LV01_oog_r"):
         c = np.array(bpy.data.objects[naam].location)
-        d = np.linalg.norm(p - c, axis=1) * 100 - OOG_R
+        d = _oogbol_afstand(*((p - c) * 100).T)
         uit[naam] = {"kleinste_afstand_huid_tot_oogbol_mm": round(float(d.min()) * 10, 3), "punten_in_de_oogbol": int((d < 0).sum())}
     return uit
 
@@ -726,7 +748,7 @@ CLOSE = {"bestand": "LV01-gezicht.png", "px_per_cm": 35.6, "midden": (540.0, 501
 def _zoek(map_ref, naam):
     import os
     for pad, _, namen in os.walk(map_ref):
-        if naam in namen and (naam.startswith("LV01") or "zonder" in pad):
+        if naam in namen and (naam.startswith("LV01") or "-Front" in naam or "zonder" in pad):
             return os.path.join(pad, naam)
     raise FileNotFoundError(naam)
 
@@ -765,9 +787,10 @@ def _referentie(map_ref, naam, u0, u1, z0, z1, k):
 class _Studio:
     """Een tijdelijke scène met kopieën van de objecten, eigen materialen en lampen. Laat de rest van het bestand met rust."""
 
-    def __init__(self, namen, kleuren, lampen, omgeving=0.25):
+    def __init__(self, namen, kleuren, lampen, omgeving=0.25, azimut=0):
+        import bmesh
         import bpy
-        from mathutils import Vector
+        from mathutils import Matrix, Vector
         self.weg = []
         self.scene = sc = bpy.data.scenes.new("_hoofd_studio")
         sc.render.engine = "CYCLES"
@@ -787,10 +810,24 @@ class _Studio:
             b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
             b.inputs["Base Color"].default_value = (*kleur, 1)
             b.inputs["Roughness"].default_value = ruw
+            if stof in ("iris", "pupil"):  # anders wordt het zwart grijs van de witte omgeving
+                b.inputs["Specular IOR Level"].default_value = 0.15
             self.weg.append((bpy.data.materials, m))
+        knipsel = None
         for naam in namen:
             bron = bpy.data.objects[naam]
-            o = bpy.data.objects.new("_studio_" + naam, bron.data)
+            data = bron.data
+            if naam == "LV01_baard":  # de ruwe wenkbrauwen en bakkebaarden steken door de nieuwe huid
+                data = data.copy()
+                hoog = _naar_doel(np.array([[0, 0, 168.0]]))[0][2]
+                bm = bmesh.new()
+                bm.from_mesh(data)
+                bmesh.ops.delete(bm, geom=[w for w in bm.verts if (bron.matrix_world @ w.co).z > hoog
+                                                or any(bron.material_slots[q.material_index].name != "LV01_baard" for q in w.link_faces)], context="VERTS")
+                bm.to_mesh(data)
+                bm.free()
+                knipsel = data
+            o = bpy.data.objects.new("_studio_" + naam, data)
             o.matrix_world = bron.matrix_world.copy()
             for slot in o.material_slots:
                 stof = slot.material.name.replace("LV01_", "") if slot.material else "huid"
@@ -798,11 +835,14 @@ class _Studio:
                 slot.material = mats.get(stof, mats["huid"])
             sc.collection.objects.link(o)
             self.weg.append((bpy.data.objects, o))
+        if knipsel:
+            self.weg.append((bpy.data.meshes, knipsel))
+        a = math.radians(azimut)  # de lampen draaien mee met de camera
         for richting, sterkte, hoek in lampen:
             licht = bpy.data.lights.new("_studio", "SUN")
             licht.energy, licht.angle = sterkte, math.radians(hoek)
             o = bpy.data.objects.new("_studio_licht", licht)
-            o.rotation_euler = (-Vector(richting)).to_track_quat("-Z", "Y").to_euler()
+            o.rotation_euler = (-(Matrix.Rotation(a, 3, "Z") @ Vector(richting))).to_track_quat("-Z", "Y").to_euler()
             sc.collection.objects.link(o)
             self.weg += [(bpy.data.objects, o), (bpy.data.lights, licht)]
         self.cam_data = bpy.data.cameras.new("_studio")
@@ -833,8 +873,8 @@ class _Studio:
         self.cam.rotation_euler = (math.pi / 2, 0, a)
         return self._schiet(round(breed * k), round(hoog * k))
 
-    def close(self, schaal=1.0):
-        """De camera van LV01-gezicht.png."""
+    def close(self, schaal=1.0, vak=None):
+        """De camera van LV01-gezicht.png; `vak` (links, boven, rechts, onder) in pixels van dat beeld rendert alleen een uitsnede."""
         from mathutils import Matrix
         b, h = 1024, 1536
         c = self.cam_data
@@ -844,6 +884,10 @@ class _Studio:
         m = _naar_doel(np.array([[0, -12.0, OOG[2]]], float))[0]
         self.cam.matrix_world = (Matrix.Translation((m[0], m[1] - CLOSE["afstand"] / 100, m[2]))
                                  @ Matrix.Rotation(math.radians(CLOSE["kanteling"]), 4, "Y") @ Matrix.Rotation(math.pi / 2, 4, "X"))
+        if vak:
+            r = self.scene.render
+            r.use_border = r.use_crop_to_border = True
+            r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = vak[0] / b, vak[2] / b, 1 - vak[3] / h, 1 - vak[1] / h
         a = self._schiet(round(b * schaal), round(h * schaal))
         c.shift_x = c.shift_y = 0
         return a
@@ -876,13 +920,20 @@ def _contour(a):
     return np.where(vol.any(1), a.shape[1] - 1 - vol[:, ::-1].argmax(1), -1)
 
 
-GRIJS = {"huid": ((0.42, 0.42, 0.42), 0.6), "oog": ((0.42, 0.42, 0.42), 0.4), "rubber": ((0.10, 0.10, 0.10), 0.3)}
-KLEUR = {"huid": ((0.36, 0.19, 0.115), 0.5), "oog": ((0.42, 0.36, 0.30), 0.25), "rubber": ((0.045, 0.028, 0.018), 0.15),
+GRIJS = {"huid": ((0.42, 0.42, 0.42), 0.6), "oog": ((0.42, 0.42, 0.42), 0.4), "iris": ((0.12, 0.12, 0.12), 0.2),
+         "pupil": ((0.01, 0.01, 0.01), 0.1)}
+KLEUR = {"huid": ((0.36, 0.19, 0.115), 0.5), "oog": ((0.27, 0.21, 0.165), 0.2), "iris": ((0.055, 0.028, 0.012), 0.08),
+         "pupil": ((0.002, 0.002, 0.002), 0.05),
          "haar": ((0.42, 0.38, 0.32), 0.7), "baard": ((0.42, 0.38, 0.32), 0.7)}
+RUWKLEUR = dict(KLEUR, hemd=((0.36, 0.32, 0.24), 0.9), leer=((0.10, 0.055, 0.035), 0.7))
 KOP = ("LV01_hoofd_hoog", "LV01_oog_l", "LV01_oog_r")
+RUW = ("LV01_haar", "LV01_baard", "LV01_hemd", "LV01_schort_borst")  # van het ruwe model, alleen in de renders
+OOGSTREEK = (320, 400, 780, 690)  # uitsnede van de close-up in pixels
+# bestand, azimut (geschat uit de pupillen), kolom van de as van het hoofd en rij van de ogen
+DRIEKWART = (("Left-Front.png", 38, 525.0, 121.3), ("Right-Front.png", -38, 501.0, 121.3))
 
 
-def panelen(map_uit, map_ref, welke=("voor", "profiel", "close", "strijklicht", "naad")):
+def panelen(map_uit, map_ref, welke=("voor", "profiel", "close", "strijklicht", "ogen", "driekwart")):
     """Bewaart de vergelijkingspanelen en geeft de afwijking van de profielen terug (cm, model min referentie, + is verder naar voren)."""
     import os
     uit = {}
@@ -918,8 +969,8 @@ def panelen(map_uit, map_ref, welke=("voor", "profiel", "close", "strijklicht", 
             st.ruim_op()
     if "close" in welke:
         foto, rijen = _lees(_zoek(map_ref, CLOSE["bestand"])), []
-        for extra in ((), ("LV01_haar", "LV01_baard", "LV01_hemd", "LV01_schort_borst")):
-            st = _Studio(KOP + extra, dict(KLEUR, hemd=((0.36, 0.32, 0.24), 0.9), leer=((0.10, 0.055, 0.035), 0.7)), zacht, 0.35)
+        for extra in ((), RUW):
+            st = _Studio(KOP + extra, RUWKLEUR, zacht, 0.35)
             st.map = map_uit
             try:
                 rijen.append(st.close())
@@ -942,36 +993,34 @@ def panelen(map_uit, map_ref, welke=("voor", "profiel", "close", "strijklicht", 
             finally:
                 st.ruim_op()
         _bewaar(np.hstack(delen), os.path.join(map_uit, "hoofd_strijklicht.jpg"))
-    if "naad" in welke:
-        _bewaar(np.vstack([_naad(map_uit, False), _naad(map_uit, True)]), os.path.join(map_uit, "hoofd_naad.jpg"))
+    if "ogen" in welke:
+        x0, y0, x1, y1 = OOGSTREEK
+        st = _Studio(KOP, KLEUR, zacht, 0.35)
+        st.map = map_uit
+        try:
+            beeld = st.close(4, OOGSTREEK)
+        finally:
+            st.ruim_op()
+        foto = _uitsnede(_lees(_zoek(map_ref, CLOSE["bestand"])), x0 + (np.arange((x1 - x0) * 4) + 0.5) / 4, y0 + (np.arange((y1 - y0) * 4) + 0.5) / 4)
+        _bewaar(np.hstack([foto, beeld]), os.path.join(map_uit, "hoofd_ogen.jpg"))
+    if "driekwart" in welke:
+        rijen, k = [], 26
+        for bestand, azimut, kolom, rij in DRIEKWART:
+            u, z = (np.arange(34 * k) + 0.5) / k - 17, 13.5 - (np.arange(38 * k) + 0.5) / k
+            delen = [_uitsnede(_lees(_zoek(map_ref, bestand)), kolom + u * 1500 / 183, rij - z * 1500 / 183)]
+            for extra in ((), RUW):
+                st = _Studio(KOP + extra, RUWKLEUR, [((-0.25, -1.0, 0.9), 2.3, 25), ((0.7, -0.5, 0.3), 0.7, 40)], 0.3, azimut)
+                st.map = map_uit
+                try:
+                    delen.append(st.ortho(azimut, (0, 0, OOG[2] - 5.5), 34, 38, k))
+                finally:
+                    st.ruim_op()
+            rijen.append(np.hstack(delen))
+        _bewaar(np.vstack(rijen), os.path.join(map_uit, "hoofd_driekwart.jpg"))
     return uit
 
 
-def _naad(map_uit, zonder_stomp):
-    """Het hoofd op het ruwe lijf. De ruwe romp heeft een eigen halsstomp; die kan in deze render (niet in het bestand) weg."""
-    import bpy
-    kleur = dict(KLEUR, hemd=((0.36, 0.32, 0.24), 0.9), leer=((0.10, 0.055, 0.035), 0.7))
-    lijf = [o.name for o in bpy.data.collections["LV01_blockout"].all_objects
-            if o.type == "MESH" and o.name not in ("LV01_hoofd", "LV01_haar", "LV01_baard", "LV01_ogen")]
-    st = _Studio(KOP + tuple(lijf), kleur, [((-0.7, -0.8, 0.7), 1.9, 12), ((0.8, -0.7, 0.4), 1.0, 20)], 0.4)
-    st.map, mesh = map_uit, None
-    try:
-        if zonder_stomp:
-            import bmesh
-            romp = st.scene.objects["_studio_LV01_romp"]
-            mesh = romp.data = romp.data.copy()
-            bm = bmesh.new()
-            bm.from_mesh(mesh)
-            hoog = _naar_doel(np.array([[0, 0, 153.0]]))[0][2]
-            stomp = [w for w in bm.verts if (romp.matrix_world @ w.co).z > hoog and abs((romp.matrix_world @ w.co).x) < 0.075]
-            bmesh.ops.delete(bm, geom=stomp, context="VERTS")
-            bm.to_mesh(mesh)
-            bm.free()
-        return np.hstack([st.ortho(a, (0, -1, 159), 40, 46, 20) for a in (0, 45, 90, 180)])
-    finally:
-        st.ruim_op()
-        if mesh:
-            bpy.data.meshes.remove(mesh)
+
 
 
 def _huidpunten():
