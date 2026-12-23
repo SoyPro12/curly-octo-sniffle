@@ -40,3 +40,12 @@ Elke sheet toont vooraanzicht, rechterprofiel, achteraanzicht en details van gez
 Gebruik voor de precieze vingerindeling de detailstudie per level. Kleine onderdelen kunnen in de totaalbeelden afwijken.
 
 [Oorspronkelijke conceptplaat](concepten.png)
+
+## Extra beelden voor het level 1-personage (23 dec 2026)
+
+Jonas gaf deze beelden mee voor het fotorealistische model. Het plan staat in [`docs/specs/personage-lv01.md`](../../../specs/personage-lv01.md).
+
+- [`AssetHub-LV01-ZonderSchort/`](AssetHub-LV01-ZonderSchort/): vier aanzichten in A-pose zonder het rokdeel van de schort (`Front`, `Back`, `Left`, `Right`). Het borststuk en de bretellen zijn wel te zien. De broek is hier rechter dan op de sheet; de sheet blijft de maat voor de broek.
+- [`LV01-groot/`](LV01-groot/): vier grotere beelden met schort: voor (`LV01-voor`), rechterprofiel (`LV01-zij`), achter (`LV01-achter`) en een close-up van het gezicht van voren (`LV01-gezicht`).
+
+Alle acht zijn 1024 bij 1536 pixels.

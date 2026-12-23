@@ -10,6 +10,8 @@ Kopie van Jonas' map `C:\Users\Gebruiker\Documents\ChatGPT\Game references` (17 
 | `LV01-UE/hi`, `lo`, `test` | Ruwe Tripo-exports (FBX + `.fbm`-textures) waar `Level1/` uit gebouwd is. |
 | `LV01-UE/*.py`, `*.npz`, `depth.png` | Bouw- en controlescripts en hun meetdata. |
 | `Robotarm-L01/` | Conceptbeelden robotarm level 1 tot 3 en AssetHub-aanzichten (voor, achter, zij, boven). Zie de README daar. |
+| `Robotarm-L01/AssetHub-LV01-ZonderSchort/` | Level 1 in A-pose zonder het rokdeel van de schort: voor, achter, links en rechts (23 dec 2026). Referentie voor het lichaam onder de schort. |
+| `Robotarm-L01/LV01-groot/` | Vier grotere beelden van level 1 met schort: voor, rechterprofiel, achter en een close-up van het gezicht (23 dec 2026). |
 | `Robotarm-L01/AssetHub-Been-B/` | **Robotbeen B: de basisversie voor de volgende upgrade** (zie hieronder). Zeven aanzichten, gelijk aan `Robotbeen-B.zip`. |
 | `Robotarm-L01/AssetHub-BeideBenen/` | **Upgrade Beide Benen: de stap na Robotbeen B** (zie hieronder). Zeven aanzichten. |
 | `Robotarm-L01/BeideBenen-LV01.png` | Overzichtsbeeld van de upgrade Beide Benen. |
