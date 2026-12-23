@@ -1,6 +1,6 @@
 # Spec: het level 1-personage, fotorealistisch (LV01 / A)
 
-> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Nog niets gebouwd: het modelleren start zodra Jonas over het skelet beslist heeft (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
+> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Jonas koos op 23 dec voor Manny's skelet met exacte verhoudingen (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)); daarmee is taak 0 gestart. De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
 Hoort bij het hoofdpersonage in [`projectomschrijving.md`](../projectomschrijving.md#hoofdpersonage-de-robotmens) en loopt vooruit op roadmapfase 7 (modulaire onderdelen). Het vervangt het Tripo-basismodel van 18 dec als speler.
 
@@ -49,7 +49,7 @@ De ontwerpnotities zeggen over de hand: gebouwd voor vijf vingers, enkele ontbre
 
 ## Aanpak in het kort
 
-1. **Manny's skelet is de maat (voorstel, Jonas beslist nog).** De gewrichten van het personage staan waar die van Manny staan, en het lichaam wordt rond het skelet gevormd. Dan speelt elke animatie zonder retarget, staan de voeten waar de animatie ze zet en komt de hand uit waar de combatcode rekent. De onzichtbare mannequin met `Retarget Pose From Mesh` van nu valt weg. De afweging staat in [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen).
+1. **Manny's skelet is de maat (Jonas, 23 dec).** De gewrichten van het personage staan waar die van Manny staan, en het lichaam wordt rond het skelet gevormd. Dan speelt elke animatie zonder retarget, staan de voeten waar de animatie ze zet en komt de hand uit waar de combatcode rekent. De onzichtbare mannequin met `Retarget Pose From Mesh` van nu valt weg. De afweging staat in [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen).
 2. **Opus modelleert alles zelf.** Jonas wil vooral zien wat Opus 5.6 kan (23 dec). Elk onderdeel start dus als werk van Opus in Blender, met Python en de gereedschappen van Blender: het lichaam en het hoofd, de robotarm, de kleding, de schort, het haar en de sigaret. Een AI-generator is geen vertrekpunt meer.
 3. **Tripo is een aanvulling, tot 3000 credits.** Tripo komt er alleen bij als een onderdeel van Opus na twee rondes bij een poort nog tekortschiet, en dan voor dat ene onderdeel. Elk gebruik staat met zijn credits in het verslag van de taak. Hy3D en Meshy gebruiken we niet.
 4. **De robotarm wordt met code gemodelleerd.** Een open skelet van stangen, klemmen, zuigers en kabels is exact werk: elk bewegend deel een eigen object met het draaipunt op het juiste gewricht, zodat zuigers echt schuiven en scharnieren echt draaien. Hier verwacht ik het sterkste resultaat van Opus.
@@ -186,8 +186,8 @@ Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooi
 - Tripo mag tot 3000 credits, maar Jonas wil vooral zien wat Opus 5.6 zelf kan modelleren.
 - Er zijn vier grotere beelden bijgekomen (voor, zij, achter, gezicht).
 - De MetaHuman-plugin mag op de desktop.
+- Het skelet is dat van Manny, met exacte verhoudingen (weg A). Poort 1 toont het ruwe model naast de referentie; zijn de schouders daar te breed, dan sturen we bij.
 
 ## Open vragen
 
-- [ ] Het skelet: Manny (advies) of een andere weg? Het modelleren wacht hierop.
 - [ ] Of de desktop Substance Painter, ZBrush of Marvelous Designer heeft, is niet beantwoord. Het plan rekent er niet op: textures en plooien komen uit Blender.
