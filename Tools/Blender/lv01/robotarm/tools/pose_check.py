@@ -16,6 +16,7 @@ de run tot die standen; RENDER=map schrijft van elke stand een beeld (traag).
 """
 import math
 import os
+import re
 import sys
 from collections import defaultdict
 
@@ -77,6 +78,19 @@ INFO = {
     "schouder_voor_90 (boven de grens)": {"upperarm_r": Matrix.Rotation(math.radians(90), 4, LATERAAL)},
     "vuist_met_duim (boven de grens)": krom(60, 80, 55, (25, 35, 35)),
     "vingers_80 (boven de grens)": krom(80, 80, 80),
+    # samengestelde polsstanden (tweede keuring van het maatbestand, bevinding 7): ter informatie tot de grens vaststaat
+    "pols_buig50_zij-20 (combinatie)": {"hand_r": rot("Z", 50) @ rot("Y", -20)},
+    "pols_zij-20_buig50 (combinatie)": {"hand_r": rot("Y", -20) @ rot("Z", 50)},
+    "pols_buig50_rol-60 (combinatie)": {"hand_r": rot("Z", 50) @ rot("X", -60)},
+    "pols_rol-60_buig50 (combinatie)": {"hand_r": rot("X", -60) @ rot("Z", 50)},
+    "pols_rol60_buig50 (combinatie)": {"hand_r": rot("X", 60) @ rot("Z", 50)},
+    "pols_buig50_rol60 (combinatie)": {"hand_r": rot("Z", 50) @ rot("X", 60)},
+    "pols_strek50_rol-60 (combinatie)": {"hand_r": rot("Z", -50) @ rot("X", -60)},
+    "pols_strek50_rol60 (combinatie)": {"hand_r": rot("Z", -50) @ rot("X", 60)},
+    "pols_buig35_rol-45 (combinatie)": {"hand_r": rot("Z", 35) @ rot("X", -45)},
+    "pols_buig35_zij20_rol-30 (combinatie)": {"hand_r": rot("Z", 35) @ rot("Y", 20) @ rot("X", -30)},
+    "pols_buig50_vuist (combinatie)": {**krom(60, 80, 55, (8, 11, 11)), "hand_r": rot("Z", 50)},
+    "elleboog125_pols_buig50_vuist (combinatie)": {**krom(60, 80, 55, (8, 11, 11)), "hand_r": rot("Z", 50), "lowerarm_r": rot("Z", -125)},
 }
 ORDE = ["clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + [b for b in armkit.BOTTEN if "metacarpal" in b] + \
        [f"{f}_{s}_r" for s in ("01", "02", "03") for f in ("thumb", "index", "middle", "ring", "pinky")]
@@ -225,4 +239,27 @@ if not kies:
     print("=== boven de schone grens (ter informatie) ===")
     for naam, pose in INFO.items():
         check(naam, pose, per)
+if os.environ.get("POLS_RASTER"):
+    # De pols als kantelen (hoek t in richting f: 0 = buigen naar de palm, 90 = +Y) en daarna rollen om de handas.
+    # Zo komt elke oriëntatie van de hand één keer voor. Alleen onderarm, hand en vingers doen mee.
+    import contextlib
+    import io
+    klein = {b: o for b, o in per.items() if b not in ("clavicle_r", "upperarm_r")}
+    print("=== polsraster: kantelen t in richting f, dan rol r; per cel het aantal botparen door elkaar ===")
+    rollen = [int(x) for x in os.environ.get("ROLLEN", "-60,-30,0,30,60").split(",")]
+    hoeken = [int(x) for x in os.environ.get("KANTELEN", "20,30,40,50").split(",")]
+    for r in rollen:
+        for f in range(0, 360, 30):
+            as_ = Vector((0.0, math.sin(math.radians(f)), math.cos(math.radians(f))))
+            rij = []
+            for t in hoeken:
+                pose = {"hand_r": Matrix.Rotation(math.radians(t), 4, as_) @ rot("X", r)}
+                with contextlib.redirect_stdout(io.StringIO()) as buf:
+                    n, _ = check("raster", pose, klein)
+                wie = ""
+                if n:
+                    m = re.search(r": ([^:]*? x [^ ]*) \(", buf.getvalue().splitlines()[0].split("o.a. bij")[-1])
+                    wie = " " + (m.group(1) if m else "?")
+                rij.append(f"{t}:{'schoon' if not n else 'BOTST' + wie}")
+            print(f"[pose] raster rol {r:+d} richting {f:3d}: " + "  ".join(rij))
 print(f"[pose] totaal: {totaal} botparen door elkaar in {len(vuil)} standen" + (": " + ", ".join(vuil) if vuil else ""))

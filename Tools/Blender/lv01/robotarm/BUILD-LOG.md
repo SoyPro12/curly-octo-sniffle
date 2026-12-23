@@ -12,3 +12,44 @@ Methode: blender-by-parts (github.com/cth9191/blender-to-web, MIT, zie `LICENSE-
 - 20:47: verslag van de inspecteur (`review/parts-check-v1.md`): FIX FIRST, 20 bevindingen en 13 ontbrekende getallen. De gewrichten zelf klopten. Fout waren: de hoofdbuis die de kraag niet raakte, twee klemmen die om de bundel zweefden, de duim die in greep en vuist door de vingers ging, middenhandstangen door de lip van het eerste kootje, wangen van buurvingers die elkaar raakten, een schouderregel die vijf items niet volgden, en bussen die voor twee derde in het metaal zaten.
 - 20:58: `parts.json` v2 met zijn getallen (v1 staat in `review/parts-v1.json`). Zelf toegevoegd waar hij een getal miste: de lip en de klinknagels van de klemmen, de dwarsbanden en de kroonplaat van de kooi, de opbouw van de lamp, de ringen van de naafschijf, de armen en schroefkoppen van de kootjes, tussenpunten en lengtes van de kabels. `envelope_check`: 0 problemen. De vingerstanden in `tools/pose_check.py` zijn gelijkgetrokken met het maatbestand, en het script ziet nu ook een deel dat helemaal binnen een deel van een ander bot ligt (getest met een proefscène). De opdrachten en `RULES.md` zijn bijgewerkt.
 - 21:00: tweede verse inspecteur op v2 (verslag komt in `review/parts-check.md`), en tegelijk de vijf bouwers gestart. Komt de inspecteur nog met getallen, dan krijgen de bouwers die als correctie.
+
+## 23 dec, 22:55: bouwer 40 (hand) klaar
+
+- `parts/40_hand.py`: 20 objecten, 192.808 driehoeken, binnen de envelope. 12 kootjes, 4 middenhandstangen, 13 scharnieren met pen, 1 stomp.
+- `logs/40_r4.log`, met 10, 20, 30 en 40 samen: `[bot] 157 objecten, 0 fouten` en `[pose] totaal: 0 botparen door elkaar in 0 standen` over 20 standen. Boven de grens botst het waar `parts.json` het voorspelt (elleboog 145, vuist met duim, vingers 80).
+- Bekeken: `previews/40/r4/hand.png` en `binnen.png`. De hand leest als gebouwd gereedschap, elk kootje heeft een eigen detail.
+- Voor de lead: `roest_staal` is in de hand donkerder en fijner dan op de onderarm (eigen varianten `40_*`). Gelijktrekken na de andere bouwers. De scharniertrommels hebben allemaal hetzelfde profiel. Polsdraden E in de busjes zijn nog niet met `50_kabels` samen bekeken.
+
+## 23 dec, 23:00: bouwer 10 (schouderbasis) klaar
+
+- `parts/10_schouderbasis.py`: 23 objecten, 127.120 driehoeken, binnen de envelope. 8 flensbouten, 18 en 12 tanden, 4 bussen, 3 klinknagelstroken, 1 tophaak: gelijk aan `parts.json`.
+- `[bot]` 0 fouten; `[pose]` met de toenmalige 20 erbij: alle standen schoon. `assembly_check` met 10 en 20: geen overlap, kogel raakt pan (0,5 mm).
+- Voor de lead: eigen materiaalvarianten `10_*` (zelfde opmerking als bij de hand: gelijktrekken). Leren rand komt ongeveer 2 mm voorbij 0.105 langs c. De afgebroken tand en de lip onder de D-ring vallen in de beelden nauwelijks op.
+
+## 23 dec, 23:10: bouwer 50 (kabels) klaar
+
+- `parts/50_kabels.py`: 19 objecten, 132.372 driehoeken, binnen de envelope. Zeven kabels (A, B, C, twee D, twee E), elk in de bussen van de buren, geen snijdt een buur.
+- Met 10 tot 50 samen: `[bot] 176 objecten, 0 fouten`, `[pose] totaal: 0 botparen door elkaar in 0 standen`. Kabels over een gewricht doen niet mee in `pose_check`.
+- Voor v3 van `parts.json`: A is 0.323 lang en B 0.173 (het bestand zegt 0.30 en 0.16). De vaste punten leggen die lengte op; de lengtes in het bestand gaan naar de gemeten waarde. A komt met zijn wand op één plek 0,5 mm voorbij r 0.108.
+- Voor de lead: D en E vallen qua kleur weg tegen de stangen; eigen materiaalvarianten `50_*`. `tools/bl.py` laat wachtende runs niet op volgorde voor.
+
+## 23 dec, 23:20: bouwer 20 (bovenarm) klaar
+
+- `parts/20_bovenarm.py`: 55 objecten, 163.288 driehoeken, binnen de envelope (r_max 0.0718 tegen 0.08). Aantallen gelijk aan `parts.json`; 12 kruisingen in de kooi (11 klinknagels, 1 zeskantbout).
+- `[bot]` 157 objecten, 0 fouten (10, 20, 30, 40). `[pose]`: alle 20 standen schoon, ook elleboog 125. Geen spelingen in mm gemeten.
+- Kooi tot het gewricht: r 0.0535 tot 0.0622, dus 0,5 mm onder en 0,2 mm boven de regel (lasrupsen en lagen tegen samenvallende vlakken). Voor v3: regel verruimen tot 0.0535–0.0625 of de lasrupsen terugnemen.
+- Voor de lead: de lens gebruikt `lamp_oranje` maar past dat GEDEELDE materiaal tijdens de bouw aan (sterkte 22% en 9%). Het schijnsel rond de lamp is nagemaakte emissie op het metaal, geen licht: bij de export naar Unreal vervangen door een echte lichtbron. Messing van deel 30 is geler dan dat van deel 20. Vork en brugblok zijn kaal.
+
+## 23 dec, 23:30: bouwer 30 (onderarm) klaar
+
+- `parts/30_onderarm.py`: 59 objecten, 239.112 driehoeken, binnen de envelope. Aantallen gelijk aan `parts.json`. Buigkantregel: 0 punten erover.
+- `logs/30_pose.log` (20, 30, 40): alle 20 standen schoon. `logs/30_samen.log` (20 tot 50): 0 zwevend, 0 overlap; speling naar 20 is 0,3 mm (pen), naar 40 0,5 mm (kogel). 30 x 50: 1074 driehoekparen op 5 plaatsen, door het script "verwacht" genoemd, niet per paar nagekeken.
+- Voor de lead: lasrupsen op de tong lezen als bolletjes, de polskom is kaal, de messing hulzen zijn schoner dan de rest.
+
+## 23 dec, 23:45: tweede inspecteur en eerste volledige samenbouw
+
+- Tweede inspecteur op `parts.json` v2: FIX FIRST, negen bevindingen (`review/parts-check.md`). De bouwers hadden er vier al zelf opgelost in hun deel: boring in elke lip (r 0.0029), een dwarsblok aan het eind van de middenhandstangen, een ruggetje voor de bovenste duimwang, lagen in de kooi. Open voor v3 van het maatbestand: bevinding 2 (kooi: tekst "open" tegen stroken van 12 mm), 5 (voetcirkel klein tandwiel), 6 (voeten van bussen), 7 (pols), 8 en 9 (tekst en ontbrekende getallen).
+- Samenbouw van 10 tot 50 (`logs/lead_assembly.log`): 221 objecten, 929.850 driehoeken. `[check] sections 5; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`.
+- `logs/lead_pose.log`: `[bot]` 0 fouten; `[pose] totaal: 0 botparen door elkaar in 0 standen` over de 20 standen.
+- Nieuw in `tools/pose_check.py`: twaalf samengestelde standen ter informatie, en `POLS_RASTER=1` (kantelen in 12 richtingen maal 5 rollen). Uitkomst (`logs/lead_polsraster.log`): de pols is schoon tot 40 graden kantelen in elke richting bij elke rol van -60 tot 60. Bij 50 graden botst de duimsteun met polsklem B in 7 van de 60 cellen, waaronder buigen 50 met rol -60. Dat is bevinding 7 van de inspecteur, nu op de echte delen bevestigd.
+- Beelden van de hele arm: `previews/lead/r1/` (buiten, voor, achter, schouder, elleboog, hand).
