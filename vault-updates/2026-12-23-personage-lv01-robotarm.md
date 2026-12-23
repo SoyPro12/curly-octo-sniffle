@@ -47,3 +47,20 @@ Voor [[Logboek]]:
 - 23 dec 2026, avond. De derde ronde van het hoofd (kaak, kin, wenkbrauwboog tegen de kale portretten) is nagemeten en blind gekeurd door twee verse juryleden. Niet geslaagd: beiden zeggen "zou familie kunnen zijn", gelijkenis 5 en 6. De omtrek klopt, de oogkassen (3 en 3), wangen, neuspunt en mond niet. Ronde 4 loopt met hun verschillen als opdracht.
 - Les: een omtrek die op de millimeter klopt, maakt nog geen gelijkenis. De juryleden lazen het gezicht af aan de oogkassen en de mond, en die zaten in geen enkele meting.
 - Les: het voorpaneel was met een camera gemaakt die ongeveer 4 graden gekanteld stond. Beide juryleden zagen het, de metingen niet.
+
+## Nagekomen: ronde 4 van het hoofd en versie 2 van het maatbestand
+
+Voor [[Logboek]]:
+
+- 23 dec 2026, laat. Ronde 4 van het hoofd haalt de blinde keuring opnieuw niet: 6 en 5, beide juryleden "zou familie kunnen zijn". Over twee rondes en vier juryleden krijgt de omtrek een 8 of 9 en de vormen erbinnen een 4. Jonas kreeg een keuzekaart: hoofd uit Tripo en Opus past het aan (aanbevolen), nog één ronde Opus, dit hoofd door MetaHuman, of het hoofd laten rusten.
+- De inspecteur van het maatbestand van de arm vond 20 fouten voor er iets gebouwd was, waaronder een hoofdbuis die de kraag niet raakte, twee zwevende klemmen en een duim die in de vuist door de vingers ging. Versie 2 is gecommit; vijf Opus-bouwers bouwen elk één deel en een tweede inspecteur rekent versie 2 na.
+
+Voor [[Beslissingen]] (open, wacht op Jonas):
+
+- Hoe het hoofd verder moet nu de gelijkenis op 5 à 6 blijft steken.
+
+Lessen voor `Techniek/Personage LV 01`:
+
+- Een hoofd uit code (een volume uit functies, dan een mesh) haalt een omtrek op millimeters, maar geen dunne, overhangende vormen: oogleden, lippen, losse huid.
+- Een jurylid schat op het oog. De maattabel van de modelleur sprak de jury op drie punten tegen. Laat bij een tegenspraak meten.
+- Bladen voor de jury krijgen zacht frontaal licht. Hard zijlicht maakte kaak en hals smaller dan ze zijn.

@@ -170,6 +170,8 @@ Ook overgenomen uit de skill, voor de arm en voor het hoofd: een verse agent die
 
 Uitslag ronde 3 (23 dec 2026): niet geslaagd. Beide juryleden zeggen "zou familie kunnen zijn" en geven de gelijkenis 5 en 6. De buitenomtrek klopt (jurylid 2 geeft die een 9); de oogkassen krijgen van beiden een 3, en ook de wangen, de neuspunt en de mond wijken af. Kaak en kin halen 4 en 6, de wenkbrauwboog 4 en 6. De scheefstand die beiden in het voorblad zagen, zit in de camera van het paneel: in de mesh staan ogen en oren links en rechts even hoog. Rapporten en tabel: [`Tools/Blender/lv01/keuring-hoofd/`](../../Tools/Blender/lv01/keuring-hoofd/ronde3-uitslag.md). Ronde 4 neemt hun verschillen als opdracht en krijgt nieuwe juryleden.
 
+Uitslag ronde 4 (23 dec 2026): weer niet geslaagd, en de cijfers staan stil. Twee nieuwe juryleden geven 6 en 5 en zeggen allebei "zou familie kunnen zijn". Over twee rondes en vier juryleden krijgt de omtrek een 8 of 9 en de vormen erbinnen een 4: oogleden, mond, wallen en hals lukken niet uit een volume van functies. Het fijne reliëf van ronde 4 is afgeleid uit de helderheid van de twee kale portretten; `hoofd.py` leest die beelden dus bij het bouwen. Volgens de regel verandert nu de aanpak. De keuze ligt bij Jonas: een hoofd uit Tripo dat Opus op Manny zet (aanbevolen), nog één ronde Opus, dit hoofd door MetaHuman halen, of het hoofd laten rusten. Tabel: [`ronde4-uitslag.md`](../../Tools/Blender/lv01/keuring-hoofd/ronde4-uitslag.md).
+
 ### Poort 1: het ruwe model op Manny's skelet
 
 Overlap met de A-pose-beelden zonder schort (1 is volledig):
