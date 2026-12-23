@@ -137,6 +137,7 @@ Bijgewerkt op 23 dec 2026.
 | 0 | Klaar. Manny's skelet (89 botten van `SKM_Manny_Simple`) staat in Blender en gaat ongewijzigd terug naar Unreal: grootste afwijking 0,000153 cm en 0,000308 graden. | Verslag: [`personage-lv01-taak0.md`](personage-lv01-taak0.md). Scripts: `Tools/Blender/manny_rondreis.py`, `Tools/EditorScripts/manny_*.py` |
 | 1 | Klaar, poort 1 gehaald. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
 | 2 | Bezig. Hoofd, eerste ronde: één gesloten mesh van 571.620 vierhoeken met aparte oogbollen, maten binnen enkele millimeters van de tekening. Na twee rondes kloppen de maten op enkele millimeters, maar Jonas vond de gelijkenis onvoldoende (kaak, kin, wenkbrauwen). Derde ronde loopt, nu tegen de twee kale portretten, met de omtrek van voren en in profiel als meting. | `Tools/Blender/lv01/hoofd.py` |
+| 4 | Begonnen, naast taak 2. De robotarm wordt in delen gebouwd met de methode blender-by-parts: een maatbestand met vijf delen en 50 onderdelen, elk aan een bot van Manny. Een verse inspecteur rekent het maatbestand na voor er iemand modelleert. | `Tools/Blender/lv01/robotarm/` |
 
 ### Gereedschap in Blender
 
@@ -148,6 +149,24 @@ De scripts staan in `Tools/Blender/lv01/` en met dezelfde inhoud in de werkmap o
 - `blockout.py` bouwt het ruwe model. `bouw()` gebruikt Manny's gewrichten uit het armature; `bouw(GEWRICHTEN_REFERENTIE, "LV01_blockout_ref")` bouwt hetzelfde model op de gewrichten die uit de tekening gemeten zijn, om te vergelijken.
 
 Een ijkblok van 50 bij 30 bij 183 cm lag in de meting op 1 mm van de randen van het referentiebord.
+
+### De robotarm in delen (blender-by-parts)
+
+Jonas vroeg op 23 dec om de skill blender-by-parts (github.com/cth9191/blender-to-web, MIT) te gebruiken voor de definitieve robotarm. De scripts zijn eerst nagelezen: `install.py` kopieert twee mappen en wist niets, de bouwscripts lezen en schrijven alleen in hun eigen projectmap, en alleen de map `farm/` (gehuurde videokaarten) gaat het net op. Die map is weggelaten. Het proefvoorwerp van de skill bouwt en rendert op Blender 5.3.1.
+
+De arm staat in `Tools/Blender/lv01/robotarm/`. Hoe het werkt:
+
+- **Eén bestand met alle maten.** `parts.json` beschrijft de arm in vijf delen: de schouderbasis op de romp, de bovenarm met de kooi en het lampje, de onderarm, de hand en de kabels. Waar een beeld en het bestand elkaar tegenspreken, wint het bestand.
+- **De draaipunten komen uit Manny, niet uit de tekening.** `tools/kaders_uit_manny.py` rekent de 23 botten van schouder tot vingertop om naar een bouwruimte waarin de arm gestrekt langs één as ligt (`kaders.json`). Zet je die keten terug in Manny's rustpose, dan valt elke vingertop op 0,0 mm van Manny. Elk object hangt star aan één bot; alleen een kabel over een gewricht heeft er twee.
+- **Het moet kunnen bewegen.** Het bestand legt per gewricht vast welke ruimte van wie is: bij de elleboog mag niets aan de buigkant verder uitsteken dan 0,52 keer zijn afstand tot de pen, zodat de arm tot 125 graden dichtvouwt. `tools/pose_check.py` zet de gebouwde arm in negentien standen en meldt wat door elkaar gaat.
+- **Wie wat doet.** Fable schrijft het maatbestand, de regels en de opdrachten en modelleert zelf niet. Een verse inspecteur rekent het bestand na. Daarna bouwt Opus de vijf delen, één bouwer per deel, elk in één bestand. Niemand keurt zijn eigen werk.
+- **Alles draait in de cloud**, op de bpy-module 5.3.1 zonder videokaart. De Blender op de desktop blijft vrij voor het hoofd. Het resultaat gaat daarna naar het werkbestand op de desktop.
+
+Niet in dit deel: de batterij aan de riem, de slang naar de schouder en de nekkabels (die volgen als het lichaam en de riem er zijn), en de rig, UV's, textures en de spelversie.
+
+### Blinde keuring
+
+Ook overgenomen uit de skill, voor de arm en voor het hoofd: een verse agent die geen eerdere ronde zag, krijgt alleen twee beelden naast elkaar (de referentie en onze render, zonder te weten welke van ons is) en noemt de drie dingen die het zwakkere beeld verraden. Twee juryleden per ronde, afzonderlijk gestart. De regel voor geslaagd ligt vooraf vast in `Tools/Blender/lv01/robotarm/SCORE.md`. Geslaagd betekent klaar om aan Jonas te tonen, niet goedgekeurd.
 
 ### Poort 1: het ruwe model op Manny's skelet
 

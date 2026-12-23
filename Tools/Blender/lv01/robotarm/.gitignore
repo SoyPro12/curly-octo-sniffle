@@ -1,0 +1,10 @@
+# Lokaal en per machine: niet in de repo
+blender_path.txt
+previews/
+renders/
+logs/
+out/
+refs/
+views/
+.bl_lock/
+__pycache__/
