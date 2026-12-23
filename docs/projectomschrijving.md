@@ -162,6 +162,8 @@ De taakverdeling die Jonas daarbij koos: Kimodo (Guided Animation) maakt de bewe
 
 De [promptstudie van 17 dec 2026](referenties/kimodo-promptstudie-2026-12-17.md) zei wat dat voor de bouw betekent. Twee slagen zonder idle ertussen komen uit één beschrijving van Kimodo. Een ontwijking en de counter worden twee animaties, die het combovenster in Unreal aan elkaar koppelt. De korte versnellingen komen uit de afspeelsnelheid in de montage, want geen woord maakt een slag uit Kimodo sneller.
 
+Voor de effecten gaf Jonas op 17 dec 2026 een video op over stof en puin die vanuit een Blueprint en vanuit Sequencer gestart worden. Wat we ervan nemen, staat in [`referenties/effectreferentie-stof-en-puin.md`](referenties/effectreferentie-stof-en-puin.md): een treffer bestaat uit lagen (gloed, flits, inslag, schokgolf, stof, brokstukken) die elk op een notify in de montage starten en zichzelf opruimen. Het voorstel is om alle effecten van het gevecht in Niagara te maken en vooraf gesimuleerd stof (VDB) alleen te overwegen voor een zeldzame finisher, na een test op de laptop. Er is nog niets van gebouwd.
+
 ### Vijandgedrag dat het systeem leesbaar houdt
 
 - **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt. Standaard is het er één tot de multi-counter er is; daarna kunnen het er meer worden (Jonas, 23 dec 2026).
