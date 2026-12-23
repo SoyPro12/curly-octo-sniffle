@@ -400,4 +400,63 @@ namespace RRCombatTest
 	 * einde van de aanval, bij een treffer en bij een nederlaag. Elke wissel geeft één melding.
 	 */
 	bool CounterWindowRules(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 4: de counter. De countermontage en de instellingen komen van het scenario, de vijand is die van hierboven.
+
+	/**
+	 * Een counter tijdens de aankondiging: de aanval komt er nooit, het token is vrij, de speler warpt tot op CounterStandOffDistance, zijn
+	 * slag kost de vijand één keer CounterDamage, en de vijand blijft staan tot die landt. De speler verliest niets.
+	 */
+	bool CounterBreaksTelegraph(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een counter terwijl de aanval van de vijand al loopt, voor zijn raakvenster opent, breekt die aanval af. */
+	bool CounterBreaksRunningAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Zonder open countervenster, buiten MaxCounterDistance, bij het eigen team of na het openen van het raakvenster gebeurt er niets, en een
+	 * eigen aanval loopt door. De druk wordt niet onthouden.
+	 */
+	bool CounterNothingToCounter(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een slag op de speler tijdens de counter komt niet aan. Levenspunten die zonder slag op nul komen, breken de counter wel af. */
+	bool CounterBlocksIncomingHit(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een aanvalsdruk tijdens de counter start stap 0 als de montage begint uit te faden, op het doelwit in de stickrichting van dan. */
+	bool CounterBufferedAttackReadsStick(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Twee aanvallers tegelijk zijn allebei afgebroken. De dichtste krijgt de slag van de montage, de andere zijn schade bij de druk en geen
+	 * tweede keer. Een vijand die niets aankondigde, blijft erbuiten.
+	 */
+	bool CounterTwoAttackers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een aanvalsdruk die bij het uitfaden van de countermontage ouder is dan InputBufferDuration, start geen aanval. */
+	bool CounterStalePressExpires(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Een vijand die niets aankondigt maar in de baan van de vuist staat, wordt niet gecounterd, maar krijgt wel één treffer met CounterDamage. */
+	bool CounterHitsBystander(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Zonder CounterMontage krijgt de vijand zijn schade meteen en is de speler vrij, ook als hij midden in een aanval zat. */
+	bool CounterWithoutMontage(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Verdwijnt de countermontage zonder melding, of faadt ze nooit uit, dan komt de speler toch vrij. Een druk hoeft daar niet op te wachten. */
+	bool CounterSurvivesLostMontage(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** DoCounter start de counter, en CounterAction hangt eraan op het moment van indrukken. */
+	bool CounterPlayerButton(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een counter mag aan het begin van een eigen aanval, in haar raakvenster en in haar combovenster. De aanval stopt, haar vensters, haar einde
+	 * en een oudere druk tellen niet meer, en de combo begint daarna bij stap 0.
+	 */
+	bool CounterInterruptsOwnAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Staggered, verslagen, in de lucht en tijdens een counter start er geen counter, en wordt de druk niet onthouden. */
+	bool CounterBlockedStates(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een gecounterde vijand speelt CounteredMontage, anders zijn reactie van Front, anders niets gedurende StaggerDuration. Een verslagen vijand
+	 * blijft liggen.
+	 */
+	bool CounterReactionOfEnemy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

@@ -56,6 +56,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Input")
 	virtual void DoAttack();
 
+	/** Countert via het combat-component wie nu een aanval aankondigt. Is er niets te counteren, dan gebeurt er niets. */
+	UFUNCTION(BlueprintCallable, Category = "Input")
+	virtual void DoCounter();
+
 	USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	UCameraComponent* GetFollowCamera() const { return FollowCamera; }
 	UMotionWarpingComponent* GetMotionWarping() const { return MotionWarping; }
@@ -87,6 +91,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> CounterAction;
 
 	/** Zo lang (s) blijft de speler liggen voor hij met volle levenspunten rechtstaat. 0: hij blijft liggen. */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Reactions", meta = (ClampMin = "0.0", Units = "s"))

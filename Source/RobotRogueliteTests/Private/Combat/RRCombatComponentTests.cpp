@@ -419,4 +419,88 @@ bool FRRCounterWindowRulesTest::RunTest(const FString& Parameters)
 	return RRCombatTest::CounterWindowRules(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterBreaksTelegraphTest, "RobotRoguelite.Combat.Counter.BreaksTelegraph", RRCombatTestFlags)
+bool FRRCounterBreaksTelegraphTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterBreaksTelegraph(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterBreaksRunningAttackTest, "RobotRoguelite.Combat.Counter.BreaksRunningAttack", RRCombatTestFlags)
+bool FRRCounterBreaksRunningAttackTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterBreaksRunningAttack(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterNothingToCounterTest, "RobotRoguelite.Combat.Counter.NothingToCounter", RRCombatTestFlags)
+bool FRRCounterNothingToCounterTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterNothingToCounter(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterBlocksIncomingHitTest, "RobotRoguelite.Combat.Counter.BlocksIncomingHit", RRCombatTestFlags)
+bool FRRCounterBlocksIncomingHitTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterBlocksIncomingHit(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterBufferedAttackReadsStickTest, "RobotRoguelite.Combat.Counter.BufferedAttackReadsStick", RRCombatTestFlags)
+bool FRRCounterBufferedAttackReadsStickTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterBufferedAttackReadsStick(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterTwoAttackersTest, "RobotRoguelite.Combat.Counter.TwoAttackers", RRCombatTestFlags)
+bool FRRCounterTwoAttackersTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterTwoAttackers(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterStalePressExpiresTest, "RobotRoguelite.Combat.Counter.StalePressExpires", RRCombatTestFlags)
+bool FRRCounterStalePressExpiresTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterStalePressExpires(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterHitsBystanderTest, "RobotRoguelite.Combat.Counter.HitsBystander", RRCombatTestFlags)
+bool FRRCounterHitsBystanderTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterHitsBystander(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterWithoutMontageTest, "RobotRoguelite.Combat.Counter.WithoutMontage", RRCombatTestFlags)
+bool FRRCounterWithoutMontageTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterWithoutMontage(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterSurvivesLostMontageTest, "RobotRoguelite.Combat.Counter.SurvivesLostMontage", RRCombatTestFlags)
+bool FRRCounterSurvivesLostMontageTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterSurvivesLostMontage(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterPlayerButtonTest, "RobotRoguelite.Combat.Counter.PlayerButton", RRCombatTestFlags)
+bool FRRCounterPlayerButtonTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterPlayerButton(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterInterruptsOwnAttackTest, "RobotRoguelite.Combat.Counter.InterruptsOwnAttack", RRCombatTestFlags)
+bool FRRCounterInterruptsOwnAttackTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterInterruptsOwnAttack(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterBlockedStatesTest, "RobotRoguelite.Combat.Counter.BlockedStates", RRCombatTestFlags)
+bool FRRCounterBlockedStatesTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterBlockedStates(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRCounterReactionOfEnemyTest, "RobotRoguelite.Combat.Counter.ReactionOfEnemy", RRCombatTestFlags)
+bool FRRCounterReactionOfEnemyTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::CounterReactionOfEnemy(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

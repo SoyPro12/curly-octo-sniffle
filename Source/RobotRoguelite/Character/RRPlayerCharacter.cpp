@@ -100,6 +100,7 @@ void ARRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ARRPlayerCharacter::Look);
 	EnhancedInput->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ARRPlayerCharacter::Look);
 	EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &ARRPlayerCharacter::DoAttack);
+	EnhancedInput->BindAction(CounterAction, ETriggerEvent::Started, this, &ARRPlayerCharacter::DoCounter);
 }
 
 bool ARRPlayerCharacter::CanJumpInternal_Implementation() const
@@ -169,4 +170,9 @@ void ARRPlayerCharacter::DoJumpEnd()
 void ARRPlayerCharacter::DoAttack()
 {
 	Combat->RequestAttack();
+}
+
+void ARRPlayerCharacter::DoCounter()
+{
+	Combat->TryCounter();
 }

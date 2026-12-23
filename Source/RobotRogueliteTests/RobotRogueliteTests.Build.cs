@@ -11,6 +11,7 @@ public class RobotRogueliteTests : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"EnhancedInput",
 			"MotionWarping",
 			"RobotRoguelite",
 			"RobotRogueliteUAFProef",

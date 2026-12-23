@@ -665,6 +665,90 @@ bool FRRUAFProefCounterWindowRulesTest::RunTest(const FString& Parameters)
 	return CounterWindowRules(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterBreaksTelegraphTest, "RobotRoguelite.UAFProef.Counter.BreaksTelegraph", RRUAFProefTestFlags)
+bool FRRUAFProefCounterBreaksTelegraphTest::RunTest(const FString& Parameters)
+{
+	return CounterBreaksTelegraph(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterBreaksRunningAttackTest, "RobotRoguelite.UAFProef.Counter.BreaksRunningAttack", RRUAFProefTestFlags)
+bool FRRUAFProefCounterBreaksRunningAttackTest::RunTest(const FString& Parameters)
+{
+	return CounterBreaksRunningAttack(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterNothingToCounterTest, "RobotRoguelite.UAFProef.Counter.NothingToCounter", RRUAFProefTestFlags)
+bool FRRUAFProefCounterNothingToCounterTest::RunTest(const FString& Parameters)
+{
+	return CounterNothingToCounter(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterBlocksIncomingHitTest, "RobotRoguelite.UAFProef.Counter.BlocksIncomingHit", RRUAFProefTestFlags)
+bool FRRUAFProefCounterBlocksIncomingHitTest::RunTest(const FString& Parameters)
+{
+	return CounterBlocksIncomingHit(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterBufferedAttackReadsStickTest, "RobotRoguelite.UAFProef.Counter.BufferedAttackReadsStick", RRUAFProefTestFlags)
+bool FRRUAFProefCounterBufferedAttackReadsStickTest::RunTest(const FString& Parameters)
+{
+	return CounterBufferedAttackReadsStick(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterTwoAttackersTest, "RobotRoguelite.UAFProef.Counter.TwoAttackers", RRUAFProefTestFlags)
+bool FRRUAFProefCounterTwoAttackersTest::RunTest(const FString& Parameters)
+{
+	return CounterTwoAttackers(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterStalePressExpiresTest, "RobotRoguelite.UAFProef.Counter.StalePressExpires", RRUAFProefTestFlags)
+bool FRRUAFProefCounterStalePressExpiresTest::RunTest(const FString& Parameters)
+{
+	return CounterStalePressExpires(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterHitsBystanderTest, "RobotRoguelite.UAFProef.Counter.HitsBystander", RRUAFProefTestFlags)
+bool FRRUAFProefCounterHitsBystanderTest::RunTest(const FString& Parameters)
+{
+	return CounterHitsBystander(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterWithoutMontageTest, "RobotRoguelite.UAFProef.Counter.WithoutMontage", RRUAFProefTestFlags)
+bool FRRUAFProefCounterWithoutMontageTest::RunTest(const FString& Parameters)
+{
+	return CounterWithoutMontage(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterSurvivesLostMontageTest, "RobotRoguelite.UAFProef.Counter.SurvivesLostMontage", RRUAFProefTestFlags)
+bool FRRUAFProefCounterSurvivesLostMontageTest::RunTest(const FString& Parameters)
+{
+	return CounterSurvivesLostMontage(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterPlayerButtonTest, "RobotRoguelite.UAFProef.Counter.PlayerButton", RRUAFProefTestFlags)
+bool FRRUAFProefCounterPlayerButtonTest::RunTest(const FString& Parameters)
+{
+	return CounterPlayerButton(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterInterruptsOwnAttackTest, "RobotRoguelite.UAFProef.Counter.InterruptsOwnAttack", RRUAFProefTestFlags)
+bool FRRUAFProefCounterInterruptsOwnAttackTest::RunTest(const FString& Parameters)
+{
+	return CounterInterruptsOwnAttack(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterBlockedStatesTest, "RobotRoguelite.UAFProef.Counter.BlockedStates", RRUAFProefTestFlags)
+bool FRRUAFProefCounterBlockedStatesTest::RunTest(const FString& Parameters)
+{
+	return CounterBlockedStates(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefCounterReactionOfEnemyTest, "RobotRoguelite.UAFProef.Counter.ReactionOfEnemy", RRUAFProefTestFlags)
+bool FRRUAFProefCounterReactionOfEnemyTest::RunTest(const FString& Parameters)
+{
+	return CounterReactionOfEnemy(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

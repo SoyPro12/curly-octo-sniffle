@@ -58,6 +58,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FRRCounterWindowChangedSignature, U
  * Wordt het personage zelf geraakt, dan geeft de eigenaar de slag door aan HandleIncomingHit. Dat kost levenspunten (als de
  * eigenaar een URRHealthComponent heeft), breekt de lopende aanval af en speelt een reactie of een nederlaag.
  *
+ * TryCounter breekt de aanval af van wie zijn countervenster open heeft, en slaat terug. Een counter is een slag zoals een aanval:
+ * één montage met een warp-venster en raakvensters, maar met haar eigen schade, buiten de combo, en zonder dat slagen aankomen.
+ *
  * De eigenaar moet een ACharacter zijn. Heeft hij ook een UMotionWarpingComponent, dan warpt de aanval naar het doelwit.
  */
 UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
@@ -84,6 +87,23 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	bool RequestAttack();
+
+	/**
+	 * Wat de counterknop aanroept: breekt de aanval of aankondiging af van iedereen binnen MaxCounterDistance die zijn countervenster
+	 * open heeft en die de eigenaar mag aanvallen. Het personage warpt met CounterMontage naar de dichtste; haar raakvenster geeft
+	 * die CounterDamage. De anderen krijgen CounterDamage meteen, en zonder CounterMontage iedereen.
+	 * Mag: het personage is vrij of midden in een eigen aanval, en staat op de grond. De eigen aanval stopt dan.
+	 * Onthoudt niets: is er niets te counteren, dan gebeurt er niets en loopt een eigen aanval gewoon door.
+	 * @return true als er minstens één aanval afgebroken is.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	bool TryCounter();
+
+	/**
+	 * CounteredBy countert dit personage: wat het deed stopt, zijn countervenster sluit, en het is Staggered met CounteredMontage, of
+	 * zonder die montage met zijn reactie van Front. Kost zelf geen levenspunten. Doet niets bij wie verslagen is.
+	 */
+	void HandleCountered(AActor* CounteredBy);
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	ERRCombatState GetCombatState() const { return CombatState; }
@@ -126,9 +146,9 @@ public:
 	FRRCounterWindowChangedSignature OnCounterWindowChanged;
 
 	/**
-	 * Sluit een aanval af waarvan de montage zonder melding verdween, bijvoorbeeld doordat de mesh of de Animation Blueprint
-	 * wisselde. Zonder deze controle bleef het personage voorgoed in de aanval hangen. Doet niets als er geen aanval loopt of
-	 * haar montage nog speelt. TryAttack kijkt dit zelf na; wie op het einde van een aanval wacht, roept het zelf aan.
+	 * Sluit een aanval of counter af waarvan de montage zonder melding verdween, bijvoorbeeld doordat de mesh of de Animation
+	 * Blueprint wisselde. Zonder deze controle bleef het personage voorgoed in de aanval hangen. Doet niets als er geen loopt of
+	 * haar montage nog speelt. TryAttack en TryCounter kijken dit zelf na; wie op het einde van een aanval wacht, roept het zelf aan.
 	 */
 	void FinishLostAttack();
 
@@ -138,7 +158,7 @@ public:
 	/** True als niets dat het zicht blokkeert tussen het midden van de eigenaar en TargetLocation staat. Pawns en doelwitten tellen niet. */
 	bool HasLineOfSight(const FVector& TargetLocation) const;
 
-	/** Doelwit van de lopende aanval, of null als er geen aanval loopt of er geen doelwit binnen bereik was. */
+	/** Doelwit van de lopende aanval of counter, of null als er geen loopt of er geen doelwit binnen bereik was. */
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	AActor* GetCurrentTarget() const { return CurrentTarget.Get(); }
 
@@ -190,9 +210,9 @@ public:
 
 	/**
 	 * Door URRAnimNotifyState_HitWindow: het raakvenster van de montage-instantie MontageInstanceID voor bot of socket
-	 * SocketName opent, volgt het bot, of sluit. Telt alleen voor de montage-instantie van de lopende aanval.
+	 * SocketName opent, volgt het bot, of sluit. Telt alleen voor de montage-instantie van de lopende aanval of counter.
 	 * Openen onthoudt de plek van het bot. Elke update sweept een bol van Radius cm van de vorige plek naar de huidige en
-	 * geeft elk doelwit dat ze raakt één treffer per slag, met de schade van de lopende aanval.
+	 * geeft elk doelwit dat ze raakt één treffer per slag, met de schade van die aanval of counter.
 	 * Beperking: per bot is er één venster tegelijk. Twee overlappende raakvensters op hetzelfde bot in één montage delen
 	 * één ingang: het tweede neemt de straal over, en het einde van het eerste sluit ook het tweede. Vensters op
 	 * verschillende botten lopen wel naast elkaar.
@@ -201,7 +221,7 @@ public:
 	void UpdateHitWindow(int32 MontageInstanceID, FName SocketName);
 	void CloseHitWindow(int32 MontageInstanceID, FName SocketName);
 
-	/** True als de lopende aanval een open raakvenster heeft. */
+	/** True als de lopende aanval of counter een open raakvenster heeft. */
 	bool IsHitWindowOpen() const { return !HitWindows.IsEmpty(); }
 
 protected:
@@ -266,6 +286,32 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Reactions", meta = (ClampMin = "0.0", Units = "s"))
 	float StaggerDuration = 0.4f;
 
+	/**
+	 * De slag van de counter: root motion, een Motion Warping-venster met AttackWarpTargetName en minstens één raakvenster, zonder
+	 * combovenster. Leeg: de counter breekt aanvallen af en geeft de schade meteen, zonder animatie.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter")
+	TObjectPtr<UAnimMontage> CounterMontage;
+
+	/** Reactie van dit personage als het zelf gecounterd wordt. Leeg: de reactie van Front uit HitReactionMontages. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter")
+	TObjectPtr<UAnimMontage> CounteredMontage;
+
+	/** Schade van de counter, voor elke aanvaller die hij afbreekt. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter", meta = (ClampMin = "0.0"))
+	float CounterDamage = 30.f;
+
+	/** Grootste horizontale afstand (cm) tot een aanvaller die gecounterd kan worden. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter", meta = (ClampMin = "0.0", Units = "cm"))
+	float MaxCounterDistance = 500.f;
+
+	/**
+	 * Afstand (cm) tussen de middens van beide personages waarop de counter eindigt. Zoals bij AttackStandOffDistance groter dan de som
+	 * van beide capsulestralen (84 cm voor twee mannequins). Stel ze af op de montage: de slag moet op die afstand raken.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter", meta = (ClampMin = "0.0", Units = "cm"))
+	float CounterStandOffDistance = 90.f;
+
 private:
 	/** Een open raakvenster: het bot dat het volgt en waar dat bot bij de vorige sweep was. */
 	struct FHitWindow
@@ -276,6 +322,38 @@ private:
 		FVector LastLocation = FVector::ZeroVector;
 	};
 
+	/** True tijdens een aanval of een counter: er loopt een slag, met een montage, een doelwit en raakvensters. */
+	bool IsStriking() const { return CombatState == ERRCombatState::Attacking || CombatState == ERRCombatState::Countering; }
+
+	/**
+	 * Maakt van Montage, die net begon te spelen, de lopende slag: haar instantie, schade, doelwit, warp en meldingen. De aanroeper
+	 * verhoogde AttackSerial voor hij ze startte, en zet daarna de toestand.
+	 */
+	void BeginStrike(UAnimInstance& AnimInstance, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance);
+
+	/** Breekt de lopende slag af en laat haar montage uitfaden, zonder de toestand te wijzigen. Haar meldingen tellen niet meer. */
+	void AbortStrike();
+
+	/** Speelt CounterMontage en maakt er de lopende slag op Target van. @return false als ze ontbreekt of niet kan spelen. */
+	bool StartCounterStrike(AActor& Target);
+
+	/** Wie de eigenaar nu kan counteren (zie TryCounter), het dichtste eerst. */
+	TArray<AActor*> FindCounterTargets() const;
+
+	/** Het vangnet voor een counter waarvan de meldingen niet komen: maakt het personage vrij. */
+	void HandleCounterTimeout();
+
+	void ClearCounterTimer();
+
+	/** Een treffer van de eigenaar op Target, met de slag van hem naar het doelwit. Zonder HitLocation. */
+	FRRHitInfo MakeHitInfo(const IRRCombatTarget& Target, float Damage) const;
+
+	/**
+	 * De doelwitten rond de eigenaar die hij mag aanvallen, elk één keer. Een ruwe voorselectie: wie alleen met de rand van zijn
+	 * capsule in de bol van Radius cm staat, zit er ook bij.
+	 */
+	TArray<AActor*> FindAttackableActors(float Radius) const;
+
 	/**
 	 * Het doelwit voor een aanval in de stickrichting Direction (nul: het dichtste), of null. Wie niet in zicht staat,
 	 * telt niet.
@@ -285,39 +363,42 @@ private:
 	/** Sweept het raakvenster van zijn vorige plek naar de huidige plek van het bot, en geeft de treffers door. */
 	void SweepHitWindow(FHitWindow& Window);
 
-	/** Sluit alle raakvensters, omdat de aanval voorbij is of een nieuwe slag begint. Reason staat in het log. */
+	/** Sluit alle raakvensters, omdat de slag voorbij is of een nieuwe begint. Reason staat in het log. */
 	void CloseAllHitWindows(const TCHAR* Reason);
 
-	/** Tijdens een aanval werkt de mesh zijn botten elke frame bij, ook buiten beeld; daarna komt de vorige instelling terug. */
+	/** Tijdens een slag werkt de mesh zijn botten elke frame bij, ook buiten beeld; daarna komt de vorige instelling terug. */
 	void ForceBoneRefresh();
 	void RestoreBoneRefresh();
 
-	/** Zet het warp target voor de aanval op StandOffDistance van het doelwit, of haalt het weg als er geen doelwit is. */
+	/** Zet het warp target voor de slag op StandOffDistance van het doelwit, of haalt het weg als er geen doelwit is. */
 	void UpdateWarpTarget(const AActor* Target, float StandOffDistance);
 
-	/** True als de montage-instantie van de lopende aanval nog speelt en niet uitfaadt. */
+	/** True als de montage-instantie van de lopende slag nog speelt en niet uitfaadt. */
 	bool IsAttackMontagePlaying(const UAnimInstance& AnimInstance) const;
 
 	/**
-	 * Komt binnen wanneer de aanvalsmontage begint uit te faden en nog eens wanneer ze helemaal gedaan is.
-	 * Serial is het volgnummer van de aanval waar de melding bij hoort: meldingen van een oudere aanval tellen niet.
+	 * Komt binnen wanneer de montage van een aanval of counter begint uit te faden en nog eens wanneer ze helemaal gedaan is.
+	 * Serial is het volgnummer van de slag waar de melding bij hoort: meldingen van een oudere slag tellen niet.
 	 */
 	void HandleAttackMontageFinished(UAnimMontage* Montage, bool bInterrupted, uint32 Serial);
 
-	/** Sluit de lopende aanval af en maakt het personage weer vrij. */
+	/** Sluit de lopende slag af en maakt het personage weer vrij. */
 	void FinishAttack();
 
-	/** Ruimt op wat bij de lopende aanval hoort (warp target, vensters, doelwit), zonder de toestand te wijzigen. */
+	/** Ruimt op wat bij de lopende slag hoort (warp target, vensters, doelwit), zonder de toestand te wijzigen. */
 	void EndAttack();
 
 	/** Zet de toestand en meldt een wissel. Een luisteraar kan meteen een nieuwe actie starten: roep dit als laatste stap aan. */
 	void SetCombatState(ERRCombatState NewState);
 
-	/** Breekt af wat het personage deed omdat het geraakt is: de aanval, een vorige reactie, de combo en de input buffer. */
+	/** Breekt af wat het personage deed omdat het geraakt of gecounterd is: de slag, een vorige reactie, de combo en de input buffer. */
 	void InterruptForHit();
 
-	/** Na een treffer die het personage overleeft: speelt de reactie, met een timer als vangnet voor haar einde. */
-	void EnterStaggered(const FVector& StrikeDirection);
+	/** Na een counter of een treffer die het personage overleeft: speelt Reaction (kan null zijn), met een timer als vangnet voor haar einde. */
+	void EnterStaggered(UAnimMontage* Reaction);
+
+	/** De reactie voor een slag in StrikeDirection. Null als er geen past. Zonder richting die van Front. */
+	UAnimMontage* ChooseReaction(const FVector& StrikeDirection) const;
 
 	/** Op nul levenspunten: speelt de nederlaag, die blijft staan tot Revive. */
 	void EnterDefeated(const FVector& StrikeDirection);
@@ -362,7 +443,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<URRHealthComponent> Health;
 
-	/** Montage van de lopende aanval. */
+	/** Montage van de lopende aanval of counter. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> CurrentAttackMontage;
 
@@ -374,7 +455,7 @@ private:
 
 	ERRCombatState CombatState = ERRCombatState::Free;
 
-	/** Volgnummer van de laatst gestarte aanval. */
+	/** Volgnummer van de laatst gestarte aanval of counter. */
 	uint32 AttackSerial = 0;
 
 	/** Volgnummer van de laatste reactie. Meldingen van een oudere reactie tellen niet. */
@@ -387,10 +468,13 @@ private:
 	/** Het einde van Staggered als er geen montage speelt, of als haar meldingen niet komen. */
 	FTimerHandle StaggerTimer;
 
+	/** Loopt tijdens een counter: zie HandleCounterTimeout. */
+	FTimerHandle CounterTimer;
+
 	/** True terwijl HandleIncomingHit de levenspunten verlaagt. */
 	bool bApplyingHit = false;
 
-	/** Montage-instantie van de lopende aanval. Vensters van een andere instantie, ook van dezelfde montage, tellen niet. */
+	/** Montage-instantie van de lopende aanval of counter. Vensters van een andere instantie, ook van dezelfde montage, tellen niet. */
 	int32 AttackMontageInstanceID = INDEX_NONE;
 
 	/** Stap van de lopende of laatste aanval, of INDEX_NONE als er nog geen was. */
@@ -405,16 +489,16 @@ private:
 
 	FRRInputBuffer InputBuffer;
 
-	/** Schade van de lopende aanval, uit de moveset. */
+	/** Schade van de lopende slag: uit de moveset, of CounterDamage. */
 	float CurrentAttackDamage = 0.f;
 
-	/** Open raakvensters van de lopende aanval. Meestal één; een montage kan er een per bot hebben. */
+	/** Open raakvensters van de lopende slag. Meestal één; een montage kan er een per bot hebben. */
 	TArray<FHitWindow, TInlineAllocator<2>> HitWindows;
 
 	/** Doelwitten die de lopende slag al geraakt heeft. Elke slag begint met een lege lijst. */
 	TArray<TWeakObjectPtr<AActor>, TInlineAllocator<4>> HitActors;
 
-	/** True zolang de instelling van de mesh voor deze aanval op AlwaysTickPoseAndRefreshBones staat. */
+	/** True zolang de instelling van de mesh voor deze slag op AlwaysTickPoseAndRefreshBones staat. */
 	bool bForcingBoneRefresh = false;
 
 	/** De instelling van de mesh van voor de aanval. */
