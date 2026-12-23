@@ -963,7 +963,7 @@
     },
     {
      "id": "tandwiel_groot",
-     "vorm": "schijf met 18 tanden om de steel",
+     "vorm": "schijf met 18 tandplaatsen om de steel; één tand is afgebroken tot een stomp, er staan er 17",
      "van_tot_langs_c": [
       0.038,
       0.042
@@ -1918,7 +1918,7 @@
       0.532
      ],
      "profiel": "r 0.0250 op X 0.522, r 0.0170 op X 0.530, daarna een hals r 0.0170 tot X 0.532",
-     "regel": "Niets van de onderarm komt tussen X 0.522 en X 0.532 buiten dit profiel, en de polskom blijft binnen r 0.019. Zo blijft er minstens 55 graden tussen de duimsteun en de onderarm (tools/pols_ruimte.py).",
+     "regel": "Niets van de onderarm komt tussen X 0.522 en X 0.532 buiten dit profiel, behalve de lasrups tegen de klem (las_kegel_klem, tot 1.9 mm erbuiten bij X 0.522; ze bepaalt de marge en mag niet dikker), en de polskom blijft binnen r 0.019. Zo blijft er minstens 55 graden tussen de duimsteun en de onderarm (tools/pols_ruimte.py).",
      "note": "v3, nieuw. Vult de plaats van de voorste helft van polsklem B. Roestig staal, een lasrups tegen de klem."
     },
     {
@@ -2195,9 +2195,10 @@
      "r": 0.0018,
      "van": "de busjes op de buitenwand van polsklem B (as op r 0.0292, begin X 0.5135, hoek 270 en 134)",
      "naar": "de busjes op het achtervlak van het handblok: [0.5728, -0.0190, 0.0000] (bij hoek 270) en [0.5721, 0.0143, -0.0136] (bij hoek 134)",
-     "baan": "met 0.012 speling naar buiten gebogen, om de polskom heen",
+     "baan": "met een ruime lus naar buiten gebogen, om de polskom heen: de vrije lengte tussen de busmonden is minstens 0.071",
      "via": "halverwege (X 0.552) op r 0.034 van de armas, op de eigen hoek",
-     "lengte": 0.068
+     "lengte": 0.076,
+     "note": "v4: langer gemaakt. De busmonden komen bij 55 graden kantelen met rol 60 tot 0.066 uit elkaar; de draad van v3 (0.0624 vrij) was daarvoor te kort (review/build-check.md)."
     },
     {
      "id": "F_losse_kabel",
