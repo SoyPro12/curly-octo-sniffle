@@ -255,3 +255,11 @@
 - In `vault-updates/` op `main` stonden nog drie updates van de desktop (level 1-model, GASP met Motion Matching, Tripo-basismodel). Ze kwamen mee met PR 34 en waren niet bij de tien die op 23 dec verwerkt zijn. Nu verwerkt in de vault: logboek (vier ingangen), beslissingen (Motion Matched Interactions), Animatie (twee nieuwe stukken), Robotmens, Hulpmiddelen, de fasenotities 4, 5 en 7, de hub en de nieuwe vraagnotitie `Pivot glijdt bij Motion Matching`. 846 wikilinks nagekeken, geen dode. De notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23c`.
 - De drie bestanden zijn uit de repo gehaald. Geen code gewijzigd, dus geen build en geen testrun.
 - **Hierna:** op de desktop `git pull` op `main`. De vault staat alleen op de laptop; wat de desktop voor de vault schrijft, komt opnieuw in `vault-updates/`.
+
+## 23 dec 2026 – open PR's opgeruimd (cloudthread)
+
+- Jonas vroeg om PR 35 en PR 27 te mergen en de twee andere bij te werken. PR 35 (drie verwerkte vault-updates uit de repo) en PR 27 (de metingen van de Kimodo-promptstudie) staan in `main` (`4bba3a1`).
+- PR 32 (effectreferentie stof en puin) heeft `main` binnengekregen. Twee conflicten opgelost: in `CLAUDE.md` blijven de regels van fase 4 staan en krijgt de Kimodo-regel de verwijzing naar de effectreferentie; in de projectomschrijving staan de alinea over de promptstudie en die over de effecten na elkaar.
+- PR 25 (proef met MotionBricks) heeft `main` binnengekregen. In `docs/hulpmiddelen.md` komt de rij van Cascadeur uit `main` en houdt de rij van MotionBricks de uitkomst van de proef. De vault-update van 17 dec was op `main` al verwerkt en verwijderd; de aanvulling over de proef staat nu in `vault-updates/2026-12-17-motionbricks-proef.md`.
+- Nagekeken: GitHub meldt PR 32 en PR 25 als zonder conflicten, en een proefmerge van beide samen op `main` is schoon. Alleen documentatie, dus geen build en geen testrun.
+- **Hierna:** Jonas beslist of PR 32 en PR 25 gemerged worden. In `vault-updates/` wachten dan vijf bestanden op de laptop.
