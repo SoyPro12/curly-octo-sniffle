@@ -240,3 +240,10 @@
 - Vault bijgewerkt: logboek, vijf beslissingen, `Fase 04 - Vijanden` (status klaar, met drie schermafdrukken), vijf nieuwe open vragen, Combatlogica, Architectuur, het canvas, Unreal-tooling, Subagents, UAF-proef en de hub. De tien bestanden in `vault-updates/` waren al verwerkt en zijn uit de repo gehaald. Een kopie van de vaultmap van voor 22 dec staat in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-22`.
 - Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en spelen. Hoe het beweegt, heeft niemand gezien.
 - **Hierna:** Jonas speelt het in de editor. Open: de vijf vragen in de spec, en de branch `claude/lv01-tripo-speler`.
+
+## 23 dec 2026 – antwoorden van Jonas op de open vragen van fase 4
+
+- Jonas beantwoordde de vijf open vragen van fase 4 in de thread. Het brein van de vijand blijft C++ tot fase 8. Er valt één vijand tegelijk aan tot de multi-counter er is. Blind counteren blijft straffeloos tot fase 5, en een van de straffen wordt dan dat de speler gegarandeerd geraakt wordt. De basisvijand blijft voorlopig de rode mannequin. Een levensbalk komt er waarschijnlijk niet: de HUD blijft minimaal en dynamisch, en de speler kiest in de instellingen welke informatie hij ziet.
+- Verwerkt in `docs/projectomschrijving.md` (open vragen, een nieuw stuk HUD na Besturing, de regels over tokens en counters, de roadmaprij van fase 5 en de rij van fase 4 bij de hulpmiddelen), in `docs/specs/fase-4-vijanden.md` (open vragen en vier ontwerpkeuzes) en in één regel van `docs/hulpmiddelen.md`. Geen code gewijzigd, dus geen build en geen testrun.
+- Nieuwe open vraag: hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen?
+- Vault bijgewerkt: beslissingen, logboek, de vijf vraagnotities (nu beslist), de nieuwe vraagnotitie `Levenspunten aflezen zonder levensbalk`, Besturing (een stuk over de HUD), Freeflow combat, Vijanden en moeilijkheid, Basisvijand, Hulpmiddelen, de fasenotities 4, 5 en 8 en de hub. De gewijzigde notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23`.
