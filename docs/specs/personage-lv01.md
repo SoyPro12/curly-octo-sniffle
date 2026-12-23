@@ -24,8 +24,8 @@ De oude man van karaktersheet [Level 1 · A](../referenties/game-references/Robo
 |---|---|---|
 | Karaktersheet LV 01 / A | Voor, rechterprofiel, achter, met details van gezicht, schouder en hand, en zes materiaalstalen | [`Robotarm-L01/LV01.png`](../referenties/game-references/Robotarm-L01/LV01.png) |
 | Zeven aanzichten met schort, ontspannen houding | Voor, achter, links, rechts, twee schuin, boven | [`Robotarm-L01/AssetHub/`](../referenties/game-references/Robotarm-L01/AssetHub/) |
-| Vier aanzichten zonder schort, A-pose (nieuw, 23 dec) | Voor, achter, links, rechts | Nog niet in de repo: Git LFS aanvaardt geen upload vanuit de cloudsessie. Ze staan in de projectbestanden onder `personage-lv01/referenties-zonder-schort/` en komen bij taak 0 vanaf de desktop in `Robotarm-L01/AssetHub-LV01-ZonderSchort/` |
-| Vier grotere beelden (nieuw, 23 dec, na de vragen) | Voor, rechterprofiel, achter en een close-up van het gezicht van voren | Projectbestanden, `personage-lv01/referenties-23dec/`; komen bij taak 0 in `Robotarm-L01/LV01-groot/` |
+| Vier aanzichten zonder schort, A-pose (nieuw, 23 dec) | Voor, achter, links, rechts | [`Robotarm-L01/AssetHub-LV01-ZonderSchort/`](../referenties/game-references/Robotarm-L01/AssetHub-LV01-ZonderSchort/) |
+| Vier grotere beelden (nieuw, 23 dec, na de vragen) | Voor, rechterprofiel, achter en een close-up van het gezicht van voren | [`Robotarm-L01/LV01-groot/`](../referenties/game-references/Robotarm-L01/LV01-groot/) |
 | Ontwerpnotities | Leeftijd, bouw, arm, kleding | [`Robotarm-L01/README.md`](../referenties/game-references/Robotarm-L01/README.md) |
 
 Alle beelden zijn 1024 bij 1536 pixels. Dat volstaat voor vorm en verhoudingen. De close-up van 23 dec toont het gezicht van voren op ongeveer 600 pixels breed, met de rimpels, de vlekken, de baard en de kabels in de hals. Een close-up van opzij is er niet; het profiel komt uit de zijaanzichten van het hele lichaam.
