@@ -2,17 +2,19 @@
 
 Gebruik, in Blender met `scripts` op het pad:
     import blockout
-    blockout.bouw()                 # op de gewrichten uit de referentiebeelden
-    blockout.bouw(gewrichten)       # dict {botnaam: (x, y, z)} in meter, bijvoorbeeld die van Manny
+    blockout.bouw()                                         # op Manny's gewrichten, uit de armature `Armature`
+    blockout.bouw(blockout.GEWRICHTEN_REFERENTIE, "LV01_blockout_ref")   # op de gewrichten uit de beelden
     blockout.rok(False)             # het rokdeel van de schort verbergen
     blockout.controle(map)          # overlays en cijfers tegen de referentiebeelden
+    blockout.afstanden()            # hoe diep elk gewricht van romp, hoofd, benen en linkerarm in het lichaam ligt
 
 Ruimte: meters, Z omhoog, vloer op z = 0, het personage kijkt langs -Y, zijn linkerkant is +X.
 
 Hoe het model aan de gewrichten hangt:
-- Romp, hoofd, haar, broek, laarzen en schort worden gebouwd op GEWRICHTEN_REFERENTIE, met doorsneden die in de
-  A-pose-beelden gemeten zijn, en daarna verschoven met het verschil tussen de referentie- en de doelgewrichten
-  (klasse Pasvorm). Met de referentiegewrichten is die verschuiving nul.
+- Romp, hoofd, haar, broek en schort worden gebouwd op GEWRICHTEN_REFERENTIE, met doorsneden die in de A-pose-beelden
+  gemeten zijn, en schuiven daarna alleen in de hoogte mee (klasse Pasvorm). Breedte en diepte blijven die van de
+  referentie: de wervels hoeven alleen binnen het volume te liggen. Alleen de schoudertop gaat naar het schoudergewricht.
+- De laarzen zijn stijf: ze schuiven en draaien plat over de vloer mee met enkel en bal van de voet.
 - De linkerarm, de linkerhand en de hele robotarm worden rechtstreeks langs de doelgewrichten gebouwd, dus elke hoek
   en elke lengte kan. Elk deel van de robotarm is een los object met zijn oorsprong op het gewricht waar het om draait
   en zijn lokale Z-as langs de bot.
@@ -29,7 +31,6 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 COLLECTIE = "LV01_blockout"
-COLLECTIE_ROK = "LV01_blockout_rok"
 
 # Alle achteraanzichten en het overzichtsblad tonen evenwijdige bretels; True laat ze op de rug kruisen.
 BRETELS_KRUISEN = False
@@ -62,9 +63,9 @@ GEWRICHTEN_REFERENTIE = _spiegel({
     "lowerarm_l": (0.293, 0.045, 1.244),
     "hand_l": (0.420, 0.022, 1.055),
     "thigh_l": (0.090, 0.0, 0.940),
-    "calf_l": (0.127, 0.0, 0.510),
-    "foot_l": (0.150, 0.010, 0.140),
-    "ball_l": (0.155, -0.120, 0.035),
+    "calf_l": (0.129, 0.0, 0.510),
+    "foot_l": (0.1465, 0.010, 0.140),
+    "ball_l": (0.1515, -0.120, 0.035),
 })
 
 KLEUREN = {
@@ -341,7 +342,7 @@ def _zacht(t):
 
 
 class Pasvorm:
-    ROMPKETEN = ("pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05", "neck_01", "neck_02", "head")
+    """Schuift wat in de referentieruimte gebouwd is naar de doelgewrichten, zonder de verhoudingen te veranderen."""
 
     def __init__(self, doel):
         self.ref = {k: Vector(v) for k, v in GEWRICHTEN_REFERENTIE.items()}
@@ -349,59 +350,47 @@ class Pasvorm:
         anker = ("pelvis", "neck_01", "neck_02", "head")
         self.hz = [self.ref[a].z for a in anker]
         self.hd = [self.doel[a].z - self.ref[a].z for a in anker]
-        self.kr = np.array(sorted((self.ref[a].z, self.ref[a].x, self.ref[a].y) for a in self.ROMPKETEN)).T
-        self.kd = np.array(sorted((self.doel[a].z, self.doel[a].x, self.doel[a].y) for a in self.ROMPKETEN)).T
         self.vast = all((self.ref[k] - self.doel[k]).length < 1e-6 for k in self.ref)
 
-    def _d_romp(self, p):
-        """De hoogte schuift met bekken, nek en hoofd mee; de kromming van de rug volgt de lijn door de wervels."""
-        dz = float(np.interp(p.z, self.hz, self.hd))
-        zd = p.z + dz
-        dx = np.interp(zd, self.kd[0], self.kd[1]) - np.interp(p.z, self.kr[0], self.kr[1])
-        dy = np.interp(zd, self.kd[0], self.kd[2]) - np.interp(p.z, self.kr[0], self.kr[2])
-        return Vector((dx, dy, dz))
+    def _hoogte(self, z):
+        return float(np.interp(z, self.hz, self.hd))
 
     def romp(self, p):
-        """Romp, nek en alles wat eraan hangt; bij de schouders trekt de vorm mee naar het schoudergewricht."""
+        """Alleen de hoogte schuift. De schoudertop buiten de ribbenkast gaat naar het schoudergewricht."""
         if self.vast:
             return p
-        d = self._d_romp(p)
         kant = "_l" if p.x >= 0 else "_r"
         ds = self.doel["upperarm" + kant] - self.ref["upperarm" + kant]
-        w = _zacht((abs(p.x) - 0.03) / 0.12) * _zacht((p.z - 1.28) / 0.18) * (1 - _zacht((p.z - 1.56) / 0.04))
-        return p + d.lerp(ds, w)
+        w = _zacht((abs(p.x) - 0.095) / 0.055) * _zacht((p.z - 1.450) / 0.050)
+        return p + Vector((0, 0, self._hoogte(p.z))).lerp(ds, w)
 
     def hoofd(self, p):
-        return p if self.vast else p + (self.doel["head"] - self.ref["head"])
+        return p if self.vast else p + Vector((0, 0, self.hd[-1]))
 
-    def been(self, p, kant=None):
-        """Broek en laarzen: langs heup, knie, enkel en vloer; bovenaan gaat het over in de verschuiving van de romp."""
+    def been(self, p):
+        """Broek: opzij langs knie en enkel, in de hoogte langs knie, heup en bekken; de zoom blijft op de laars."""
         if self.vast:
             return p
-        kant = kant or ("_l" if p.x >= 0 else "_r")
+        kant = "_l" if p.x >= 0 else "_r"
         heup, knie, enkel = (self.doel[b + kant] - self.ref[b + kant] for b in ("thigh", "calf", "foot"))
-        zs = [0.0, 0.035, self.ref["foot" + kant].z, self.ref["calf" + kant].z, self.ref["thigh" + kant].z]
-        ds = [Vector((enkel.x, enkel.y, 0)), Vector((enkel.x, enkel.y, 0)), enkel, knie, heup]
-        d = Vector([float(np.interp(p.z, zs, [v[i] for v in ds])) for i in range(3)])
-        if p.z > 0.84:
-            midden = _zacht((p.z - 0.84) / 0.08)
-            w = (1 - midden) + midden * min(abs(p.x) / 0.09, 1.0)
-            w *= 1 - _zacht((p.z - 0.95) / 0.14)
-            d = self._d_romp(p).lerp(d, w)
-        return p + d
+        zk, zh = self.ref["calf" + kant].z, self.ref["thigh" + kant].z
+        dx = float(np.interp(p.z, [0.30, zk, 0.84], [enkel.x, knie.x, 0.0]))
+        dz = float(np.interp(p.z, [0.30, zk, zh, 1.02], [0.0, knie.z, heup.z, self._hoogte(1.02)]))
+        return p + Vector((dx, 0, dz if p.z < 1.02 else self._hoogte(p.z)))
 
     def laars(self, p, kant):
-        """Als `been`, en de voorvoet volgt de bal van de voet in x en y."""
+        """Stijf: draait om de enkel in de richting van de bal van de voet en blijft op de vloer staan."""
         if self.vast:
             return p
-        uit = self.been(p, kant)
-        rb, re = self.ref["ball" + kant], self.ref["foot" + kant]
-        w = min(max((re.y - p.y) / (re.y - rb.y), 0.0), 1.5) * (1 - _zacht((p.z - 0.09) / 0.06))
-        extra = (self.doel["ball" + kant] - rb) - (self.doel["foot" + kant] - re)
-        return uit + Vector((extra.x, extra.y, 0)) * w
+        re, de = self.ref["foot" + kant], self.doel["foot" + kant]
+        r, d = self.ref["ball" + kant] - re, self.doel["ball" + kant] - de
+        hoek = math.atan2(d.y, d.x) - math.atan2(r.y, r.x)
+        v = Vector((p.x - re.x, p.y - re.y, 0))
+        c, s = math.cos(hoek), math.sin(hoek)
+        return Vector((de.x + c * v.x - s * v.y, de.y + s * v.x + c * v.y, p.z))
 
     def riem(self, p):
-        return p if self.vast else p + self._d_romp(Vector((0, 0, 1.11)))
+        return p if self.vast else p + Vector((0, 0, self._hoogte(1.11)))
 
 
 def _kader(van, naar, kant):
@@ -833,7 +822,7 @@ def _arm(g):
     bx, by, _ = _kader(s, e, "_l")
     ox, oy, oz = _kader(e, h, "_l")
     # plaats langs het bot: (straal naar buiten, straal naar voor en achter, zijwaartse verschuiving)
-    boven = [(-0.05, 0.040, 0.042, 0), (0.08, 0.052, 0.056, 0.002), (0.25, 0.050, 0.055, 0.003), (0.42, 0.042, 0.049, 0.001),
+    boven = [(-0.05, 0.040, 0.042, 0), (0.08, 0.048, 0.053, 0.002), (0.25, 0.048, 0.053, 0.003), (0.42, 0.042, 0.049, 0.001),
              (0.60, 0.036, 0.045, 0), (0.80, 0.035, 0.041, 0), (0.95, 0.039, 0.041, 0)]
     onder = [(0.06, 0.042, 0.043, 0), (0.18, 0.043, 0.042, 0.003), (0.32, 0.041, 0.041, 0.003), (0.50, 0.036, 0.037, 0.002),
              (0.70, 0.032, 0.034, 0), (0.88, 0.028, 0.030, 0), (1.00, 0.0255, 0.0255, 0), (1.05, 0.019, 0.020, 0)]
@@ -843,8 +832,15 @@ def _arm(g):
             m = van.lerp(naar, t) + x * dx
             ringen.append([m + x * rx * math.cos(k) + y * ry * math.sin(k) for k in _hoeken(20)])
     net = Net().loft(ringen, "huid")
-    net.bol(s + Vector((0.004, 0, 0.0)), (0.061, 0.060, 0.062), "huid")
-    net.bol(e + by * 0.030 - ox * 0.004, (0.017, 0.014, 0.018), "huid")  # elleboogpunt
+    net.bol(s + Vector((0.002, 0, 0.0)), (0.055, 0.057, 0.056), "huid")
+    # Van het schouderdak naar het sleutelbeen, en de randen van borst- en rugspier voor en achter de oksel.
+    net.buis([Vector((s.x * 0.50, s.y, s.z + 0.042)), Vector((s.x * 0.78, s.y, s.z + 0.034)), s + Vector((0.012, 0, 0.026))],
+             [0.024, 0.030, 0.030], "huid", 12)
+    net.buis([Vector((s.x * 0.48, s.y - 0.066, s.z - 0.020)), s + Vector((-0.004, -0.022, -0.014))], [0.028, 0.034], "huid", 12)
+    net.buis([Vector((s.x * 0.48, s.y + 0.022, s.z - 0.026)), s + Vector((-0.004, 0.015, -0.016))], [0.028, 0.036], "huid", 12)
+    punt = (e - s).normalized() - (h - e).normalized()  # de elleboogpunt wijst van de buiging weg
+    punt = punt.normalized() if punt.length > 0.3 else by
+    net.bol(e + punt * 0.034 - ox * 0.004, (0.017, 0.015, 0.018), "huid")
     # Pezige spieren: biceps, triceps, de strekkers op de onderarm en de knobbel van de ellepijp.
     net.buis([s.lerp(e, 0.30) - by * 0.024, s.lerp(e, 0.55) - by * 0.030, s.lerp(e, 0.82) - by * 0.020], [0.016, 0.022, 0.010], "huid")
     net.buis([s.lerp(e, 0.20) + by * 0.030, s.lerp(e, 0.48) + by * 0.030, s.lerp(e, 0.85) + by * 0.024], [0.016, 0.022, 0.010], "huid")
@@ -856,50 +852,78 @@ def _arm(g):
     return versmelt(net, 0.0085, "huid", 3)
 
 
-def _handassen(g, kant, rol):
-    """Handrichting d, duimkant b en handrug n. De hand knikt 16 graden naar binnen, zoals in de A-pose-beelden.
+# Plaatsen (d, b, n) in cm vanaf de pols, gemeten in A_voor: handrichting, duimkant, handrug. Per vinger de wortel in de
+# handpalm, de drie gewrichten en de top. Alleen gebruikt als de vingerbotten niet in de gewrichten staan.
+VINGERS_L = {
+    "index": ((7.0, 1.6, 0.1), (9.2, 1.9, 0.2), (14.4, 3.0, 0.3), (18.2, 3.6, -0.3), (21.0, 4.0, -1.0)),
+    "middle": ((7.0, -0.7, 0.1), (9.8, -0.9, 0.3), (15.4, -0.5, 0.4), (19.4, -0.2, -0.3), (22.4, 0.0, -1.1)),
+    "ring": ((7.0, -2.8, 0.1), (9.4, -3.2, 0.2), (14.6, -3.3, 0.2), (18.4, -3.4, -0.5), (21.2, -3.4, -1.3)),
+    "pinky": ((6.0, -4.4, 0.0), (8.1, -5.1, 0.0), (12.4, -5.9, -0.1), (15.6, -6.4, -0.7), (18.1, -6.7, -1.4)),
+    "thumb": ((1.2, 1.4, -0.4), (3.4, 4.0, -0.7), (6.2, 6.1, -0.7), (9.2, 7.8, -0.8), (11.8, 9.2, -1.0)),
+}
+VINGERS_R = {
+    "index": ((1.8, 0.3, 0), (8.6, 0.9, 0), (13.2, 1.0, -0.2), (17.6, 1.1, -0.9), (22.2, 1.3, -2.2)),
+    "middle": ((1.8, -0.3, 0), (9.6, -1.2, 0), (14.6, -1.6, -0.2), (19.2, -1.6, -1.0), (24.0, -1.3, -2.4)),
+    "ring": ((1.8, -1.0, 0), (9.0, -3.8, 0), (13.6, -4.7, -0.2), (18.0, -5.0, -1.0), (22.6, -4.8, -2.4)),
+    "pinky": ((1.8, -1.5, 0), (7.6, -5.4, 0), (11.0, -6.2, -0.2), (14.0, -6.6, -0.8), (16.5, -6.8, -1.5)),
+    "thumb": ((1.8, 0.9, 0), (4.2, 3.0, 0.2), (6.8, 4.9, 0.2), (9.4, 5.6, -0.2), (12.9, 5.9, -1.0)),
+}
 
-    Staat `middle_01` in de gewrichten, dan volgt de hand de lijn van de pols daarheen."""
-    uit, achter, f = _kader(g["lowerarm" + kant], g["hand" + kant], kant)
-    b0, n0 = -uit, -achter
-    knik = math.radians(16)
-    d = f * math.cos(knik) + b0 * math.sin(knik)
-    if "middle_01" + kant in g:
+
+def _handassen(g, kant):
+    """Handrichting d, duimkant b en handrug n: uit de vingerbotten, of anders uit de onderarm (A-pose-beelden)."""
+    if "index_01" + kant in g:
         d = (g["middle_01" + kant] - g["hand" + kant]).normalized()
-    b = (b0 - d * b0.dot(d)).normalized()
-    n = (n0 - d * n0.dot(d) - b * n0.dot(b)).normalized()
-    r = math.radians(rol)
-    return d, b * math.cos(r) + n * math.sin(r), n * math.cos(r) - b * math.sin(r)
+        b = g["index_01" + kant] - g["pinky_01" + kant]
+        b = (b - d * b.dot(d)).normalized()
+        n = d.cross(b)
+        krom = g["middle_03" + kant] - g["middle_01" + kant]  # vingers krommen naar de handpalm
+        return d, b, n if n.dot(krom) < 0 else -n
+    uit, achter, f = _kader(g["lowerarm" + kant], g["hand" + kant], kant)
+    knik, rol = math.radians(16), math.radians(HANDROL_L if kant == "_l" else HANDROL_R)
+    d = f * math.cos(knik) - uit * math.sin(knik)
+    b = (-uit - d * (-uit).dot(d)).normalized()
+    n = (-achter - d * (-achter).dot(d) - b * (-achter).dot(b)).normalized()
+    return d, b * math.cos(rol) + n * math.sin(rol), n * math.cos(rol) - b * math.sin(rol)
+
+
+def _vingerpunten(g, kant, top):
+    """Per vinger vijf wereldpunten: wortel, drie gewrichten, vingertop. `top` is de lengte van het laatste kootje
+    tegenover het voorlaatste, want de botten hebben geen punt op de vingertop."""
+    pols, uit = g["hand" + kant], {}
+    if "index_01" + kant in g:
+        for naam in VINGERS_L:
+            p = [g["%s_0%d%s" % (naam, i, kant)] for i in (1, 2, 3)]
+            wortel = g.get("%s_metacarpal%s" % (naam, kant)) or pols.lerp(p[0], 0.35)
+            uit[naam] = [wortel] + p + [p[2] + (p[2] - p[1]) * top]
+        return uit
+    d, b, n = _handassen(g, kant)
+    for naam, punten in (VINGERS_L if kant == "_l" else VINGERS_R).items():
+        uit[naam] = [pols + (d * v[0] + b * v[1] + n * v[2]) / 100 for v in punten]
+    return uit
 
 
 def _hand(g):
-    """Linkerhand: handpalm, vier vingers en duim. Maten (d, b, n) in cm vanaf de pols, gemeten in A_voor."""
-    d, b, n = _handassen(g, "_l", HANDROL_L)
-    pols = g["hand_l"]
-
-    def p(v):
-        return pols + (d * v[0] + b * v[1] + n * v[2]) / 100
-
+    """Linkerhand: handpalm tussen pols en knokkels, met de vingers en de duim langs hun gewrichten."""
+    d, b, n = _handassen(g, "_l")
+    pols, vingers = g["hand_l"], _vingerpunten(g, "_l", 0.95)
+    knokkels = [vingers[k][1] for k in ("index", "middle", "ring", "pinky")]
+    midden = sum(knokkels, Vector()) / 4
+    half = (knokkels[0] - knokkels[3]).length / 2
     net, ringen = Net(), []
-    for t, mid, hb, hn in ((-2.2, 0.1, 2.1, 2.1), (-1.0, 0.1, 2.65, 2.5), (0.8, 0.1, 2.95, 2.3), (3.0, -0.4, 3.5, 1.9), (6.0, -1.1, 4.1, 1.7),
-                           (8.5, -1.6, 4.3, 1.4), (9.8, -1.6, 3.7, 1.0)):
-        ringen.append([p((t, mid + hb * math.cos(h), hn * math.sin(h))) for h in _hoeken(18)])
+    for t, hb, hn in ((-0.24, 0.021, 0.021), (-0.11, 0.0265, 0.025), (0.08, 0.0295, 0.023), (0.35, 0.033, 0.019),
+                      (0.65, 0.039, 0.017), (0.88, half + 0.007, 0.0135), (1.0, half + 0.001, 0.010)):
+        m = pols.lerp(midden, t)
+        ringen.append([m + b * hb * math.cos(h) + n * hn * math.sin(h) for h in _hoeken(18)])
     net.loft(ringen, "huid")
-    vingers = (
-        ((7.0, 1.6, 0.1), (9.2, 1.9, 0.2), (14.4, 3.0, 0.3), (18.2, 3.6, -0.3), (21.0, 4.0, -1.0)),
-        ((7.0, -0.7, 0.1), (9.8, -0.9, 0.3), (15.4, -0.5, 0.4), (19.4, -0.2, -0.3), (22.4, 0.0, -1.1)),
-        ((7.0, -2.8, 0.1), (9.4, -3.2, 0.2), (14.6, -3.3, 0.2), (18.4, -3.4, -0.5), (21.2, -3.4, -1.3)),
-        ((6.0, -4.4, 0.0), (8.1, -5.1, 0.0), (12.4, -5.9, -0.1), (15.6, -6.4, -0.7), (18.1, -6.7, -1.4)),
-    )
-    for i, pad in enumerate(vingers):
-        k = (1.0, 1.02, 0.97, 0.84)[i] / 100
-        net.buis([p(v) for v in pad], [1.05 * k, 1.10 * k, 0.98 * k, 0.88 * k, 0.72 * k], "huid", 10)
-        net.bol(p(pad[4]), 0.76 * k, "huid", 10, 6)
-        net.bol(p(pad[2]), 1.06 * k, "huid", 10, 6)
-        net.bol(p(pad[1]) + n * 0.002, 1.12 * k, "huid", 10, 6)
-    net.buis([p((1.2, 1.4, -0.4)), p((3.4, 4.0, -0.7)), p((6.2, 6.1, -0.7)), p((9.2, 7.8, -0.8)), p((11.8, 9.2, -1.0))],
-             [0.017, 0.0155, 0.0120, 0.0110, 0.0080], "huid", 10)
-    net.bol(p((11.8, 9.2, -1.0)), 0.0085, "huid", 10, 6)
+    for naam, k in (("index", 1.0), ("middle", 1.02), ("ring", 0.97), ("pinky", 0.84)):
+        pad = vingers[naam]
+        net.buis(pad, [r * k / 100 for r in (1.05, 1.10, 0.98, 0.88, 0.72)], "huid", 10)
+        net.bol(pad[1] + n * 0.002, 0.0112 * k, "huid", 10, 6)
+        net.bol(pad[2], 0.0106 * k, "huid", 10, 6)
+        net.bol(pad[4], 0.0076 * k, "huid", 10, 6)
+    net.buis(vingers["thumb"], [0.0175, 0.0160, 0.0120, 0.0108, 0.0082], "huid", 10)
+    net.bol(vingers["thumb"][4], 0.0087, "huid", 10, 6)
     return versmelt(net, 0.0046, "huid", 1)
 
 
@@ -919,14 +943,22 @@ def _robotarm(g):
     net.torus(o + Vector((0.026, 0, -0.004)), (1, 0, 0), 0.054, 0.011, "roest", 20, 8)
     net.buis([o + Vector((0.050, 0, -0.004)), o + Vector((0.012, 0, -0.004))], 0.047, "staal", 20)
     for y in (-0.034, 0.0, 0.034):
-        net.buis([o + Vector((0.052, y * 0.9, 0.040)), o + Vector((0.022, y, 0.062)), o + Vector((-0.006, y, 0.060))],
-                 [0.007, 0.008, 0.007], "roest", 6)
-    net.doos(o + Vector((0.018, 0.0, 0.064)), (0.024, 0.030, 0.006), "roest")
+        net.buis([o + Vector((0.074, y * 0.8, 0.058)), o + Vector((0.046, y, 0.066)), o + Vector((0.018, y, 0.064)),
+                  o + Vector((-0.006, y, 0.060))], [0.006, 0.008, 0.008, 0.007], "roest", 6)
+    net.doos(o + Vector((0.024, 0.0, 0.066)), (0.030, 0.030, 0.006), "roest")
     net.torus(o + Vector((0.018, -0.004, 0.072)), (0, 1, 0), 0.0195, 0.0050, "koper", 12, 8, (180, 360), (1, 0, 0))
     delen.append(("LV01_robot_schouder", net, Matrix.Translation(c)))
 
     # 2. Bovenarm: gewelfd huis met lamp, een dikke stang, twee zuigers en een klemring boven de elleboog.
     assen, lang = _kader(s, e, "_r"), (e - s).length
+    # De scharnieras van de elleboog staat haaks op het vlak waarin de arm buigt.
+    schar = (e - s).normalized().cross((h - e).normalized())
+    schar = schar.normalized() if schar.length > 0.3 else assen[1]
+
+    def scharnier(kader):
+        """De scharnieras in lokale maten, met de assen van een vorkplaat (dwars, scharnier, langs)."""
+        q = Vector((schar.dot(kader[0]), schar.dot(kader[1]), 0)).normalized()
+        return q, Matrix((q.cross(Vector((0, 0, 1))), q, Vector((0, 0, 1)))).transposed()
     net = Net()
 
     def achthoek(z, rx, ry, x=0.0):
@@ -948,16 +980,18 @@ def _robotarm(g):
         net.buis([(x * 1.05, y * 1.05, 0.092), (x * 0.95, y * 0.95, onder)], 0.0042, "staal", 8)
         net.buis([(x * 1.03, y * 1.03, 0.115), (x * 0.98, y * 0.98, 0.115 + 0.38 * (onder - 0.092))], 0.0080, "koper", 10)
     net.buis([(0, 0, lang - 0.060), (0, 0, lang - 0.040)], [0.034, 0.034], "roest", 16)
-    for y in (-0.020, 0.020):
-        net.doos((0, y, lang - 0.020), (0.012, 0.0045, 0.026), "roest")  # vork rond de elleboogas
+    q, vork = scharnier(assen)
+    for t in (-0.020, 0.020):
+        net.doos(q * t + Vector((0, 0, lang - 0.020)), (0.012, 0.0045, 0.026), "roest", vork)  # vork rond de elleboogas
     delen.append(("LV01_robot_bovenarm", net, matrix(assen, s)))
 
     # 3. Onderarm: scharnierschijf op de elleboog, brede klemring, stang met zuigers, polsmanchet.
     assen, lang = _kader(e, h, "_r"), (h - e).length
     net = Net()
-    net.buis([(0, -0.028, 0), (0, 0.028, 0)], 0.0155, "staal", 16)
-    for y in (-0.031, 0.031):
-        net.buis([(0, y - 0.004, 0), (0, y + 0.004, 0)], 0.0205, "roest", 16)
+    q, _ = scharnier(assen)
+    net.buis([q * -0.028, q * 0.028], 0.0155, "staal", 16)
+    for t in (-0.031, 0.031):
+        net.buis([q * (t - 0.004), q * (t + 0.004)], 0.0205, "roest", 16)
     net.buis([(0.022, 0.008, 0.012), (0.024, 0.008, 0.050)], [0.010, 0.008], "roest", 10)
     net.buis([(0, 0, 0.0), (0, 0, lang - 0.012)], [0.0150, 0.0130], "staal", 14)
     net.buis([(0, 0, 0.044), (0, 0, 0.066)], 0.0385, "roest", 18)
@@ -969,51 +1003,53 @@ def _robotarm(g):
     net.buis([(0, 0, lang - 0.022), (0, 0, lang - 0.002)], 0.0250, "roest", 16)
     delen.append(("LV01_robot_onderarm", net, matrix(assen, e)))
 
-    # 4. Hand en vingers. Plaatsen (d, b, n) in cm vanaf de pols, gemeten in A_voor; b is de duimkant.
-    d, b, n = _handassen(g, "_r", HANDROL_R)
+    # 4. Hand: een naaf op de pols met een spaak naar elke vingerwortel.
+    d, b, n = _handassen(g, "_r")
+    vingers = _vingerpunten(g, "_r", 1.25)
     hand = (-b, -n, d)  # lokaal X naar de pinkkant, Y naar de handpalm, Z naar de vingers
-
-    def lokaal(v):
-        return Vector((-v[1], -v[2], v[0])) / 100
-
     if hand[0].cross(hand[1]).dot(hand[2]) < 0:
         raise ValueError("de assen van de robothand zijn gespiegeld")
+    mat = matrix(hand, h)
+    naar_hand = mat.inverted()
     net = Net()
     net.bol((0, 0, 0.004), 0.0165, "staal", 14, 8)
     net.buis([(0, 0, 0.006), (0, 0, 0.026)], [0.015, 0.018], "roest", 12)
-    vinger = {
-        "wijsvinger": ((8.6, 0.9, 0), (13.2, 1.0, -0.2), (17.6, 1.1, -0.9), (22.2, 1.3, -2.2)),
-        "middelvinger": ((9.6, -1.2, 0), (14.6, -1.6, -0.2), (19.2, -1.6, -1.0), (24.0, -1.3, -2.4)),
-        "ringvinger": ((9.0, -3.8, 0), (13.6, -4.7, -0.2), (18.0, -5.0, -1.0), (22.6, -4.8, -2.4)),
-        "duim": ((4.2, 3.0, 0.2), (6.8, 4.9, 0.2), (9.4, 5.6, -0.2), (12.9, 5.9, -1.0)),
-    }
-    stomp = (7.6, -5.4, 0)
-    for wortel in [v[0] for v in vinger.values()] + [stomp]:
-        begin = (1.8, wortel[1] * 0.28, 0.0)
-        net.buis([lokaal(begin), lokaal(wortel)], [0.0075, 0.0062], "roest", 10)
-        net.buis([lokaal((begin[0] + 1.2, begin[1] + 0.3 * math.copysign(1, wortel[1]), 1.0)),
-                  lokaal((wortel[0] - 0.6, wortel[1], 0.9))], 0.0026, "staal", 6)
-    net.buis([lokaal((5.6, 1.4, 0)), lokaal((5.6, -3.6, 0))], 0.0075, "roest", 10)
-    delen.append(("LV01_robot_hand", net, matrix(hand, h)))
-    for naam, punten in vinger.items():
+    wortels = {naam: naar_hand @ punten[1] for naam, punten in vingers.items()}
+    for w in wortels.values():
+        net.buis([(w.x * 0.28, w.y * 0.28, 0.016), w], [0.0075, 0.0062], "roest", 10)
+        net.buis([(w.x * 0.34, w.y * 0.34 - 0.010, 0.026), w + Vector((0, -0.009, -0.006))], 0.0026, "staal", 6)
+    dwars = [Vector((w.x, w.y, 0)) * 0.68 + Vector((0, 0, w.z * 0.68)) for w in (wortels["index"], wortels["middle"], wortels["ring"])]
+    net.buis(dwars, 0.0070, "roest", 10)
+    delen.append(("LV01_robot_hand", net, mat))
+
+    # 5. Vingers: oorsprong op het eerste vingerkootje, Z langs dat kootje, X langs de scharnieras.
+    for bot, naam in (("index", "wijsvinger"), ("middle", "middelvinger"), ("ring", "ringvinger"), ("thumb", "duim"),
+                      ("pinky", "pinkstomp")):
+        punten = vingers[bot][1:]
+        z = (punten[1] - punten[0]).normalized()
+        x = z.cross((punten[2] - punten[1]).normalized())
+        if x.length < 0.1 or bot == "pinky":
+            x = -b
+        x = (x - z * x.dot(z)).normalized()
+        mat = matrix((x, z.cross(x), z), punten[0])
+        pad = [mat.inverted() @ p for p in punten]
         net = Net()
-        nul = lokaal(punten[0])
-        pad = [lokaal(v) - nul for v in punten]
-        r = 0.0088 if naam == "duim" else 0.0085
-        for i in range(3):
-            net.buis([pad[i] + Vector((-r, 0, 0)), pad[i] + Vector((r, 0, 0))], r * 1.05, "roest", 12)
-            net.bol(pad[i], r * 1.08, "staal", 10, 6)
-            stuk = pad[i + 1] - pad[i]
-            if i < 2:
-                net.buis([pad[i], pad[i + 1]], 0.0056, "staal", 10)
-                net.buis([pad[i] + stuk * 0.62, pad[i] + stuk * 0.78], 0.0078, "roest", 10)
-            else:
-                net.buis([pad[i], pad[i] + stuk * 0.25, pad[i] + stuk * 0.8, pad[i + 1]], [0.0065, 0.0085, 0.0078, 0.0035], "koper", 10)
-        delen.append(("LV01_robot_" + naam, net, matrix(hand, h + b * punten[0][1] / 100 + d * punten[0][0] / 100 + n * punten[0][2] / 100)))
-    net = Net()
-    net.bol((0, 0, 0), 0.0090, "staal", 10, 6)
-    net.buis([(0, 0, 0), (0.002, 0, 0.012), (0.003, 0, 0.017)], [0.0060, 0.0070, 0.0045], "roest", 10)
-    delen.append(("LV01_robot_pinkstomp", net, matrix(hand, h + (d * stomp[0] + b * stomp[1]) / 100)))
+        if bot == "pinky":
+            net.bol((0, 0, 0), 0.0090, "staal", 10, 6)
+            net.buis([(0, 0, 0), (0, 0, 0.012), (0, 0, 0.017)], [0.0060, 0.0070, 0.0045], "roest", 10)
+        else:
+            r = 0.0088 if bot == "thumb" else 0.0085
+            for i in range(3):
+                net.buis([pad[i] + Vector((-r, 0, 0)), pad[i] + Vector((r, 0, 0))], r * 1.05, "roest", 12)
+                net.bol(pad[i], r * 1.08, "staal", 10, 6)
+                stuk = pad[i + 1] - pad[i]
+                if i < 2:
+                    net.buis([pad[i], pad[i + 1]], 0.0056, "staal", 10)
+                    net.buis([pad[i] + stuk * 0.52, pad[i] + stuk * 0.66], 0.0076, "roest", 10)
+                else:
+                    net.buis([pad[i], pad[i] + stuk * 0.25, pad[i] + stuk * 0.8, pad[i + 1]],
+                             [0.0065, 0.0085, 0.0078, 0.0035], "koper", 10)
+        delen.append(("LV01_robot_" + naam, net, mat))
     return delen
 
 
@@ -1067,18 +1103,31 @@ def _maak(naam, net, col, matrix=None, glad=True, scherp=35):
     return obj
 
 
-def bouw(gewrichten=None):
-    """Ruimt de collectie op en bouwt het hele ruwe model op de gegeven gewrichten. Geeft de telling per object terug."""
+def gewrichten_uit_armature(naam="Armature"):
+    """De koppen van alle botten in wereldruimte. De richting van de botten (de assen van Unreal) telt niet mee."""
+    arm = bpy.data.objects.get(naam)
+    if arm is None or arm.type != "ARMATURE":
+        raise ValueError("geen armature met de naam %s; geef gewrichten mee, bijvoorbeeld GEWRICHTEN_REFERENTIE" % naam)
+    return {bot.name: tuple(arm.matrix_world @ bot.head_local) for bot in arm.data.bones}
+
+
+def bouw(gewrichten=None, collectie=COLLECTIE):
+    """Ruimt `collectie` op en bouwt het hele ruwe model opnieuw. Geeft de telling per object terug.
+
+    Zonder gewrichten staat het model op Manny (`gewrichten_uit_armature`). In een andere collectie dan LV01_blockout
+    krijgen de objecten het achtervoegsel van die collectie, zodat de namen van het vaste model vrij blijven."""
+    if gewrichten is None:
+        gewrichten = gewrichten_uit_armature()
     doel = dict(GEWRICHTEN_REFERENTIE)
-    if gewrichten:
-        ontbreekt = [k for k in GEWRICHTEN_REFERENTIE if k not in gewrichten]
-        if ontbreekt:
-            raise ValueError("gewrichten ontbreken: " + ", ".join(ontbreekt))
-        doel.update(gewrichten)
+    ontbreekt = [k for k in GEWRICHTEN_REFERENTIE if k not in gewrichten]
+    if ontbreekt:
+        raise ValueError("gewrichten ontbreken: " + ", ".join(ontbreekt))
+    doel.update(gewrichten)
+    achter = "" if collectie == COLLECTIE else "_" + collectie.replace(COLLECTIE, "").strip("_")
     g = {k: Vector(v) for k, v in doel.items()}
     pas = Pasvorm(g)
-    col = _collectie(COLLECTIE, bpy.context.scene.collection)
-    col_rok = _collectie(COLLECTIE_ROK, col)
+    col = _collectie(collectie, bpy.context.scene.collection)
+    col_rok = _collectie(collectie + "_rok", col)
 
     romp = _romp()
     hemd = _hemd(romp)
@@ -1096,22 +1145,22 @@ def bouw(gewrichten=None):
     }
     for naam, (net, functie) in vast.items():
         organisch = naam in ("LV01_romp", "LV01_hoofd", "LV01_haar", "LV01_baard")
-        _maak(naam, net.pas(functie), col, scherp=None if organisch else 40)
-    _maak("LV01_schort_rok", _schort_rok().pas(pas.riem), col_rok, scherp=40)
-    _maak("LV01_arm_l", _arm(g), col, scherp=None)
-    _maak("LV01_hand_l", _hand(g), col, scherp=None)
+        _maak(naam + achter, net.pas(functie), col, scherp=None if organisch else 40)
+    _maak("LV01_schort_rok" + achter, _schort_rok().pas(pas.riem), col_rok, scherp=40)
+    _maak("LV01_arm_l" + achter, _arm(g), col, scherp=None)
+    _maak("LV01_hand_l" + achter, _hand(g), col, scherp=None)
     for naam, net, matrix in _robotarm(g):
-        _maak(naam, net, col, matrix)
+        _maak(naam + achter, net, col, matrix)
     begin = pas.riem(Vector((-0.142, -0.080, 1.105)))
     eind = g["upperarm_r"] + Vector((0.018, 0.012, -0.062))
-    _maak("LV01_kabel", _kabel(begin, eind, pas.romp), col)
-    return telling()
+    _maak("LV01_kabel" + achter, _kabel(begin, eind, pas.romp), col)
+    return telling(collectie)
 
 
-def telling():
+def telling(collectie=COLLECTIE):
     """Per object het aantal vlakken en het aantal open of dubbel gebruikte randen (0 is gesloten)."""
     uit, som = {}, 0
-    for obj in bpy.data.collections[COLLECTIE].all_objects:
+    for obj in bpy.data.collections[collectie].all_objects:
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         uit[obj.name] = [len(bm.faces), sum(1 for e in bm.edges if len(e.link_faces) != 2)]
@@ -1121,19 +1170,39 @@ def telling():
     return uit
 
 
-def rok(zichtbaar):
+def afstanden(collectie=COLLECTIE, armature="Armature"):
+    """Afstand in cm van gewrichten tot het oppervlak van het lichaam (positief: erbinnen).
+
+    De onderdelen worden eerst tot één volume versmolten (raster 5 mm), zodat binnenwanden niet meetellen."""
+    g = gewrichten_uit_armature(armature)
+    achter = "" if collectie == COLLECTIE else "_" + collectie.replace(COLLECTIE, "").strip("_")
+    net = Net()
+    for naam in ("romp", "hoofd", "broek", "laars_l", "laars_r", "arm_l", "hand_l"):
+        mesh = bpy.data.objects["LV01_" + naam + achter].data
+        net.voeg([v.co for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons], "huid")
+    boom = versmelt(net, 0.005, "huid", 0).bvh()
+    uit = {}
+    for bot in ("pelvis", "spine_01", "spine_02", "spine_03", "spine_04", "spine_05", "neck_01", "neck_02", "head",
+                "clavicle_l", "clavicle_r", "thigh_l", "calf_l", "foot_l", "ball_l", "upperarm_l", "lowerarm_l", "hand_l"):
+        p = Vector(g[bot])
+        plek, normaal, _, ver = boom.find_nearest(p)
+        uit[bot] = round(math.copysign(ver, (plek - p).dot(normaal)) * 100, 1)
+    return uit
+
+
+def rok(zichtbaar, collectie=COLLECTIE):
     """Toont of verbergt het rokdeel van de schort, in het venster en in de render."""
-    col = bpy.data.collections[COLLECTIE_ROK]
+    col = bpy.data.collections[collectie + "_rok"]
     col.hide_render = not zichtbaar
     col.hide_viewport = not zichtbaar
 
 
-def controle(map_uit, beelden=("A_voor", "A_achter", "A_rechts", "A_links", "S_voor", "S_rechts")):
+def controle(map_uit, beelden=("A_voor", "A_achter", "A_rechts", "A_links", "S_voor", "S_rechts"), collectie=COLLECTIE):
     """Vergelijkt het model met de referentiebeelden; het rokdeel telt alleen mee in de S-reeks."""
     import silhouet
     uit = {}
     for naam in beelden:
-        rok(naam.startswith("S"))
-        uit[naam] = silhouet.vergelijk(naam, COLLECTIE, os.path.join(map_uit, "blockout_%s.png" % naam))
-    rok(True)
+        rok(naam.startswith("S"), collectie)
+        uit[naam] = silhouet.vergelijk(naam, collectie, os.path.join(map_uit, "blockout_%s.png" % naam))
+    rok(True, collectie)
     return uit
