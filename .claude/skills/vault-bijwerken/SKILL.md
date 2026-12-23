@@ -1,0 +1,13 @@
+---
+name: vault-bijwerken
+description: Werk de projectnotities in de Obsidian-vault bij. Gebruik dit telkens als een taak af is, een PR geopend of gemerged is, er een beslissing valt of de architectuur verandert, en bij de start van een laptop-sessie als er bestanden in vault-updates/ staan.
+---
+
+# Vault bijwerken
+
+- De projectnotities staan in `C:\Users\jonas\Obsidian Vault\Obsidian Vault\Game\` (in WSL: `/mnt/c/Users/jonas/Obsidian Vault/Obsidian Vault/Game/`): de hub `Robot Roguelite.md`, `Beslissingen.md` en `Logboek.md` in de map zelf, `Techniek/Architectuur.md`, en de submappen Ontwerp, Techniek, Roadmap, Open vragen, Werkwijze en Overzichten, met properties `type`, `project`, `status`, `repo`, `bijgewerkt`. (Nagekeken op 16 dec 2026: de map `Projecten\Robot Roguelite\` die hier eerst stond, heeft nooit bestaan.)
+- Werk de vault bij in dezelfde sessie, zonder het te vragen, telkens als: een taak af is, een PR geopend of gemerged is, er een beslissing valt, of de architectuur verandert. Dit is Jonas' vaste opdracht om op te slaan; je hoeft niet per keer toestemming te vragen. Concreet: een ingang in `Logboek.md`, een ingang in `Beslissingen.md` als er iets beslist is, de status en open punten in de hub, en `Techniek/Architectuur.md` bij een structurele wijziging. Zet `bijgewerkt` in de properties op vandaag.
+- Gebruik daarvoor claude-obsidian waar het kan (`/claude-obsidian:save` voor een beslissing of inzicht, `/claude-obsidian:wiki-ingest` voor bronnen en onderzoek, `/claude-obsidian:wiki-query` om eerst te kijken wat de vault al weet). Op gewoon Windows kan claude-obsidian alleen lezen; schrijven vraagt WSL. Kan het niet schrijven, schrijf dan rechtstreeks Markdown volgens obsidian-skills. Tot 16 dec 2026 waren `obsidian`, `claude-obsidian` en `skill-creator` voor dit project niet geïnstalleerd, hoewel ze in `.claude/settings.json` stonden; alle vault-updates tot dan zijn rechtstreeks geschreven. Ze zijn die dag geïnstalleerd. Kijk met `claude plugin list --json` als een skill ontbreekt. Zie [`docs/audit-2026-12-16.md`](docs/audit-2026-12-16.md).
+- Bereik je de vault niet (cloud-sessie, ander toestel), schrijf de update dan als `vault-updates/JJJJ-MM-DD-<onderwerp>.md` in de repo en commit hem mee. De eerstvolgende sessie op Jonas' laptop verwerkt alles in `vault-updates/` in de vault en verwijdert die bestanden daarna.
+- Schrijf alleen in de projectmap van dit project. Raak `.obsidian/` en Jonas' andere notities niet aan. Heeft Jonas een notitie zelf aangepast, vul dan aan en overschrijf zijn tekst niet.
+- Draai `/claude-obsidian:wiki-lint` op de projectmap bij elke mijlpaal (of minstens om de paar weken) en herstel dode links en wezen in de projectmap.
