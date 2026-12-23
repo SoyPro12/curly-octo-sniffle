@@ -807,8 +807,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAF
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {
 	// Drie keer dezelfde aanval: op UAF, op een Animation Blueprint die hetzelfde doet als de anim tree (blend space en
-	// montageslot), en op het personage van de game, dat daarbovenop een Control Rig voor voet-IK heeft. Die voet-IK staat
-	// tijdens een aanval uit via de curve DisableFootIK in de montage, dus op vol gewicht moet ook dat personage gelijk zijn.
+	// montageslot), en op het personage van de game, dat Motion Matching speelt met voet-IK (Foot Placement en Leg IK)
+	// erachter. Die voet-IK staat tijdens een aanval uit via de curve DisableFootIK in de montage, dus op vol gewicht moet
+	// ook dat personage gelijk zijn.
 	TArray<FAttackFrame> UAFFrames;
 	TArray<FAttackFrame> ComparisonFrames;
 	TArray<FAttackFrame> GameFrames;
@@ -862,8 +863,10 @@ bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Tijdens de aanval staat het bekken waar het bij het personage van de game staat"), Game.Pelvis < 1.0);
 	TestTrue(TEXT("Tijdens de aanval staat de voet waar hij bij het personage van de game staat"), Game.Foot < 1.0);
 
-	// Buiten een aanval werkt de voet-IK wel: ze zet de voeten op de grond en laat daarvoor het bekken zakken. Het
-	// vergelijkingspersonage doet hetzelfde zonder voet-IK.
+	// Buiten een aanval werkt de voet-IK wel. Tot de speler Motion Matching kreeg, liet de Control Rig van ABP_Unarmed het
+	// bekken in rust 3 cm zakken; nu zetten Foot Placement en Leg IK de voeten neer, op een andere stilstaande animatie
+	// (die van GASP). Het verschil met het vergelijkingspersonage (zonder voet-IK) wordt gemeld; het personage van de game
+	// moet rechtop blijven staan, want Foot Placement mag het bekken ver verplaatsen (MaxOffset 250 cm, zoals in GASP).
 	FVector GamePelvisAtRest;
 	FVector ComparisonPelvisAtRest;
 	if (!MeasurePelvisAtRest(*this, PlayerCharacterClassPath, GamePelvisAtRest) || !MeasurePelvisAtRest(*this, UAFComparisonCharacterClassPath, ComparisonPelvisAtRest))
@@ -871,9 +874,9 @@ bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const double PelvisDropAtRest = ComparisonPelvisAtRest.Z - GamePelvisAtRest.Z;
-	AddInfo(FString::Printf(TEXT("In rust staat het bekken met ABP_Unarmed %.2f cm lager dan bij het vergelijkingspersonage (%.2f tegenover %.2f cm)."),
+	AddInfo(FString::Printf(TEXT("In rust staat het bekken van het personage van de game %.2f cm lager dan bij het vergelijkingspersonage (%.2f tegenover %.2f cm)."),
 		PelvisDropAtRest, GamePelvisAtRest.Z, ComparisonPelvisAtRest.Z));
-	TestTrue(TEXT("In rust laat de voet-IK van ABP_Unarmed het bekken minstens 2 cm zakken"), PelvisDropAtRest >= 2.0);
+	TestTrue(TEXT("In rust staat het personage van de game rechtop (bekken minder dan 5 cm van het vergelijkingspersonage)"), FMath::Abs(PelvisDropAtRest) < 5.0);
 
 	return true;
 }

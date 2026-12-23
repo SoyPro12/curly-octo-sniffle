@@ -14,9 +14,13 @@ public class RobotRogueliteTests : ModuleRules
 			"Engine",
 			"EngineSettings",
 			"EnhancedInput",
+			"ImageCore",
 			"InputCore",
 			"MotionWarping",
+			"PoseSearch",
 			"RobotRoguelite",
+			"RenderCore",
+			"RHI",
 			"RobotRogueliteUAFProef",
 			"UAF",
 			"UMG"

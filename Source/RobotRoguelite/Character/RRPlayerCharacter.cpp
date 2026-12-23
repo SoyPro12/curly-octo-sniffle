@@ -27,8 +27,12 @@ ARRPlayerCharacter::ARRPlayerCharacter()
 	Movement->RotationRate = FRotator(0.0, 500.0, 0.0);
 	Movement->JumpZVelocity = 500.f;
 	Movement->AirControl = 0.35f;
+	// Snelheid, versnelling, remmen en wrijving zijn die van GASP (rennen), zodat de capsule beweegt zoals de
+	// Motion Matching-animaties: MaxAcceleration 800, GroundFriction 5, en zonder input remmen met 2000.
 	Movement->MaxWalkSpeed = 500.f;
 	Movement->MinAnalogWalkSpeed = 20.f;
+	Movement->MaxAcceleration = 800.f;
+	Movement->GroundFriction = 5.f;
 	Movement->BrakingDecelerationWalking = 2000.f;
 	Movement->BrakingDecelerationFalling = 1500.f;
 

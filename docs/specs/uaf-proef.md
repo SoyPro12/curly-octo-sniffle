@@ -67,7 +67,7 @@ Wat de vergelijking oplevert:
 | Bekken | 0,00 cm | 3,00 cm |
 | Voet | 0,00 cm | tot 42 cm |
 
-Sinds fase 2 (16 dec 2026) staat de voet-IK van `ABP_Unarmed` uit tijdens een aanval, via de curve `DisableFootIK` in de aanvalsmontages. Het verschil in bekken en voet met het personage van de game is tijdens een aanval daardoor 0,00 cm geworden; de 3,00 cm en 42 cm in de tabel zijn de meting van de proef zelf, van voor die wijziging. In rust staat het bekken met `ABP_Unarmed` nog 3 cm lager.
+Sinds fase 2 (16 dec 2026) staat de voet-IK van `ABP_Unarmed` uit tijdens een aanval, via de curve `DisableFootIK` in de aanvalsmontages. Het verschil in bekken en voet met het personage van de game is tijdens een aanval daardoor 0,00 cm geworden; de 3,00 cm en 42 cm in de tabel zijn de meting van de proef zelf, van voor die wijziging. In rust staat het bekken met `ABP_Unarmed` nog 3 cm lager. Sinds 18 dec 2026 speelt het personage van de game Motion Matching (`ABP_PlayerMotionMatching`, met Foot Placement en Leg IK in plaats van deze Control Rig); tijdens een aanval blijft het verschil 0,00 cm, in rust staat het bekken 1,52 cm lager (zie [`gasp-motion-matching.md`](gasp-motion-matching.md#tests)).
 
 Het root-bot van het UAF-personage blijft onder de capsule: de root motion zit niet dubbel in de houding.
 
