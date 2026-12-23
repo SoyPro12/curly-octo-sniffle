@@ -26,9 +26,10 @@ De oude man van karaktersheet [Level 1 · A](../referenties/game-references/Robo
 | Zeven aanzichten met schort, ontspannen houding | Voor, achter, links, rechts, twee schuin, boven | [`Robotarm-L01/AssetHub/`](../referenties/game-references/Robotarm-L01/AssetHub/) |
 | Vier aanzichten zonder schort, A-pose (nieuw, 23 dec) | Voor, achter, links, rechts | [`Robotarm-L01/AssetHub-LV01-ZonderSchort/`](../referenties/game-references/Robotarm-L01/AssetHub-LV01-ZonderSchort/) |
 | Vier grotere beelden (nieuw, 23 dec, na de vragen) | Voor, rechterprofiel, achter en een close-up van het gezicht van voren | [`Robotarm-L01/LV01-groot/`](../referenties/game-references/Robotarm-L01/LV01-groot/) |
+| Twee kale portretten (nieuw, 23 dec, na de eerste beelden van het hoofd) | Voor en rechterprofiel van dichtbij, zonder haar, baard of wenkbrauwen. De hoofdbron voor schedel, kaak, kin, lippen en wenkbrauwboog | Nog niet in de repo (afbeeldingen gaan via LFS en dat kan alleen vanaf de desktop of laptop). Op de desktop: `C:\Users\Gebruiker\Claude projects\LV01-personage\referenties\groot\LV01-kaal-voor.png` en `LV01-kaal-zij.png` |
 | Ontwerpnotities | Leeftijd, bouw, arm, kleding | [`Robotarm-L01/README.md`](../referenties/game-references/Robotarm-L01/README.md) |
 
-Alle beelden zijn 1024 bij 1536 pixels. Dat volstaat voor vorm en verhoudingen. De close-up van 23 dec toont het gezicht van voren op ongeveer 600 pixels breed, met de rimpels, de vlekken, de baard en de kabels in de hals. Een close-up van opzij is er niet; het profiel komt uit de zijaanzichten van het hele lichaam.
+Alle beelden zijn 1024 bij 1536 pixels. Dat volstaat voor vorm en verhoudingen. De close-up van 23 dec toont het gezicht van voren op ongeveer 600 pixels breed, met de rimpels, de vlekken, de baard en de kabels in de hals. Een close-up van opzij ontbrak eerst; sinds de twee kale portretten van 23 dec is die er wel. Waar de kale portretten de oudere beelden tegenspreken (het voorhoofd wijkt in het kale profiel duidelijk naar achteren), winnen de kale portretten.
 
 Waar de twee reeksen elkaar tegenspreken:
 
@@ -135,7 +136,7 @@ Bijgewerkt op 23 dec 2026.
 |---|---|---|
 | 0 | Klaar. Manny's skelet (89 botten van `SKM_Manny_Simple`) staat in Blender en gaat ongewijzigd terug naar Unreal: grootste afwijking 0,000153 cm en 0,000308 graden. | Verslag: [`personage-lv01-taak0.md`](personage-lv01-taak0.md). Scripts: `Tools/Blender/manny_rondreis.py`, `Tools/EditorScripts/manny_*.py` |
 | 1 | Klaar, poort 1 gehaald. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
-| 2 | Bezig. Hoofd, eerste ronde: één gesloten mesh van 571.620 vierhoeken met aparte oogbollen, maten binnen enkele millimeters van de tekening. De gelijkenis is nog onvoldoende (ogen te vlak en te open, voorhoofd wijkt te snel terug, wangen te glad). Tweede ronde loopt. | `Tools/Blender/lv01/hoofd.py` |
+| 2 | Bezig. Hoofd, eerste ronde: één gesloten mesh van 571.620 vierhoeken met aparte oogbollen, maten binnen enkele millimeters van de tekening. Na twee rondes kloppen de maten op enkele millimeters, maar Jonas vond de gelijkenis onvoldoende (kaak, kin, wenkbrauwen). Derde ronde loopt, nu tegen de twee kale portretten, met de omtrek van voren en in profiel als meting. | `Tools/Blender/lv01/hoofd.py` |
 
 ### Gereedschap in Blender
 
@@ -240,6 +241,7 @@ Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooi
 - Er zijn vier grotere beelden bijgekomen (voor, zij, achter, gezicht).
 - De MetaHuman-plugin mag op de desktop.
 - Het skelet is dat van Manny, met exacte verhoudingen (weg A). Poort 1 toont het ruwe model naast de referentie; zijn de schouders daar te breed, dan sturen we bij.
+- Over het hoofd na twee rondes van Opus: eerst meer gelijkenis voor er iets anders gebeurt. "De kaaklijn moet steviger en mannelijker zijn evenals zijn kin die zou ook stevig en puntiger moeten zijn. De wenkbrauwen moet je ook eens bekijken."
 - Na poort 1: Manny's schouders blijven, ook al zijn ze 3,3 cm per kant breder en 3,4 cm lager dan in de tekening. De schouders versmallen (weg B) is van tafel.
 
 ## Open vragen
