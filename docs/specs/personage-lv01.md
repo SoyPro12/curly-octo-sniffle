@@ -168,6 +168,8 @@ Niet in dit deel: de batterij aan de riem, de slang naar de schouder en de nekka
 
 Ook overgenomen uit de skill, voor de arm en voor het hoofd: een verse agent die geen eerdere ronde zag, krijgt alleen twee beelden naast elkaar (de referentie en onze render, zonder te weten welke van ons is) en noemt de drie dingen die het zwakkere beeld verraden. Twee juryleden per ronde, afzonderlijk gestart. De regel voor geslaagd ligt vooraf vast in `Tools/Blender/lv01/robotarm/SCORE.md`. Geslaagd betekent klaar om aan Jonas te tonen, niet goedgekeurd.
 
+Uitslag ronde 3 (23 dec 2026): niet geslaagd. Beide juryleden zeggen "zou familie kunnen zijn" en geven de gelijkenis 5 en 6. De buitenomtrek klopt (jurylid 2 geeft die een 9); de oogkassen krijgen van beiden een 3, en ook de wangen, de neuspunt en de mond wijken af. Kaak en kin halen 4 en 6, de wenkbrauwboog 4 en 6. De scheefstand die beiden in het voorblad zagen, zit in de camera van het paneel: in de mesh staan ogen en oren links en rechts even hoog. Rapporten en tabel: [`Tools/Blender/lv01/keuring-hoofd/`](../../Tools/Blender/lv01/keuring-hoofd/ronde3-uitslag.md). Ronde 4 neemt hun verschillen als opdracht en krijgt nieuwe juryleden.
+
 ### Poort 1: het ruwe model op Manny's skelet
 
 Overlap met de A-pose-beelden zonder schort (1 is volledig):

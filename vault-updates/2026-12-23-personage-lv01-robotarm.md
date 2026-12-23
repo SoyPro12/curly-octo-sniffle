@@ -39,3 +39,11 @@ Voor [[Architectuur]] of een nieuwe notitie `Techniek/Personage LV 01`:
 - Status personage LV 01: taak 2 (hoofd) en taak 4 (robotarm) lopen naast elkaar.
 - Open: de batterij, de slang naar de schouder en de nekkabels wachten op het lichaam en de riem.
 - Open: de twee kale portretten staan nog niet in de repo (Git LFS kan niet vanuit de cloud).
+
+## Nagekomen: blinde keuring van het hoofd, ronde 3
+
+Voor [[Logboek]]:
+
+- 23 dec 2026, avond. De derde ronde van het hoofd (kaak, kin, wenkbrauwboog tegen de kale portretten) is nagemeten en blind gekeurd door twee verse juryleden. Niet geslaagd: beiden zeggen "zou familie kunnen zijn", gelijkenis 5 en 6. De omtrek klopt, de oogkassen (3 en 3), wangen, neuspunt en mond niet. Ronde 4 loopt met hun verschillen als opdracht.
+- Les: een omtrek die op de millimeter klopt, maakt nog geen gelijkenis. De juryleden lazen het gezicht af aan de oogkassen en de mond, en die zaten in geen enkele meting.
+- Les: het voorpaneel was met een camera gemaakt die ongeveer 4 graden gekanteld stond. Beide juryleden zagen het, de metingen niet.
