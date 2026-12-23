@@ -37,6 +37,7 @@ compile_commands.json
 
 # archify: werkmappen van een diagrambouw (het resultaat staat in docs/diagrammen/)
 .archify/
+*.delivery.json
 
 # Diversen
 .DS_Store

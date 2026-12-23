@@ -314,6 +314,33 @@ Counter terwijl de vijand al uitvalt (`RealCounterDuringLunge`; het raakvenster 
 
 De eerste run van deze ronde was rood op het middelste geval: de vijand schoof na de druk nog 15,7 cm door (6,0 en 7,8 cm in de andere twee) en de speler bleef op 93,4 cm steken. Sinds `HandleCountered` de snelheid van de vijand op nul zet, is dat 0,0 cm. Hoe het abrupte stoppen oogt, is niet bekeken.
 
+### Bekeken in Play in Editor
+
+Op 23 dec 2026, na alle bouwrondes, met `Tools/EditorScripts/fase4_kijken.py`. Het script start de editor, speelt het level, zet de speler op de begane grond op 6 meter van de vijanden, wacht op een aankondiging, laat de eerste aanval landen, countert de tweede en bewaart schermafdrukken. Niemand speelt: de speler staat stil. Twee runs, elk ongeveer 55 s van start tot afsluiten, 47 en 54 beelden per seconde op de laptop.
+
+![De waarschuwing boven de vijand die aankondigt](fase-4-waarschuwing.png)
+
+![De eerste aanval landt](fase-4-treffer.png)
+
+![De counter](fase-4-counter.png)
+
+![De waarschuwing blijft staan terwijl de vijand uitvalt](fase-4-uitval.png)
+
+Wat het liet zien:
+
+- De drie vijanden staan op de vloer, zijn rood, komen op de speler af en cirkelen.
+- Er kondigt telkens één vijand aan. De waarschuwing (`WBP_AttackWarning`) staat boven zijn hoofd: een oranje vlak met een wit uitroepteken.
+- De eerste aanval landde 1,26 en 1,34 s na het begin van de waarschuwing (de test meet 1,350 s bij vaste frames), en de waarschuwing verdween in hetzelfde frame. De speler ging van 100 naar 90 levenspunten.
+- De counter op de tweede aankondiging brak de aanval af; die vijand ging van 100 naar 70.
+- De volgende vijand kondigde 0,2 tot 0,3 s na de treffer al aan. Met drie vijanden en één token komt er ongeveer elke anderhalve seconde een aanval; `MinTimeBetweenGrants` en `HolderCooldown` op de GameMode zijn de knoppen.
+
+Wat opviel en niet opgelost is:
+
+- **Een vijand kan het beeld vullen.** De vijand negeert het camerakanaal (anders trok hij de camera naar voren), dus een vijand die tussen de camera en de speler doorloopt, staat groot in beeld. Zie de schermafdruk van de counter.
+- **De editor zit op de laptop boven zijn videogeheugen.** Tijdens het spelen meldde de viewport "Video memory has been exhausted" (ongeveer 200 MB boven het budget); het log noemt 3,5 tot 4,3 GB in gebruik tegen een budget van 3,3 GB. Dat is de editor met al zijn plugins, niet het level. Of het ook zonder editor speelt, is niet gemeten.
+- De rode tekst in de schermafdrukken is die melding van de engine.
+- Niet bekeken: beweging. Een schermafdruk toont niet hoe het cirkelen, het abrupte stoppen na een counter of de snelle draai ogen. Dat blijft voor Jonas.
+
 ### Taak 7: vroeg draaien bij een doelwissel
 
 Stap 1 uit [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md#1-vroeg-draaien-in-plaats-van-over-de-hele-slag): in `setup_attack_montage` van `fase2_assets.py` krijgt elke aanval een `warp_rotation_time_multiplier`, zo dat de draai klaar is aan het einde van de aanloop, en een `warp_max_rotation_rate` als vangnet.
@@ -375,7 +402,7 @@ Niet vastgepind na taak 6 en 7: waar de drie vijanden in het level staan en of z
 
 Niet vastgepind na taak 4: het wissen van de countertimer in `EndPlay`, een countermontage met afspeelsnelheid nul, een aanvaller die midden in de counter vernietigd wordt, en het verversen van de botten tijdens een counter (dezelfde code als bij de aanval).
 
-Niet vastgepind na taak 3: dat het brein voor de beweging tikt (het scheelt hoogstens één frame), dat `RandomSeed` 0 elke vijand een eigen zaadje geeft, `SetTickMode(Enabled)` op de waarschuwing, en hoe de widget er op het scherm uitziet (de tests kijken naar de zichtbaarheid van het component). Een vijand tussen twee buren keert niet om en kan even stilvallen; dat geval heeft een rekentest, geen scenario met drie vijanden.
+Niet vastgepind na taak 3: dat het brein voor de beweging tikt (het scheelt hoogstens één frame), dat `RandomSeed` 0 elke vijand een eigen zaadje geeft, `SetTickMode(Enabled)` op de waarschuwing, en hoe de widget er op het scherm uitziet (de tests kijken naar de zichtbaarheid van het component; `fase4_kijken.py` heeft het daarna in beeld gebracht, zie [Bekeken in Play in Editor](#bekeken-in-play-in-editor)). Een vijand tussen twee buren keert niet om en kan even stilvallen; dat geval heeft een rekentest, geen scenario met drie vijanden.
 
 Niet vastgepind na taak 2: dat de instellingen van de GameMode aankomen voor `BeginPlay` van de actors (de testwereld speelt dan al; in de engine-bron nagekeken: `StartPlay` loopt voor de actors beginnen), en dat de echte `BP_ThirdPersonGameMode` bij `ARRGameMode` uitkomt (taak 6 pint dat vast).
 

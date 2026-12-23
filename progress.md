@@ -231,4 +231,12 @@
 - Door `ue-cpp-builder`: het countervenster sluit niet meer als het raakvenster opent, maar bij de eerste treffer of als het raakvenster sluit zonder treffer. De waarschuwing staat van op de ring nu 1,350 s (was 0,883 s) en verdwijnt in het frame van de treffer.
 - De nieuwe test `RealCounterDuringLunge` was eerst rood: een vijand die midden in zijn uitval gecounterd werd, schoof nog 15,7 cm door en de speler bleef op 93,4 cm steken. `HandleCountered` zet zijn snelheid nu op nul. 237 groen.
 - Review: akkoord na kleine punten, eigen run 237 groen. Verwerkt: twee commentaren over de capsule (de speler heeft in de Blueprint een straal van 35 cm, de vijand 42) en een waarschuwing bij de grens van de test.
-- **Hervatten na een onderbreking:** `fase4_kijken.py` (een blik in Play in Editor), dan afronden: eindrun, diagram, vault, commit, eindrapport.
+
+## 23 dec 2026 – fase 4 afgerond
+
+- `Tools/EditorScripts/fase4_kijken.py`: start de editor, speelt het level in Play in Editor, laat een aanval landen, countert de volgende en bewaart schermafdrukken. Twee runs van 55 s. Te zien: de waarschuwing boven het juiste hoofd, rode vijanden op de vloer, een treffer (100 naar 90) en een counter (vijand van 100 naar 70). Opgevallen: een vijand die voor de camera loopt, vult het beeld, en de editor zit op de laptop boven zijn videogeheugen. Vier schermafdrukken staan in `docs/specs/`.
+- Eindrun zonder filter: build geslaagd, `Geslaagd: 237, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 29,30 s`.
+- Architectuurdiagram opnieuw gebouwd met archify (`docs/diagrammen/architectuur.json` en `.html`): alle controles geslaagd, acht kruisende lijnen.
+- Vault bijgewerkt: logboek, vijf beslissingen, `Fase 04 - Vijanden` (status klaar, met drie schermafdrukken), vijf nieuwe open vragen, Combatlogica, Architectuur, het canvas, Unreal-tooling, Subagents, UAF-proef en de hub. De tien bestanden in `vault-updates/` waren al verwerkt en zijn uit de repo gehaald. Een kopie van de vaultmap van voor 22 dec staat in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-22`.
+- Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en spelen. Hoe het beweegt, heeft niemand gezien.
+- **Hierna:** Jonas speelt het in de editor. Open: de vijf vragen in de spec, en de branch `claude/lv01-tripo-speler`.

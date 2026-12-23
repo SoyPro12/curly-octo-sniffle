@@ -138,7 +138,7 @@ Wat de rondes lieten zien:
 - **De builder veranderde een instelling van Jonas' editor** om Play in Editor te kunnen meten ("Use Less CPU when in Background") en kon ze eerst niet terugzetten. Wie een instelling buiten het project verandert, zet ze in dezelfde beurt terug en meldt het.
 - **De gebruikslimiet onderbrak het werk één keer.** Omdat de stand en de volgende stap in `progress.md` stonden en elke afgeronde taak gecommit was, ging er niets verloren. Een builder of reviewer verbruikt per beurt ruwweg 0,2 tot 0,35 miljoen tokens, de Blueprint-builder met al zijn editorwerk meer.
 
-## Fase 4: zeven taken, en de editor bleef dicht
+## Fase 4: zeven taken, zonder iemand aan de editor
 
 Op 22 en 23 dec 2026 is roadmapfase 4 zo gebouwd ([`specs/fase-4-vijanden.md`](specs/fase-4-vijanden.md)). De spec kwam uit een cloudsessie; de bouw liep op de laptop.
 
@@ -155,7 +155,7 @@ Op 22 en 23 dec 2026 is roadmapfase 4 zo gebouwd ([`specs/fase-4-vijanden.md`](s
 Wat de rondes lieten zien:
 
 - **De reviewer vond in elke ronde iets wat de builder miste.** Bij taak 5 vond hij iets wat geen van beide runs alleen kon tonen: de tests van taak 4 waren groen voor de assets bestonden, en rood erna. Wie een asset wijzigt waar een testscène op steunt, draait daarna alle tests opnieuw.
-- **`ue-blueprint-builder` was niet nodig.** Alle assets kwamen uit `fase4_assets.py`, zonder editorvenster. Ook de widget: UE 5.9 heeft daarvoor `WidgetBlueprintEditorSubsystem`. De keerzijde is dat niemand het resultaat in beeld gezien heeft voor Jonas het speelt.
+- **`ue-blueprint-builder` was niet nodig.** Alle assets kwamen uit `fase4_assets.py`, zonder editorvenster. Ook de widget: UE 5.9 heeft daarvoor `WidgetBlueprintEditorSubsystem`. De keerzijde is dat niemand het resultaat in beeld ziet. Daarom kwam er aan het einde `fase4_kijken.py`: het start de editor, speelt het level zonder speler en bewaart schermafdrukken. In 55 s was te zien dat de widget boven het juiste hoofd staat, dat de vijanden rood zijn en op de vloer staan, en dat een vijand het beeld kan vullen als hij voor de camera loopt.
 - **Eerst verkennen spaart editorrondes.** Eén run zonder venster las wat het assetscript moest weten (toetsen, materialen, het level, wat Python van de nieuwe klassen ziet). Daaruit bleek dat het testlevel niet vlak is en dat de spec dat fout aannam. Het echte script liep daarna in één keer.
 - **Mutanten achter een schakelaar.** De builders zetten tientallen tijdelijke mutaties achter een omgevingsvariabele, bouwden één keer en draaiden elke mutant apart. Dat spaart builds van minuten. De reviewer keek telkens na dat er niets van achterbleef.
 - **Reviewpunten en de volgende taak niet mengen.** De punten gingen terug naar dezelfde builder en werden gecommit voor de volgende taak begon. Eén uitzondering: de test van taak 7 is in dezelfde beurt geschreven als de tests van taak 6, omdat beide alleen testcode op de echte assets zijn.

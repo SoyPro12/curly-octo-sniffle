@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Robot Roguelite: systemen na fase 2",
+    "title": "Robot Roguelite: systemen na fase 4",
     "output": "docs/diagrammen/architectuur.html",
     "quality_profile": "showcase",
     "locale": "nl",
@@ -43,19 +43,19 @@
       "id": "personage",
       "type": "backend",
       "label": "Spelerspersonage",
-      "sublabel": "ARRPlayerCharacter"
+      "sublabel": "ARRPlayerCharacter, ook doelwit"
     },
     {
       "id": "combat",
       "type": "backend",
       "label": "Combat Component",
-      "sublabel": "combo, input buffer, raakvensters"
+      "sublabel": "combo, buffer, treffers, counter"
     },
     {
       "id": "doelselectie",
       "type": "backend",
       "label": "Doelselectie",
-      "sublabel": "dichtste doelwit, warp-punt"
+      "sublabel": "stick, hoek, afstand, zicht"
     },
     {
       "id": "movesets",
@@ -73,13 +73,13 @@
       "id": "doelwit",
       "type": "backend",
       "label": "Doelwit",
-      "sublabel": "IRRCombatTarget: trainingspop"
+      "sublabel": "pop, speler, vijand; teams"
     },
     {
       "id": "levenspunten",
       "type": "backend",
       "label": "Levenspunten",
-      "sublabel": "schade, hitrichting"
+      "sublabel": "schade, reactie, nederlaag"
     },
     {
       "id": "uafproef",
@@ -96,14 +96,20 @@
     {
       "id": "vijandai",
       "type": "backend",
-      "label": "Vijand-AI",
-      "sublabel": "fase 4: cirkelen, aanvallen"
+      "label": "Vijand en brein",
+      "sublabel": "nadert, cirkelt, valt aan"
     },
     {
       "id": "aanvalsmanager",
       "type": "backend",
       "label": "Aanvalsmanager",
-      "sublabel": "fase 4: attack tokens"
+      "sublabel": "tokens: wie mag aanvallen"
+    },
+    {
+      "id": "waarschuwing",
+      "type": "frontend",
+      "label": "Waarschuwing",
+      "sublabel": "widget boven de vijand"
     },
     {
       "id": "wavemanager",
@@ -139,7 +145,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Gebouwd en getest (fase 1 en 2)",
+      "label": "Gebouwd en getest (fase 1 tot 4)",
       "wraps": [
         "input",
         "personage",
@@ -148,7 +154,10 @@
         "movesets",
         "animatie",
         "doelwit",
-        "levenspunten"
+        "levenspunten",
+        "vijandai",
+        "aanvalsmanager",
+        "waarschuwing"
       ]
     }
   ],
@@ -164,14 +173,14 @@
       "id": "c-input-personage",
       "from": "input",
       "to": "personage",
-      "label": "IA_Attack, bewegen",
+      "label": "aanval, counter, bewegen",
       "variant": "emphasis"
     },
     {
       "id": "c-personage-combat",
       "from": "personage",
       "to": "combat",
-      "label": "RequestAttack",
+      "label": "RequestAttack, TryCounter",
       "variant": "emphasis"
     },
     {
@@ -230,7 +239,7 @@
       "id": "c-vijand-combat",
       "from": "vijandai",
       "to": "combat",
-      "label": "AI-acties"
+      "label": "TryAttack, countervenster"
     },
     {
       "id": "c-kloon-combat",
@@ -242,7 +251,7 @@
       "id": "c-vijand-tokens",
       "from": "vijandai",
       "to": "aanvalsmanager",
-      "label": "vraag token"
+      "label": "vraag token, geef terug"
     },
     {
       "id": "c-wave-vijand",
@@ -274,15 +283,21 @@
       "to": "savegame",
       "label": "na eindbaas",
       "variant": "dashed"
+    },
+    {
+      "id": "c-combat-waarschuwing",
+      "from": "combat",
+      "to": "waarschuwing",
+      "label": "countervenster open"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Gebouwd (fase 1 en 2)",
+      "title": "Gebouwd (fase 1 tot 4)",
       "items": [
-        "Combo van drie slagen met input buffer en hitdetectie",
-        "Aanvallen als data in een moveset; 78 Automation Tests"
+        "Combo, doelkeuze met de stick, vijanden die om beurten aanvallen, counter op de waarschuwing",
+        "Aanvallen als data in een moveset; 237 Automation Tests"
       ]
     },
     {
@@ -295,9 +310,9 @@
     },
     {
       "dot": "amber",
-      "title": "Gepland (fase 3 tot 10)",
+      "title": "Gepland (fase 5 tot 10)",
       "items": [
-        "Fase 3: doelselectie met een score op hoek en afstand; fase 4: vijanden en tokens",
+        "Fase 5: ontwijken, stun, combo-teller en takedowns",
         "Daarna golven, upgrades, robotonderdelen, klonen en SaveGame"
       ]
     }

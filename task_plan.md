@@ -15,7 +15,9 @@ Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de gi
 7. [x] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.
 8. [x] **Taak 6, C++** – tests op de echte assets, review, commit.
 9. [x] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
-10. [ ] **Afronden** – volledige build en testrun, projectomschrijving, architectuurdiagram, PR, vault.
+10. [x] **Na de review van taak 6** – het countervenster blijft open tot de treffer (`ue-cpp-builder`), review, commit.
+11. [x] **Kijken** – `fase4_kijken.py` speelt het level in de editor en bewaart schermafdrukken.
+12. [x] **Afronden** – volledige build en testrun (237 groen), projectomschrijving, architectuurdiagram, vault. De PR en de merge doet de cloudthread.
 
 Branch: `claude/project-thread-xk9rhf`, vertrokken van `claude/project-thread-syb6p4` (`cdcac16`, de spec; die vertrok van `main` na PR 30 en PR 31, `8f3673b`). De sessie op de laptop mag alleen naar `xk9rhf` pushen.
 
