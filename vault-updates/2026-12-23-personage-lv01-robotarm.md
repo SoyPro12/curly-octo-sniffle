@@ -83,3 +83,15 @@ Lessen voor `Techniek/Personage LV 01`:
 - Vijf bouwers maken vijf soorten roest. Meet metaalwaarde en ruwheid per materiaal en trek ze gelijk voor je de belichting beoordeelt.
 - Een gewricht reken je na per schil rond het draaipunt: een punt van het bewegende deel blijft op dezelfde afstand, dus alleen hoeken op dezelfde afstand kunnen botsen. Dat gaf meteen het profiel waarbinnen de onderarm moest blijven.
 - Leg de camera van een jurybeeld op de referentie vast (afstand en kanteling) voor je rendert. Een render van dichterbij maakt een gezicht breder dan het is.
+
+## Nagekomen (24 dec): de arm faalt de blinde keuring, MetaHuman-proef gelukt
+
+Voor [[Logboek]]:
+
+- 24 dec 2026, 00:15. De robotarm is blind gekeurd naast de karaktersheet: 5 tegen 8, niet geslaagd. Beide juryleden noemen dezelfde drie punten: één koker in plaats van een bundel buizen, een hand van vierkante blokjes, een kleine dichte kooi met een te groot lampje. De gewrichten scoren gelijk met de sheet. Het maatbestand is herzien (v4) en vier Opus-bouwers bouwen de tweede ronde.
+- 23 dec 2026, 23:55. De MetaHuman-proef met het hoofd van ronde 4 is gelukt, in een eigen proefproject op de desktop. De grote vorm komt over (94 procent van het gezicht binnen 1 mm), de oren worden te klein (4,8 in plaats van 6,7 cm) en alle rimpels, de wallen en de overhangende ooglidplooi verdwijnen: dezelfde man, gladder en jonger. Het MetaHuman-hoofd heeft 24.049 punten; fijn detail moet uit een normal map van ons eigen hoofd komen. Huid, rig en animatie zijn niet getest.
+
+Lessen voor `Techniek/Personage LV 01`:
+
+- Groene controles zeggen dat een model klopt met zijn maatbestand, niet dat het maatbestand klopt met de referentie. De arm was botsingsvrij en nagemeten en las toch als een koker. Leg eerst een ruw beeld van het geheel naast de referentie.
+- MetaHuman From Custom Mesh zonder venster: via Python (`MetaHumanCharacterEditorSubsystem`), als commandlet, met de tracering van oogleden en mondhoeken met de hand bijgestuurd. De editor zelf crasht op 16 GB als Blender open staat.
