@@ -498,7 +498,7 @@ def build(ctx):
     e = it["E"]
     achter = -(armkit.seg("hand_r").to_3x3() @ V((1, 0, 0)))
     for n, (h, naar) in enumerate(((270, (0.5728, -0.0190, 0.0)), (134, (0.5721, 0.0143, -0.0136)))):
-        E = Lijn(kit.polar(0.532, 0.022, h), (1, 0, 0), [kit.polar(0.552, 0.031, h)], naar, achter, 0.0004, uit=0.0066, in_bus=0.003,
+        E = Lijn(kit.polar(0.5135, 0.0292, h), (1, 0, 0), [kit.polar(0.552, 0.034, h)], naar, achter, 0.0004, uit=0.0066, in_bus=0.003,
                  golf=golf(kit.polar(0, 1, h + 90), kit.polar(0, 1, h), 0.0005, 0.5 + 2 * n))
         alles.append(armkit.flex(zwaai(f"E_polsdraad_{h}", E.kabel(), rond(e["r"], 0.07, n + 4.0), col, zwaar, 18), e["bones"]))
         meet(f"E{h}", E, e["r"], e["lengte"])

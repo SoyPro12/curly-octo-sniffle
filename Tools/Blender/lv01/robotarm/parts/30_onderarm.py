@@ -685,13 +685,22 @@ def build(ctx):
                bramen('mes', x0, x1, ru, ((0, 204, 0.004, 0.0010), (1, 176, 0.0045, 0.0010), (0, 262, 0.003, 0.0008), (1, 236, 0.003, 0.0010), (0, 95, 0.004, 0.0010), (1, 60, 0.0035, 0.0009)), col, f_roest)))
     lijst, n = [], k["klinknagels"]
     for i in range(n):
-        a = 12 + 360 * i / n + rng.uniform(-3, 3)
-        p = punt((x0 + x1) / 2 + rng.uniform(-0.001, 0.001), wand((x0 + x1) / 2) - 0.0004, a)
-        lijst.append(klinknagel(p, buitenwaarts(a), 0.0030 * rng.uniform(0.95, 1.08), 0.0023, col, f_zwaar, rng, ring=1.5, ringdik=0.0008))
+        a = 52 + 360 * i / n + rng.uniform(-3, 3)      # 52: tussen de twee busjes E (134 en 270) door
+        p = punt((x0 + x1) / 2 + rng.uniform(-0.0005, 0.0005), wand((x0 + x1) / 2) - 0.0004, a)
+        lijst.append(klinknagel(p, buitenwaarts(a), k["klinknagels_r"] * rng.uniform(0.95, 1.08), 0.0020, col, f_zwaar, rng, ring=1.4, ringdik=0.0007))
     bijeen(lijst, "klinknagels_polsklem_B", n)
-    for a in (270, 134):
-        erbij(bus(f"bus_E_{a}", punt(x1, 0.022, a), (1, 0, 0), 0.0025, 0.006, 0.0019, col, f_messing))
+    for a in (270, 134):                               # liggend op de buitenwand: op het voorvlak stonden ze de duimsteun in de weg
+        erbij(bus(f"bus_E_{a}", punt(x0 + 0.0015, ru + 0.0022, a), (1, 0, 0), 0.0025, 0.006, 0.0019, col, f_messing))
+        erbij(las(f"las_bus_E_{a}", [punt(x0 + 0.0012 + 0.0011 * j, ru + 0.0001, a + 4.2) for j in range(6)], 0.0006, col, f_roest, False, 34 + a))
     tel["busjes E"] = 2
+
+    # --- polskegel: van de klem naar de kom, binnen de ruimte die de duimsteun van de hand vrijlaat ---
+    kg = I["polskegel"]
+    (kx0, kx1) = kg["x"]
+    prof = [(kx0 - 0.0004, 0), (kx0 - 0.0004, 0.0250), (kx0 + 0.0006, 0.0250), (kx0 + 0.0080, 0.0170), (kx1 - 0.0002, 0.0170), (kx1 - 0.0002, 0)]      # dicht tot op de as
+    erbij(deuk(kit.lathe("polskegel", langs(prof, 0.0011), col, roest, 80), 0.00035, rmin=0.012, freq=120, putjes=0.00025, zaad=9))
+    erbij(las("las_kegel_klem", boog(kx0 + 0.0002, 0.0252, 0, 360, n=170), 0.0009, col, f_roest, True, 35))
+    tel["polskegel"] = 1
 
     # --- polskom ---
     k = I["polskom"]
@@ -709,7 +718,7 @@ def build(ctx):
         if rr > ru - 0.0009:
             v.co.yz = v.co.yz * (1 - 0.0004 * max(0, noise.noise(v.co * 160)) / rr)
     erbij(ob)
-    erbij(las("las_kom", boog(x1 - (x1 - x0) + 0.0001, ru - 0.0003, 0, 360, n=170), 0.0009, col, f_roest, True, 33))
+    erbij(las("las_kom", boog(x0 - 0.0007, 0.0172, 0, 360, n=150), 0.0008, col, f_roest, True, 33))      # in de hoek tussen de hals van de kegel en de kom
 
     kit.adopt(objs)
     armkit.tag(objs, BOT)

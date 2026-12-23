@@ -53,3 +53,27 @@ Methode: blender-by-parts (github.com/cth9191/blender-to-web, MIT, zie `LICENSE-
 - `logs/lead_pose.log`: `[bot]` 0 fouten; `[pose] totaal: 0 botparen door elkaar in 0 standen` over de 20 standen.
 - Nieuw in `tools/pose_check.py`: twaalf samengestelde standen ter informatie, en `POLS_RASTER=1` (kantelen in 12 richtingen maal 5 rollen). Uitkomst (`logs/lead_polsraster.log`): de pols is schoon tot 40 graden kantelen in elke richting bij elke rol van -60 tot 60. Bij 50 graden botst de duimsteun met polsklem B in 7 van de 60 cellen, waaronder buigen 50 met rol -60. Dat is bevinding 7 van de inspecteur, nu op de echte delen bevestigd.
 - Beelden van de hele arm: `previews/lead/r1/` (buiten, voor, achter, schouder, elleboog, hand).
+
+## 23 dec, avond: materialen op elkaar afgestemd (lead)
+
+De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen voor; deze ingang en de volgende zijn van dezelfde avond.
+
+
+- De vijf bouwers maakten elk hun eigen roest. De basiskleuren lagen dicht bij elkaar, metaalwaarde en ruwheid niet: zware roest had in de hand metaal 0,90 en in de onderarm 0,29.
+- `tools/kleur_meting.py` meet per materiaal de gemiddelde basiskleur, metaalwaarde en ruwheid zoals ze op het oppervlak staan (vier aanzichten, `afwerking_meting.json`). `parts/70_afwerking.py` vermenigvuldigt die drie waarden per materiaal naar zes doelen en zet de belichting van de studio op -1,3 stop: de studio van de kit belichtte doffe roest ruim twee stops te fel, zodat ze roze werd.
+- `[report] 70_afwerking: 27 materialen bijgesteld naar 6 doelen; begrensd: 40_roest_zwaar Metallic`. Beelden: `previews/lead/r3/`.
+- Deel 70 bouwt geen objecten en draait als laatste. Een bouwer die een materiaal wijzigt, draait daarna `kleur_meting.py` opnieuw.
+
+## 23 dec, 23:35: de pols, en `parts.json` v3 (lead)
+
+- Polsraster 2 (`logs/lead_polsraster2.log`): eerste botsing bij 44 graden kantelen, dus schoon tot 42. De duimsteun van de hand kwam tegen de voorste buitenhoek van polsklem B en tegen de busjes E op het voorvlak.
+- Nieuw: `tools/pols_ruimte.py`. De hand draait om het polsgewricht, dus een punt van de hand blijft op dezelfde afstand van het gewricht. Het script meet per schil van 1 mm de kleinste hoek tussen hand en onderarm. Voor de wijziging: `[check] pols: schoon tot minstens 39.0 graden`, krapst tussen `bus_E_134` en de duimsteun op 28 mm.
+- Wijziging in v3 (`review/parts-v2.json` is de vorige): polsklem B is 10 mm breed in plaats van 20 (X 0.512 tot 0.522), ervoor zit een kegel (`polskegel`, r 0.0250 naar 0.0170) tot aan de kom, en de busjes E liggen op de buitenwand van de klem. De klinknagels van klem B zijn kleiner en staan op 52 + 60k, tussen de busjes door. De lasrups van de kom ligt in de hoek tussen de hals van de kegel en de kom. De polsdraden E vertrekken van de nieuwe busjes en zijn 0.068 lang.
+- Na de wijziging:
+  - `[check] pols: schoon tot minstens 55.3 graden kantelen in elke richting en bij elke rol; krapst op 37 mm tussen las_kegel_klem en 40_duimsteun; doel 55 PASS`
+  - Polsraster (`logs/lead_polsraster3.log`): 50, 54 en 56 graden schoon in alle 60 cellen; bij 58 graden botst het in 2 cellen.
+  - `[check] sections 5; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`
+  - `[bot] 180 objecten, 0 fouten`
+  - `[pose] totaal: 0 botparen door elkaar in 0 standen`; ook de twaalf samengestelde standen zijn nu schoon, waaronder `pols_buig50_rol-60`.
+- In v3 staan ook de gebouwde lengtes van kabel A (0.323) en B (0.173). Nog open uit de tweede keuring van het maatbestand: bevinding 2 (tekst over de open kooi), 5 (voetcirkel klein tandwiel), 6 (voeten van bussen), 8 en 9 (tekst tegen getal, ontbrekende getallen).
+- Beelden: `previews/lead/v3/` (hand, handrug, buiten).

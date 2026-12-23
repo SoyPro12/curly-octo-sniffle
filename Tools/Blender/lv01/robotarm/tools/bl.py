@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = os.path.join(ROOT, ".render.lock")
 BEAT = 15          # the running job touches the lock this often (seconds)
 STALE = 120        # a lock nobody has touched for this long belongs to a job that died
-SHOW = re.compile(r"^\[(pose|bot|report|build|preview|render|turntable|part|overlap|attach|float|check|envelope|farm|web)[^\]]*\]|^===|Error|Traceback|WARNING")
+SHOW = re.compile(r"^\[(pols|pose|bot|report|build|preview|render|turntable|part|overlap|attach|float|check|envelope|farm|web)[^\]]*\]|^===|Error|Traceback|WARNING")
 
 
 def find_blender(explicit=None):

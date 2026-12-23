@@ -6,7 +6,7 @@
  "axis": "X",
  "origin_height": 0.6,
  "tolerance": 0.002,
- "version": "v2 (23 dec 2026): hersteld na de keuring review/parts-check.md. Bovenarm en klemmen raken nu wat ze dragen, de hand en de vingerstanden zijn herzien, de schouderregel is herschreven, de kabelbussen van de schouderbasis staan op de rand van de flens. De vorige versie staat in review/parts-v1.json.",
+ "version": "v3 (23 dec 2026): de pols. Polsklem B is 10 mm breed, met een kegel ervoor, en de busjes E liggen op de buitenwand; de hand kan 55 graden kantelen in elke richting bij elke rol tot 60 (was 42). De lengtes van kabel A en B staan op de gebouwde waarde. De vorige versie staat in review/parts-v2.json; v2 (23 dec 2026) herstelde de keuring review/parts-check-v1.md.",
  "conventions": {
   "root_space": "De BOUWRUIMTE: Manny's rustpose met alleen de elleboog gestrekt, gezien vanuit de bovenarm. Oorsprong = middelpunt van het schoudergewricht (bot upperarm_r). +X loopt langs de arm naar de hand. Z is de scharnieras van de elleboog. -Y is de voorkant (de buigkant van de elleboog), +Y de achterkant (strekkant). -Z is de buitenkant (weg van het lichaam), +Z de binnenkant (naar de romp).",
   "angles": "kit.polar(a, r, deg): hoek 0 wijst naar +Z (binnen, naar de romp), 90 naar +Y (achter), 180 naar -Z (buiten), 270 naar -Y (voor).",
@@ -114,11 +114,15 @@
     0
    ],
    "getoetst_op": [
-    "buigen en strekken 50 graden om de scharnieras van hand_r",
-    "zijwaarts 20 graden",
-    "rollen om de armas 60 graden"
+    "kantelen 50, 54 en 56 graden in twaalf richtingen (om de 30 graden), bij rol -60, -30, 0, 30 en 60: POLS_RASTER=1 in tools/pose_check.py. Bij 58 graden raakt de duimsteun de polskegel in 2 van de 60 cellen.",
+    "de ruimte per schil rond het gewricht: tools/pols_ruimte.py met DOEL=55 (gemeten 55.3)"
    ],
-   "regel": "Binnen 0.022 van het polsgewricht heeft de hand alleen de kogel (r 0.012) en de steel (r 0.006). De onderarm eindigt op X 0.5465."
+   "regel": "Binnen 0.022 van het polsgewricht heeft de hand alleen de kogel (r 0.012) en de steel (r 0.006). De onderarm eindigt op X 0.5465. Voor de pols blijft de onderarm binnen de polskegel (30_onderarm, item polskegel).",
+   "schoon_tot": {
+    "kantelen": 55,
+    "rol": 60,
+    "uitleg": "Kantelen is buigen, strekken of zijwaarts, in elke richting, gemeten in het handsegment; rol is draaien om de handas. Elke combinatie binnen die twee getallen is schoon."
+   }
   },
   "vingers": {
    "krommen": "om +Z van de segmentruimte, naar +Y (de palmkant)",
@@ -1716,14 +1720,28 @@
      "vorm": "brede geklonken ring om X",
      "x": [
       0.512,
-      0.532
+      0.522
      ],
      "r": [
       0.011,
       0.027
      ],
      "klinknagels": 6,
-     "bussen_E": "twee draadbusjes r 0.0025, 0.006 lang, op het voorvlak (X 0.532, wijzen naar +X), op r 0.022, hoek 270 en 134 (recht tegenover de busjes op het handblok)"
+     "bussen_E": "twee draadbusjes r 0.0025, 0.006 lang, liggend op de buitenwand (as op r 0.0292, van X 0.5135 tot 0.5195, wijzen naar +X), op hoek 270 en 134 (recht tegenover de busjes op het handblok)",
+     "klinknagels_r": 0.0024,
+     "klinknagels_hoek": "52 + 60k (tussen de twee busjes E door)",
+     "note": "v3: 10 mm breed in plaats van 20, zodat de duimsteun van de hand er bij 50 graden kantelen niet tegen komt. De busjes E liggen op de buitenwand en niet meer op het voorvlak."
+    },
+    {
+     "id": "polskegel",
+     "vorm": "kegel om X, smal naar de hand",
+     "x": [
+      0.522,
+      0.532
+     ],
+     "profiel": "r 0.0250 op X 0.522, r 0.0170 op X 0.530, daarna een hals r 0.0170 tot X 0.532",
+     "regel": "Niets van de onderarm komt tussen X 0.522 en X 0.532 buiten dit profiel, en de polskom blijft binnen r 0.019. Zo blijft er minstens 55 graden tussen de duimsteun en de onderarm (tools/pols_ruimte.py).",
+     "note": "v3, nieuw. Vult de plaats van de voorste helft van polsklem B. Roestig staal, een lasrups tegen de klem."
     },
     {
      "id": "polskom",
@@ -1734,7 +1752,7 @@
      ],
      "r_uit": 0.019,
      "binnenvlak": "bol r 0.0125 om (0.5502, 0, 0)",
-     "note": "De kogel van de hand (r 0.012) draait erin. De kom stopt 3.7 mm voor het midden van de kogel, zodat de hand 78 graden kan zwenken."
+     "note": "De kogel van de hand (r 0.012) draait erin. De kom stopt 3.7 mm voor het midden van de kogel. Hoe ver de hand kan kantelen, bepaalt de duimsteun tegen de polskegel: zie beweging.pols."
     }
    ]
   },
@@ -1909,7 +1927,7 @@
        -0.0559
       ]
      ],
-     "lengte": 0.3,
+     "lengte": 0.323,
      "blijft_buiten_r_van_het_gewricht": 0.085,
      "grootste_r_van_het_gewricht": 0.108,
      "note": "De grote koperen hoepel uit het schouderdetail. Loopt over het schoudergewricht en wordt later geskind."
@@ -1946,7 +1964,7 @@
        -0.022
       ]
      ],
-     "lengte": 0.16,
+     "lengte": 0.173,
      "note": "Star aan de bovenarm."
     },
     {
@@ -1983,11 +2001,11 @@
      "count": 2,
      "bones": "lowerarm_r,hand_r",
      "r": 0.0018,
-     "van": "de busjes op het voorvlak van polsklem B (X 0.532, r 0.022, hoek 270 en 134)",
+     "van": "de busjes op de buitenwand van polsklem B (as op r 0.0292, begin X 0.5135, hoek 270 en 134)",
      "naar": "de busjes op het achtervlak van het handblok: [0.5728, -0.0190, 0.0000] (bij hoek 270) en [0.5721, 0.0143, -0.0136] (bij hoek 134)",
      "baan": "met 0.012 speling naar buiten gebogen, om de polskom heen",
-     "via": "halverwege (X 0.552) op r 0.031 van de armas, op de eigen hoek",
-     "lengte": 0.05
+     "via": "halverwege (X 0.552) op r 0.034 van de armas, op de eigen hoek",
+     "lengte": 0.068
     }
    ]
   }

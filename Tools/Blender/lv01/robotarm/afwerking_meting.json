@@ -1,0 +1,332 @@
+{
+ "10_draad": {
+  "kleur": [
+   0.1207,
+   0.0774,
+   0.0374
+  ],
+  "metaal": 0.006,
+  "ruwheid": 0.843,
+  "pixels": 53
+ },
+ "10_kogelstaal": {
+  "kleur": [
+   0.0795,
+   0.0652,
+   0.0538
+  ],
+  "metaal": 0.946,
+  "ruwheid": 0.397,
+  "pixels": 3036
+ },
+ "10_las": {
+  "kleur": [
+   0.0869,
+   0.0446,
+   0.0273
+  ],
+  "metaal": 0.777,
+  "ruwheid": 0.706,
+  "pixels": 325
+ },
+ "10_leer": {
+  "kleur": [
+   0.0576,
+   0.023,
+   0.0091
+  ],
+  "metaal": 0.028,
+  "ruwheid": 0.831,
+  "pixels": 2042
+ },
+ "10_messing_dof": {
+  "kleur": [
+   0.1066,
+   0.0578,
+   0.0168
+  ],
+  "metaal": 0.776,
+  "ruwheid": 0.61,
+  "pixels": 190
+ },
+ "10_roest_staal": {
+  "kleur": [
+   0.0739,
+   0.0389,
+   0.0228
+  ],
+  "metaal": 0.891,
+  "ruwheid": 0.651,
+  "pixels": 5991
+ },
+ "10_roest_zwaar": {
+  "kleur": [
+   0.0926,
+   0.0423,
+   0.0228
+  ],
+  "metaal": 0.772,
+  "ruwheid": 0.68,
+  "pixels": 577
+ },
+ "10_staal_grijs": {
+  "kleur": [
+   0.1067,
+   0.0834,
+   0.068
+  ],
+  "metaal": 0.881,
+  "ruwheid": 0.497,
+  "pixels": 964
+ },
+ "10_vet": {
+  "kleur": [
+   0.0343,
+   0.0165,
+   0.0097
+  ],
+  "metaal": 0.275,
+  "ruwheid": 0.469,
+  "pixels": 41
+ },
+ "20_messing_dof": {
+  "kleur": [
+   0.1559,
+   0.07,
+   0.0204
+  ],
+  "metaal": 0.662,
+  "ruwheid": 0.616,
+  "pixels": 2832
+ },
+ "20_roest_staal": {
+  "kleur": [
+   0.0719,
+   0.04,
+   0.0236
+  ],
+  "metaal": 0.662,
+  "ruwheid": 0.724,
+  "pixels": 14950
+ },
+ "20_roest_zwaar": {
+  "kleur": [
+   0.0751,
+   0.0319,
+   0.0141
+  ],
+  "metaal": 0.348,
+  "ruwheid": 0.83,
+  "pixels": 2259
+ },
+ "20_staal_grijs": {
+  "kleur": [
+   0.0942,
+   0.0805,
+   0.0675
+  ],
+  "metaal": 0.834,
+  "ruwheid": 0.517,
+  "pixels": 6216
+ },
+ "30_klein_messing_dof": {
+  "kleur": [
+   0.1735,
+   0.0955,
+   0.0214
+  ],
+  "metaal": 0.822,
+  "ruwheid": 0.537,
+  "pixels": 436
+ },
+ "30_klein_roest_staal": {
+  "kleur": [
+   0.0754,
+   0.0424,
+   0.0272
+  ],
+  "metaal": 0.758,
+  "ruwheid": 0.727,
+  "pixels": 678
+ },
+ "30_klein_roest_zwaar": {
+  "kleur": [
+   0.0741,
+   0.0248,
+   0.0091
+  ],
+  "metaal": 0.288,
+  "ruwheid": 0.887,
+  "pixels": 1787
+ },
+ "30_klein_staal_grijs": {
+  "kleur": [
+   0.0993,
+   0.0798,
+   0.0647
+  ],
+  "metaal": 0.838,
+  "ruwheid": 0.522,
+  "pixels": 677
+ },
+ "30_messing_dof": {
+  "kleur": [
+   0.1832,
+   0.1006,
+   0.0217
+  ],
+  "metaal": 0.871,
+  "ruwheid": 0.456,
+  "pixels": 708
+ },
+ "30_roest_staal": {
+  "kleur": [
+   0.0663,
+   0.0336,
+   0.0193
+  ],
+  "metaal": 0.813,
+  "ruwheid": 0.708,
+  "pixels": 11549
+ },
+ "30_staal_grijs": {
+  "kleur": [
+   0.0847,
+   0.0664,
+   0.0528
+  ],
+  "metaal": 0.822,
+  "ruwheid": 0.5,
+  "pixels": 3374
+ },
+ "40_koper_roest": {
+  "kleur": [
+   0.0945,
+   0.0397,
+   0.0149
+  ],
+  "metaal": 0.933,
+  "ruwheid": 0.597,
+  "pixels": 202
+ },
+ "40_messing_dof": {
+  "kleur": [
+   0.1786,
+   0.0983,
+   0.023
+  ],
+  "metaal": 0.917,
+  "ruwheid": 0.512,
+  "pixels": 77
+ },
+ "40_roest_staal": {
+  "kleur": [
+   0.0703,
+   0.042,
+   0.024
+  ],
+  "metaal": 0.886,
+  "ruwheid": 0.502,
+  "pixels": 8850
+ },
+ "40_roest_zwaar": {
+  "kleur": [
+   0.0588,
+   0.0256,
+   0.0121
+  ],
+  "metaal": 0.9,
+  "ruwheid": 0.706,
+  "pixels": 1845
+ },
+ "40_rubber_oud": {
+  "kleur": [
+   0.0135,
+   0.0094,
+   0.0067
+  ],
+  "metaal": 0.087,
+  "ruwheid": 0.799,
+  "pixels": 185
+ },
+ "40_staal_grijs": {
+  "kleur": [
+   0.1049,
+   0.0859,
+   0.0701
+  ],
+  "metaal": 0.946,
+  "ruwheid": 0.48,
+  "pixels": 1142
+ },
+ "50_koper_roest": {
+  "kleur": [
+   0.1062,
+   0.0439,
+   0.0178
+  ],
+  "metaal": 0.994,
+  "ruwheid": 0.687,
+  "pixels": 2698
+ },
+ "50_messing_dof": {
+  "kleur": [
+   0.1469,
+   0.082,
+   0.0217
+  ],
+  "metaal": 0.982,
+  "ruwheid": 0.599,
+  "pixels": 186
+ },
+ "50_roest_staal": {
+  "kleur": [
+   0.0694,
+   0.0354,
+   0.0204
+  ],
+  "metaal": 0.957,
+  "ruwheid": 0.694,
+  "pixels": 428
+ },
+ "50_roest_zwaar": {
+  "kleur": [
+   0.0751,
+   0.0255,
+   0.0094
+  ],
+  "metaal": 0.617,
+  "ruwheid": 0.793,
+  "pixels": 1127
+ },
+ "50_rubber_oud": {
+  "kleur": [
+   0.0084,
+   0.0062,
+   0.0046
+  ],
+  "metaal": 0.025,
+  "ruwheid": 0.835,
+  "pixels": 1442
+ },
+ "50_staal_grijs": {
+  "kleur": [
+   0.1015,
+   0.0686,
+   0.0535
+  ],
+  "metaal": 0.96,
+  "ruwheid": 0.681,
+  "pixels": 432
+ },
+ "kit_lamp_oranje": {
+  "kleur": [
+   0.2938,
+   0.0762,
+   0.0092
+  ],
+  "metaal": 0.041,
+  "ruwheid": 0.276,
+  "pixels": 205
+ }
+}

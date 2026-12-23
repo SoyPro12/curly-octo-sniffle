@@ -1,0 +1,13 @@
+# Hoofd LV 01, ronde 5 (hoofd uit Tripo): jurylid 1
+
+Nieuw jurylid, zag geen eerdere ronde. Bladen: het kale portret (A) naast de grijze render van het Tripo-hoofd zonder textuur (B), voor en rechterprofiel, zacht licht van voren. Het jurylid mat verhoudingen binnen elk hoofd; millimeters gaan uit van een schedel van 155 mm breed en 230 mm hoog.
+
+1. Eerste indruk: **zou familie kunnen zijn**. De kale koepel, de flaporen, de frons en het profiel zijn herkenbaar dezelfde man. Van voren kijkt B met grote ogen die ver uiteen staan, een bredere neus en volle lippen; A heeft kleine diepliggende ogen en een dunne, samengeknepen mond.
+2. Gelijkenis van de vorm: **6**. Schedelomtrek en profiellijn 7 à 8, het gezicht van voren 5.
+3. Grootste verschillen:
+   1. Ogen en oogkassen. De pupilafstand is 0,56 van de schedelbreedte tegen 0,47 in het portret: elk oog 5 tot 7 mm naar binnen. De oogspleet is een kwart te breed en een kwart te hoog en groeit vooral naar buiten. De wallen zijn anderhalf keer te groot. In profiel is bij A het oog zichtbaar, 20 mm achter de voorkant van de wenkbrauwboog; bij B is daar geen oog te zien.
+   2. Mond en het blok van mond tot kin. De mond is 20 tot 24 procent te breed (14 tot 16 mm), en bijna alles daarvan zit aan de rechterkant in beeld. Beide lippen zijn twee keer zo dik als in het portret. Het vlak tussen de neus-lippenplooien is 18 procent te breed, de wangkwabben naast de kin 20 tot 23 procent. De kinbol zelf heeft de juiste breedte.
+   3. Neus. De neusvleugels zijn 17 tot 25 procent te breed (8 à 9 mm). De rug is een brede rechte kolom met een dikke ronde punt; in profiel steekt de punt 4 à 5 mm verder uit. A heeft een bolle, licht gebogen rug met een afhangende punt. De neusbasis ligt 4 à 5 mm lager.
+   4. Net buiten de top drie: in profiel is de schedel 5 procent dieper (ongeveer 9 mm), achter het oor. Het voorhoofd wijkt 4 à 5 mm minder.
+4. Per onderdeel: schedel en voorhoofd 7, wenkbrauwboog 7, ogen en oogkassen 4, neus 5, mond en lippen 5, kaak en kin 6, oren 6, hals 7.
+5. Aan het model zelf: oogbollen zonder iris of hoornvlies, met een speldenknop als pupil; geen bovenooglid, de wenkbrauwhuid valt op de oogbol; wallen zo groot als de hele oogkas; in profiel een zak huid met een donker gat waar het oog hoort; een vijftiental halve bolletjes als kralen op schedel en gezicht (in het portret vlakke pigmentvlekken); rimpels als touwen, de neus-lippenplooien als koorden tot onder de kin; oren van voren dunne platen; een scheve mond, het onderste deel van het gezicht 5 tot 8 mm opzij; onder de kaakrand in profiel een scherpe rand met een zwart gat erachter (kan deels slagschaduw zijn); een gladde verticale worst waar de adamsappel hoort.
