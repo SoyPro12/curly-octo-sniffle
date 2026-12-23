@@ -3,7 +3,9 @@
 #include "CoreMinimal.h"
 #include "RRHitReaction.generated.h"
 
-/** Kant van het slachtoffer die een slag raakt. Bepaalt later welke hit-reactie speelt. */
+class UAnimMontage;
+
+/** Kant van het slachtoffer die een slag raakt. Bepaalt welke hit-reactie speelt. */
 UENUM(BlueprintType)
 enum class ERRHitDirection : uint8
 {
@@ -28,4 +30,10 @@ namespace RRHitReaction
 	 * @return Front als de slag geen horizontale richting heeft.
 	 */
 	ROBOTROGUELITE_API ERRHitDirection ClassifyHitDirection(const FVector& VictimForward, const FVector& StrikeDirection);
+
+	/**
+	 * De montage voor de kant waar de slag binnenkomt (zie ClassifyHitDirection). Ontbreekt die kant of is ze leeg, dan de
+	 * montage van Front; is die er ook niet, dan null.
+	 */
+	ROBOTROGUELITE_API UAnimMontage* ChooseMontage(const TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>& Montages, const FVector& VictimForward, const FVector& StrikeDirection);
 }

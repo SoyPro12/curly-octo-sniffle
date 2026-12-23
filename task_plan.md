@@ -1,24 +1,28 @@
-# Plan: proef met Guided Animation (Kimodo)
+# Plan: roadmapfase 4 (Vijanden)
 
-Doel: één eigen aanval genereren met Kimodo en ze als tweede slag in de combo zetten, en vaststellen of Guided Animation op de laptop draait en root motion behoudt. Spec: [`docs/specs/kimodo-proef.md`](docs/specs/kimodo-proef.md). Werkwijze: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md).
+Doel: vijanden die naderen, cirkelen en om beurten aanvallen, met een waarschuwing boven hun hoofd en een counter voor de speler. Spec: [`docs/specs/fase-4-vijanden.md`](docs/specs/fase-4-vijanden.md). Werkwijze: [`docs/werkwijze-agents.md`](docs/werkwijze-agents.md).
 
-Het vorige plan (roadmapfase 2, Combo) is afgerond met PR 12; zie de git-geschiedenis van dit bestand.
+Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de git-geschiedenis van dit bestand.
 
 ## Stappen
 
-1. [x] **Lezen** – CLAUDE.md, projectomschrijving, fase 2-spec, Fab-catalogus, UE 5.9-notes, de gidsen van Kimodo en AnimGenOffline in de engine, de vault.
-2. [x] **Toegang nakijken** – het token staat in de editor, maar heeft geen toegang tot `meta-llama/Meta-Llama-3-8B-Instruct`. Niets gedownload. Aan Jonas gemeld.
-3. [x] **Nakijken wat zonder model kan** – een Kimodo-personage op de mesh van het spelerspersonage krijgt vanzelf retargeters; geheugen van de laptop gemeten.
-4. [x] **Spec** – `docs/specs/kimodo-proef.md`, met de grens C++ en Blueprint en vijf taken.
-5. [x] **Wachten op Jonas** – toegang aangevraagd en goedgekeurd (12:52), de editor mocht dicht, de zware programma's zijn gesloten.
-6. [x] **Taak 1, C++** – `RealEveryStrikeReachesFarTarget` en drie nieuwe regels in `RealMovesetIsComplete` (`ue-cpp-builder`), review akkoord, 78 van 78 groen, gecommit.
-7. [x] **Taak 2, hoofdsessie** – de eerste generatie: het draait op de laptop (model op de GPU, 3,7 van 4 GB VRAM) en de export houdt root motion. Metingen in de spec.
-8. [x] **Taak 3, editor** – `kimodo_aanval.py` en `AS_Attack_Kimodo_01`: een linkse stoot, ter plaatse gegenereerd, met de uitval door het script toegevoegd. Gecommit.
-9. [x] **Taak 4, editor** – `AM_Attack_Kimodo_01` als tweede slag via `fase2_assets.py`, Play in Editor, opname, review akkoord na kleine punten.
-10. [x] **Taak 5** – eigen run 78 van 78 groen, verslag en advies in de spec, docs en vault bijgewerkt. Een PR komt er als Jonas erom vraagt.
+1. [x] **Lezen** – CLAUDE.md, projectomschrijving, de specs van fase 3, het onderzoek naar de doelwissel, Fab-catalogus, UE 5.9-notes, de code van het combat-component, de vault (hub, logboek, beslissingen, fase 4).
+2. [x] **Spec** – `docs/specs/fase-4-vijanden.md`, met de grens C++ en Blueprint en zeven taken.
+3. [x] **Taak 1, C++** – teams, treffers op personages, de speler als doelwit (`ue-cpp-builder`), review, commit.
+4. [x] **Taak 2, C++** – de aanvalsmanager, review, commit.
+5. [x] **Taak 3, C++** – de vijand, zijn brein, het countervenster en de waarschuwing, review, commit.
+6. [x] **Taak 4, C++** – de counter, review, commit.
+7. [x] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.
+8. [x] **Taak 6, C++** – tests op de echte assets, review, commit.
+9. [x] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
+10. [x] **Na de review van taak 6** – het countervenster blijft open tot de treffer (`ue-cpp-builder`), review, commit.
+11. [x] **Kijken** – `fase4_kijken.py` speelt het level in de editor en bewaart schermafdrukken.
+12. [x] **Afronden** – volledige build en testrun (237 groen), projectomschrijving, architectuurdiagram, vault. De PR en de merge doet de cloudthread.
 
-Beslist door Jonas op 16 dec 2026: de gegenereerde stoot blijft voorlopig in de combo. Open punt voor fase 3: een openingsaanval voor lange afstand (zie de spec, Open vragen).
+Branch: `claude/project-thread-xk9rhf`, vertrokken van `claude/project-thread-syb6p4` (`cdcac16`, de spec; die vertrok van `main` na PR 30 en PR 31, `8f3673b`). De sessie op de laptop mag alleen naar `xk9rhf` pushen.
 
-Branch: `claude/project-thread-e1hmwv`, vertrokken van `claude/project-thread-5ttu7x` (PR 13, de plugins aan), omdat PR 13 nog niet in `main` zit.
+Nulmeting op de laptop (22 dec 2026): build geslaagd, 103 van 103 tests groen.
+
+Niet in `main` en dus niet in deze branch: `claude/lv01-tripo-speler` (de speler op het Tripo-model, GASP-locomotion met Motion Matching). Wat dat betekent voor de merge staat in de spec onder "Samenloop met andere branches".
 
 Voortgang staat in [`progress.md`](progress.md), bevindingen in [`findings.md`](findings.md).

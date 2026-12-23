@@ -19,6 +19,7 @@ public class RobotRoguelite : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
+			"AIModule",
 			"Slate",
 			"SlateCore"
 		});

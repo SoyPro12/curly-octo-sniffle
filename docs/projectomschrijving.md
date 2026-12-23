@@ -3,7 +3,7 @@
 > Bron van waarheid voor wat de game is en hoe ze gebouwd wordt. Opgesteld door Jonas op 14 dec 2026.
 > Wijzigt het concept, pas dan eerst dit document aan.
 
-Architectuurschets, met wat gebouwd is en wat per fase gepland is (bijgewerkt na fase 2, 16 dec 2026): [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
+Architectuurschets, met wat gebouwd is en wat per fase gepland is (bijgewerkt na fase 4, 23 dec 2026): [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
 
 ## Concept
 
@@ -133,7 +133,7 @@ De combat volgt volledig het freeflow-model van Batman Arkham en de oude Assassi
 
 - **Aanvallen met doelselectie**: bij elke aanval bepaalt de richting van de stick (ten opzichte van de camera) welk doelwit gekozen wordt. Elke vijand in de buurt krijgt een score op basis van hoek en afstand; de beste wordt aangevallen.
 - **Warpen naar het doelwit**: het personage overbrugt de afstand naar het gekozen doelwit met de aanvalsanimatie zelf (Motion Warping), zodat elke slag raak voelt, ook als de vijand een paar meter verder staat.
-- **Counters**: een vijand die gaat aanvallen, toont een waarschuwingsindicator boven zijn hoofd. Drukt de speler binnen het venster op counter, dan volgt een counteranimatie. Bij meerdere aanvallers tegelijk volgt een multi-counter.
+- **Counters**: een vijand die gaat aanvallen, toont een waarschuwingsindicator boven zijn hoofd. Drukt de speler binnen het venster op counter, dan volgt een counteranimatie. Bij meerdere aanvallers tegelijk volgt een multi-counter. Blind op counter drukken krijgt een straf samen met de combo-teller (fase 5); een van de straffen is dat de speler dan gegarandeerd geraakt wordt (Jonas, 23 dec 2026).
 - **Ontwijken**: een snelle dodge of salto over een vijand heen, om uit een omsingeling te komen of onblokkeerbare aanvallen te vermijden.
 - **Stun**: een snelle actie die een vijand kort uitschakelt, nodig voor vijanden met schild of vijanden die je niet frontaal kan raken.
 - **Combo-teller**: elke opeenvolgende treffer verhoogt de teller. Een geraakte slag of een miss reset hem.
@@ -162,7 +162,7 @@ De taakverdeling die Jonas daarbij koos: Kimodo (Guided Animation) maakt de bewe
 
 ### Vijandgedrag dat het systeem leesbaar houdt
 
-- **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt.
+- **Aanvalsmanager met tokens**: slechts 1 à 2 vijanden mogen tegelijk aanvallen (3 of misschien meer op een hogere moeilijkheidsgraad). De rest cirkelt rond de speler en wacht op hun beurt. Standaard is het er één tot de multi-counter er is; daarna kunnen het er meer worden (Jonas, 23 dec 2026).
 - **Vijandtypes die je aanpak veranderen**: bijvoorbeeld met schild (eerst stunnen), met mes (niet te counteren, wel te ontwijken), groot en zwaar (eerst verzwakken) of op afstand met een vuurwapen.
 - **Duidelijke signalen**: elke aanval van een vijand is vooraf te zien, zodat de speler altijd kan reageren.
 
@@ -181,6 +181,10 @@ Voorstel voor een controller-indeling in Xbox-benaming, gebaseerd op de Batman A
 | Y+B bij volle combo-teller | Speciale takedown | Speciale schot-takedown |
 
 De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Voorstel (19 dec 2026): hij ontwijkt met A en de ontwijking gaat over in een tegenschot; in overdrive ontwijkt hij vanzelf. Zie [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
+
+### HUD (ontwerpkeuze, 23 dec 2026)
+
+De HUD blijft minimaal en dynamisch (Jonas, 23 dec 2026). De speler kiest in de instellingen welke informatie hij te zien krijgt. Een vaste levensbalk komt er waarschijnlijk niet. Dynamisch lezen we voorlopig als: informatie verschijnt wanneer ze ertoe doet en verdwijnt daarna, zoals de waarschuwing boven een aanvallende vijand uit fase 4. Hoe de speler zijn levenspunten afleest en in welke fase de HUD en zijn instellingen komen, staat bij de [open vragen](#open-vragen).
 
 ## Speciale ability: klonen
 
@@ -258,11 +262,11 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 ### Combatlogica
 
 - **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget` en verwerken een treffer zelf (`ReceiveHit`), zodat een vijand met een schild later zelf beslist wat een slag doet.
-- **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
+- **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen. Sinds fase 4 bestaan vrij, aanvallen, counteren, geraakt en verslagen.
 - **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt. Sinds fase 2: een druk blijft 0,4 s geldig en wordt gebruikt wanneer het combovenster opent, de aanval afloopt of het personage landt.
 - **Hitdetectie**: tijdens het raakvenster een sphere sweep langs een bot of socket op het wapen, de vuist of de voet, van de vorige naar de huidige plek, met een lijst van al geraakte doelwitten om dubbele schade te vermijden. Het raakvenster is een notify state in de montage (sinds fase 2).
 - **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code. Sinds fase 2 is dat `URRMoveset`: een combo is een lijst stappen, en elke stap een lijst aanvallen met montage, schade en voorwaarden.
-- **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
+- **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden. Sinds fase 4 is dat `URRAttackTokenSubsystem`, één pot per spelwereld, met de instellingen op de GameMode.
 - **Levenspunten**: `URRHealthComponent` houdt de levenspunten bij van alles wat geraakt kan worden. Elke wijziging loopt via één functie en wordt gemeld (ook vanuit Blueprint), zodat UI, hit-reacties en de GameMode luisteren in plaats van zelf te rekenen. Het patroon komt uit Tom Looman's Action Roguelike (zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md)).
 - **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
 
@@ -287,8 +291,8 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
 | 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Klaar (16 dec 2026), zie [spec](specs/fase-2-combo.md) |
 | 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Klaar (17 dec 2026), zie [spec](specs/fase-3-doelselectie.md) |
-| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
-| 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
+| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Klaar (23 dec 2026), zie [spec](specs/fase-4-vijanden.md) |
+| 5 | Freeflow compleet | Ontwijken, stun, combo-teller met een straf voor blind counteren, speciale moves en grondtakedowns | Gepland |
 | 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
 | 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels | Gepland |
 | 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes | Gepland |
@@ -330,6 +334,21 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Het aantal Automation Tests staat in de [spec](specs/fase-3-doelselectie.md#tests).
 - Bekende grenzen: de openingsaanval is een samengestelde animatie, geen werk van een animator: bij de landing glijdt de achterste voet ongeveer 27 cm, en op 300 cm is de sprong even hoog als op 600 cm. Tussen ongeveer 200 en 300 cm raakt de gewone eerste slag nog laat. Het gekozen doelwit heeft geen markering, en het hoofd draait nog niet vooraf naar de volgende tegenstander (fase 4).
 
+### Wat er staat na fase 4
+
+- Achter de startplek van `Lvl_ThirdPerson` staan drie vijanden (`BP_Enemy_Basic`, de mannequin met een rode tint). Ze staan beneden op de begane grond; de startplek zelf ligt op een verhoog. Komt de speler binnen 12 meter, dan komen ze op hem af en cirkelen ze op 3,5 meter om hem heen.
+- De vijanden vallen om beurten aan. Een aanvalsmanager deelt tokens uit: standaard mag er één vijand tegelijk aanvallen, er zit minstens een seconde tussen twee aanvallen, en wie net aanviel, wacht twee seconden. Die drie getallen staan op de GameMode en zijn de knoppen voor de moeilijkheid.
+- Elke aanval kondigt zich aan. De vijand blijft staan, draait naar de speler, en boven zijn hoofd verschijnt een oranjerood vlak met een uitroepteken. Na 0,6 seconde vertrekt de slag, en de waarschuwing blijft staan tot de vuist aankomt: wat de speler ziet, is wat hij kan counteren, ook als de vijand al naar hem uitvalt. Van op de ring is dat 1,35 seconde.
+- Counteren doet de speler met Y op de controller of de rechtermuisknop, zolang een vijand binnen 5 meter zijn waarschuwing toont. De aanval van de vijand stopt, de speler warpt ernaartoe en slaat terug (30 schade). Dat mag ook midden in een eigen aanval. Kondigen er meer vijanden tegelijk aan, dan worden ze allemaal afgebroken. Zonder waarschuwing in de buurt doet de knop niets. Tijdens de counter kan de speler niet geraakt worden.
+- Wie niet countert, wordt geraakt. De speler heeft nu levenspunten (100), verliest er 10 per treffer, speelt een reactie en kan een ogenblik niets doen. Een treffer breekt zijn eigen aanval en zijn combo af. Op nul valt hij neer en staat hij na 3 seconden weer recht met volle levenspunten; sterven als einde van de run komt in fase 6.
+- Een vijand reageert op dezelfde manier op een slag. Een verslagen vijand blijft liggen en verdwijnt na 5 seconden.
+- Teams bepalen wie wie raakt: de speler raakt vijanden en poppen, een vijand alleen de speler. De vuist van een vijand die door een andere vijand gaat, doet niets.
+- Bij een doelwissel midden in de combo draait het personage nu vroeg: de draai naar het nieuwe doelwit is klaar op het moment dat de slag vertrekt, in plaats van over de hele slag te lopen. Dat is stap 1 uit het [onderzoek naar de doelwissel](referenties/doelwissel-in-de-combo.md).
+- De code: `ARREnemyCharacter` met een brein (`URREnemyBrainComponent`, een toestandsmachine in C++ met het rekenwerk los in `RREnemyBrain`), de aanvalsmanager (`URRAttackTokenSubsystem`), en teams, treffers en de counter in `URRCombatComponent`. De vijand gebruikt hetzelfde combat-component en dezelfde moveset-klasse als de speler.
+- De assets zijn gemaakt met `Tools/EditorScripts/fase4_assets.py`, zonder editorvenster. De widget van de waarschuwing komt uit de nieuwe widget-API voor scripts van UE 5.9.
+- Het aantal Automation Tests en de gemeten tijden staan in de [spec](specs/fase-4-vijanden.md#tests).
+- Bekende grenzen: de vijand loopt in rechte lijn en kent geen obstakels (een navmesh komt met de eerste arena), dus wie op het verhoog blijft staan, ziet de vijanden tegen de wand lopen. De vijand kijkt waar hij loopt en stapt nog niet zijwaarts. De counter is niet gepaard: de speler speelt een slag en de vijand een reactie, elk los. De animaties zijn die van de template (de counter is `MM_Attack_02`). Wie verslagen wordt, schuift een tot twee meter met de val van de animatie mee.
+
 ### Hulpmiddelen per fase
 
 Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen). Sinds 17 dec 2026 is er een tweede ontwikkel-pc met een RTX 3090 (24 GB videogeheugen, 16 GB werkgeheugen); de laptop blijft de ondergrens tot Jonas anders beslist.
@@ -342,7 +361,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 |---|---|---|---|
 | 2 Combo | Motion Warping (5.9: overlappende warp-vensters werken), Anim Notifies, Visual Logger met tekst in de wereld om hit-traces te zien, Automation Spec voor de combo- en bufferregels, Low-Level Tests voor pure logica, `URRHealthComponent` en de hitrichting. De drie slagen uit de template als eerste animaties | Hoe slash-cpp-ue5 montages en notifies uit C++ aanstuurt; Looman's melee-notify met sphere overlap en zijn hitflits | De proef met Guided Animation (Kimodo) is gedaan: één eigen aanval in de combo, zie [verslag](specs/kimodo-proef.md#verslag-en-advies). De slag blijft voorlopig (Jonas, 16 dec 2026). Een Fab-pack blijft een optie |
 | 3 Doelselectie | Pose Warping, socket als warp-punt (5.9) | MotionCombatSystem als idee voor de contextuele aanvalskeuze | |
-| 4 Vijanden | StateTree of Behavior Tree met EQS, Motion Matched Interactions (GASP) voor counters, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree (sinds 5.9 de voorkeur: StateTree); een betaald counterpack (Counter Attack of Rapa Motion) |
+| 4 Vijanden | StateTree of Behavior Tree met EQS, Motion Matched Interactions (GASP) voor counters, warp-doel vastleggen bij het begin van de uitval (5.9) | Looman's stun na opgestapelde schade en zijn controle tegen eigen vuur, de devlog over attack tokens, de Arkham-analyses, de demo van Freeflow Combat en Freeflow Arena om het gevoel te vergelijken | StateTree of Behavior Tree: fase 4 koos een brein in C++, en StateTree bekijken we opnieuw in fase 8 (Jonas, 23 dec 2026); een betaald counterpack (Counter Attack of Rapa Motion) |
 | 5 Freeflow compleet | Motion Matched Interactions (GASP) voor gepaarde takedowns en finishers; Contextual Animation als terugvaloptie | GDC-talk over Arkham Shadow | Een betaald finisherpack |
 | 6 Roguelite-loop | Eigen wavemanager in C++, GPU Lightmass voor baked lighting, Common UI voor het upgradescherm, PerfToolset en Insights MCP om een volle arena te meten | Pooling-subsystem en significance manager uit Tom Looman's Action Roguelike (code mag over, met bronvermelding) | |
 | 7 Robotprogressie | Pose Search (Motion Matching) staat er sinds 18 dec 2026 voor de gewone beweging (GASP, `DA_RR_LocomotionSet`); per robotniveau komt een eigen set. Eerst een tweede UAF-proef (laag per robotniveau, voet-IK, springen, overslaan buiten beeld): valt ze goed uit, dan op UAF, anders op de gewone Animation Blueprint | Game Animation Sample (staat lokaal op de desktop; de locomotion is overgenomen), Mutable (uit beta in 5.9) | Mutable of losse meshes voor de robotonderdelen, na een proef; modulaire robot van Fab om wisselonderdelen te testen; GAS voor upgrades |
@@ -364,5 +383,11 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Voelt de openingsaanval goed, of komt er een springende trap of een animatie uit een pack of van Kimodo in de plaats? En krijgt het gekozen doelwit een markering (Hyper Outliner uit de Fab-bibliotheek)?
 - [x] Komen er launchers en luchtcombo's? Ja (Jonas, 17 dec 2026). Drie aanvallen uit zijn [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo.
 - [ ] Hoe passen launchers en luchtcombo's in het freeflow-systeem? Nog te kiezen: welke invoer een launcher start, hoe lang een vijand in de lucht blijft en wat de andere vijanden intussen doen, of de combo-teller doorloopt, en in welke fase het komt. Voorstel: fase 5, samen met de speciale moves.
+- [x] Blijft het brein van de vijand in C++, of wil Jonas toch StateTree? Het blijft C++ tot fase 8 (Jonas, 23 dec 2026). Komen er dan types met een eigen opbouw, dan bekijken we StateTree opnieuw; StateTree-taken kunnen hetzelfde rekenwerk aanroepen ([spec](specs/fase-4-vijanden.md#ontwerpkeuzes-en-bekende-grenzen)).
+- [x] Hoeveel vijanden mogen op de standaardmoeilijkheid tegelijk aanvallen? Eén, tot de multi-counter er is; daarna meer (Jonas, 23 dec 2026).
+- [x] Mag blind op counter drukken straffeloos blijven tot de combo-teller van fase 5 er is? Ja (Jonas, 23 dec 2026). Een van de straffen wordt dan dat de speler gegarandeerd geraakt wordt.
+- [x] Krijgt de basisvijand een eigen uiterlijk uit een pack? Voorlopig niet: hij blijft de rode mannequin (Jonas, 23 dec 2026).
+- [x] In welke fase komt de levensbalk van de speler? Waarschijnlijk komt er geen (Jonas, 23 dec 2026). De HUD blijft minimaal en dynamisch, en de speler kiest in de instellingen welke informatie hij ziet. Zie [HUD](#hud-ontwerpkeuze-23-dec-2026).
+- [ ] Hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen? Nog te kiezen. Mogelijkheden: schade die je aan het robotlijf zelf ziet, een rand of kleur in beeld, geluid, of informatie die alleen kort verschijnt na een treffer.
 - [x] Lopen de gewone slagen van de combo via Motion Matched Interactions van GASP? Nee (Jonas, 18 dec 2026): alleen counters, takedowns en finishers; de gewone slagen blijven montages met Motion Warping.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).
