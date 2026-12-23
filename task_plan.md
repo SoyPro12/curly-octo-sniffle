@@ -13,7 +13,7 @@ Het vorige plan (roadmapfase 4, Vijanden) is afgerond met PR 33; zie de git-gesc
 5. [x] **C++, in de cloud** – `RRMontagePlayback` met tests, het combat-component, de trainingspop en de notifyklassen erop overgezet, `RealTurnAttackPerSector` geregistreerd voor UAF. Gecompileerd in stap 6.
 6. [x] **Bouwen en testen op de desktop** – volledige build zonder compileerfout, de vier nieuwe tests groen, `RealTurnAttackPerSector` groen op UAF, de hele suite 251 groen.
 7. [x] **Review** – `ue-qa-reviewer` op de diff tegen de spec: akkoord na kleine punten, verwerkt, eindrun 251 groen.
-8. [ ] **Afronden** – het resultaat staat in de spec en de vault-update is aangevuld. De PR doet de cloudthread.
+8. [x] **Afronden** – het resultaat staat in de spec, de vault-update is aangevuld, `main` is erin gemerged en de PR vertrekt van `claude/project-thread-hhnqx8`.
 
 Branch: `claude/project-thread-hhnqx8`, vertrokken van `main` (`83619ec`). De sessie op de desktop werkte op `claude/montage-naad-desktop`, vertrokken van `hhnqx8` (`6fea922`).
 

@@ -1,6 +1,6 @@
 # Fab-catalogus
 
-Alle 205 packs in Jonas' Fab-bibliotheek. Gelezen op 15 dec 2026 (202 packs) en op 16 dec 2026 via de FabToolset vergeleken met de bibliotheek zelf: drie packs van 15 dec ontbraken en staan er nu bij. Alles is al van Jonas, er valt niets meer te betalen. Er is nog niets aan het project toegevoegd.
+Alle 206 packs in Jonas' Fab-bibliotheek. Gelezen op 15 dec 2026 (202 packs) en op 16 dec 2026 via de FabToolset vergeleken met de bibliotheek zelf: drie packs van 15 dec ontbraken en staan er nu bij. Op 23 dec 2026 kwam AnimGen Example erbij. Alles is al van Jonas, er valt niets meer te betalen. Er is nog niets aan het project toegevoegd. Twee plugins die Jonas op 23 dec 2026 wilde toevoegen maar die niet in de bibliotheek staan, vind je onderaan bij [Bekeken, niet in de bibliotheek](#bekeken-niet-in-de-bibliotheek).
 
 > **Kijk hier eerst.**
 > Voor animaties kijk je eerst in Epic's Game Animation Sample (GASP, geen Fab-pack van Jonas' bibliotheek maar de vaste eerste bron sinds 18 dec 2026), daarna hier.
@@ -15,7 +15,7 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 - **Referentie**: code of systeem om naar te kijken. Onze eigen C++ blijft de basis.
 - **Misschien**: hangt af van een keuze die nog open is (visuele stijl, andere klassen) of komt pas later.
 - **Niet relevant**: past niet bij het project of is te zwaar.
-- **UE**: de engineversies die Fab vermeldt. Bijna geen pack noemt 5.9. Gewone assets (meshes, textures, animaties, Niagara) kan je migreren; C++-plugins moet je voor 5.9 opnieuw compileren.
+- **UE**: de engineversies die Fab vermeldt. Bijna geen pack noemt 5.9. Gewone assets (meshes, textures, animaties, Niagara) kan je migreren; C++-plugins moet je voor 5.9 opnieuw compileren. De FabToolset installeert een code-plugin alleen als Fab er een build voor 5.9 van heeft: een build voor 5.8 of ouder weigert hij (gezien op 23 dec 2026 bij AnimGen Example).
 - **VRAM** (de laptop heeft 4 GB): *licht* is geen probleem; *midden (4K)* betekent textures op 2048 zetten; *zwaar* betekent Nanite of 8K, liever niet.
 - **Licentie**: de Fab Standard License geldt voor alles, ook voor commercieel gebruik. Epic- en Twinmotion-content mag je alleen in Unreal gebruiken. Geen enkel pack staat als AI-gegenereerd gemarkeerd.
 - Quixel Megascans (gratis via Fab) staan niet in deze lijst. Ze zijn vaak 4K tot 8K, dus let daar op met 4 GB VRAM.
@@ -58,7 +58,7 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [NPC Optimizator](https://www.fab.com/listings/8ecf84fa-0b4e-4e00-a696-638e1ee7b6ec) | Plugin | 4.25 tot 5.7 | n.v.t. | Pas als veel vijanden de framerate drukken; eerst Animation Budget Allocator proberen |
 | [Survivors Roguelike - Multiplayer Game Template](https://www.fab.com/listings/9662b194-6662-4a8b-b81a-b8506e28d413) | Template | 5.0 tot 5.8 | n.v.t. | Level-ups en upgrade-keuze als data; geen freeflow |
 
-## Misschien (40)
+## Misschien (41)
 
 | Pack | Soort | UE | VRAM | Waarvoor |
 |---|---|---|---|---|
@@ -99,6 +99,7 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [Dunpix Ultimate Weapon Customization + Futuristic Set](https://www.fab.com/listings/b4773e74-37b7-437f-a876-358a58ebd12e) | Systeem | 5.1 tot 5.6 | n.v.t. | Futuristische wapens voor de gunslinger; onderdelen-idee voor upgrades |
 | [MetaHuman Plugin](https://www.fab.com/listings/055a6486-ad17-4590-aa1e-261d47f7f041) | Plugin | 5.0 tot 5.5 | n.v.t. | Mesh to MetaHuman: menselijk gezicht van de robotmens; zwaar voor 4 GB |
 | [Stats & Achievements Integration](https://www.fab.com/listings/c7c895bc-d525-4bb0-b462-7e0a107052d0) | Plugin | 4.25 tot 5.8 | n.v.t. | Steam-achievements, later |
+| [AnimGen Example](https://www.fab.com/listings/df37eb46-09bf-4604-9307-cdc39c769790) | Plugin | 5.8 | niet nagekeken | Epics voorbeeld bij de experimentele AnimGen-plugin: een spelerpersonage dat wandelt en met een pistool richt (opnieuw te trainen) en een NPC die in veel stijlen wandelt (voorgetraind). Kandidaat voor de gang per robotniveau; er zitten geen gevechten in. Code-plugin zonder build voor 5.9: Fab weigert de installatie (23 dec 2026). De AnimGen-plugin zelf zit wel in 5.9, zie [`specs/animatieplugins-proef.md`](specs/animatieplugins-proef.md) |
 | [Sci-Fi Modular Hover Vehicles](https://www.fab.com/listings/41a20200-0cbe-485d-afba-7a10323cbead) | Voertuigen | 4.27 tot 5.4 | licht | Decor voor sci-fi-arena of ombouwen tot vliegende drone-vijand |
 | [Unreal Learning Kit](https://www.fab.com/listings/1a2b1d97-bc88-4c3f-98b8-22369b5c3170) | Leerproject | 4.26 tot 5.4 | n.v.t. | Geanimeerd personage (tag Robotic), mobiel geoptimaliseerd; nakijken als testpop |
 | [Modular Subway Tunnels](https://www.fab.com/listings/99cf1f16-23a4-4a61-9e66-bd86ccfa44c2) | Omgeving | 4.19 tot 5.8 | niet nagekeken | Ondergrondse arena uit modulaire stukken: tunnels, gangen, kamers, hermetische deuren, leidingen. Hangt af van de visuele stijl |
@@ -244,3 +245,12 @@ Bron van deze lijst: `docs/fab-catalogus.md` in de repo, met een kopie in de Obs
 | [Unreal Futures: Careers in Advertising](https://www.fab.com/listings/aad96195-19d6-445f-b227-ceea98b6ee57) | Leerproject | Cursusmateriaal reclame |
 | [NPC Eyes Sight System PRO](https://www.fab.com/listings/6b54716a-dd21-414d-b78f-384068de14b7) | Plugin | Zicht voor NPC's met licht en schaduw, voor stealth. Het ontwerp heeft geen stealth, en de code-plugin heeft geen build voor 5.9 |
 | [Toy Maker's Workshop Environment](https://www.fab.com/listings/c8189b81-15f5-466a-b70d-e0958b0f6209) | Omgeving | Rustieke speelgoedwerkplaats in hout |
+
+## Bekeken, niet in de bibliotheek
+
+Plugins die Jonas wilde toevoegen maar die niet in zijn bibliotheek staan. Verslag van de proef van 23 dec 2026: [`specs/animatieplugins-proef.md`](specs/animatieplugins-proef.md).
+
+| Pack | Soort | UE | Prijs | Stand |
+|---|---|---|---|---|
+| [Cascadeur LiveLink](https://www.fab.com/listings/0a9ede1f-a442-49b8-9e29-fddc6992c803) | Plugin | 5.5 tot 5.8 | Gratis | Stuurt een animatie uit Cascadeur live naar Unreal. Nog geen build voor 5.9, en Live Link vraagt in Cascadeur zelf het betaalde Indie-plan. Jonas wacht voorlopig met Cascadeur (23 dec 2026) |
+| [Root Motion Normalizer](https://www.fab.com/listings/aa6bc0ee-f7b1-4d94-9520-7c7bed1b9305) | Plugin | 5.8 | Gratis | Geeft animaties zonder root-bot (Mixamo) echte root motion. In België niet beschikbaar, valt af. De IK Retargeter van 5.9 en een Blender-script doen hetzelfde, getest op 23 dec 2026 |

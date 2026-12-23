@@ -248,6 +248,23 @@
 - Nieuwe open vraag: hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen?
 - Vault bijgewerkt: beslissingen, logboek, de vijf vraagnotities (nu beslist), de nieuwe vraagnotitie `Levenspunten aflezen zonder levensbalk`, Besturing (een stuk over de HUD), Freeflow combat, Vijanden en moeilijkheid, Basisvijand, Hulpmiddelen, de fasenotities 4, 5 en 8 en de hub. De gewijzigde notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23`.
 
+## 23 dec 2026 – alles op GitHub voor de overstap naar de desktop
+
+- Jonas vroeg om alles van de laptop te pushen, omdat hij op de desktop verder werkt. Er lag niets: de werkmap was schoon, geen enkele lokale commit of branch ontbrak op GitHub, en `git lfs push --all origin` meldde alle 537 LFS-objecten op de server. Twee losse commits van 15 dec (een stash en een tussenstap) bevatten alleen wat later gewoon gecommit is.
+- De laptop staat nu op `main` van na PR 33 en PR 34 (`83619ec`), op de branch `claude/project-thread-7atigo`.
+- In `vault-updates/` op `main` stonden nog drie updates van de desktop (level 1-model, GASP met Motion Matching, Tripo-basismodel). Ze kwamen mee met PR 34 en waren niet bij de tien die op 23 dec verwerkt zijn. Nu verwerkt in de vault: logboek (vier ingangen), beslissingen (Motion Matched Interactions), Animatie (twee nieuwe stukken), Robotmens, Hulpmiddelen, de fasenotities 4, 5 en 7, de hub en de nieuwe vraagnotitie `Pivot glijdt bij Motion Matching`. 846 wikilinks nagekeken, geen dode. De notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23c`.
+- De drie bestanden zijn uit de repo gehaald. Geen code gewijzigd, dus geen build en geen testrun.
+- **Hierna:** op de desktop `git pull` op `main`. De vault staat alleen op de laptop; wat de desktop voor de vault schrijft, komt opnieuw in `vault-updates/`.
+
+## 23 dec 2026 – open PR's opgeruimd (cloudthread)
+
+- Jonas vroeg om PR 35 en PR 27 te mergen en de twee andere bij te werken. PR 35 (drie verwerkte vault-updates uit de repo) en PR 27 (de metingen van de Kimodo-promptstudie) staan in `main` (`4bba3a1`).
+- PR 32 (effectreferentie stof en puin) heeft `main` binnengekregen. Twee conflicten opgelost: in `CLAUDE.md` blijven de regels van fase 4 staan en krijgt de Kimodo-regel de verwijzing naar de effectreferentie; in de projectomschrijving staan de alinea over de promptstudie en die over de effecten na elkaar.
+- PR 25 (proef met MotionBricks) heeft `main` binnengekregen. In `docs/hulpmiddelen.md` komt de rij van Cascadeur uit `main` en houdt de rij van MotionBricks de uitkomst van de proef. De vault-update van 17 dec was op `main` al verwerkt en verwijderd; de aanvulling over de proef staat nu in `vault-updates/2026-12-17-motionbricks-proef.md`.
+- Nagekeken: GitHub meldde PR 32 en PR 25 als zonder conflicten, en een proefmerge van beide samen op `main` was schoon. Alleen documentatie, dus geen build en geen testrun.
+- Jonas gaf daarna zijn ja voor de rest: PR 32 en PR 25 staan ook in `main` (`0489867`), en deze ingang komt erbij met PR 37. Er staan geen PR's met alleen documentatie meer open.
+- **Hierna:** in `vault-updates/` wachten vijf bestanden op de laptop: de Kimodo-promptstudie, de proef met MotionBricks, de effectreferentie, de animatieplugins en deze opruimronde.
+
 ## 23 dec 2026 – de combatcode naast de zes UAF-regels
 
 - Jonas deelde een rapport dat de combatcode op `83619ec` toetst aan zes regels voor freeflow combat op UAF. Vastgelegd in het Nederlands in `docs/referenties/uaf-regels-combatcode.md`.
@@ -265,3 +282,10 @@
 - Eindrun na de reviewpunten, volledige build en de hele suite: `Geslaagd: 251, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21.20 s`.
 - Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en de vault (geen vault op de desktop; `vault-updates/2026-12-23-uaf-regels-en-montagenaad.md` is aangevuld). De wijziging van Jonas in `RobotRoguelite.uproject` staat nog in de werkmap en is niet gecommit.
 - **Hierna:** de cloudthread opent de PR vanaf `claude/montage-naad-desktop`.
+
+## 23 dec 2026 – de montagenaad naar een PR (cloudthread)
+
+- De branch van de desktop (`claude/montage-naad-desktop`, `e316776`) is overgenomen in `claude/project-thread-hhnqx8`, en `main` (`262ac94`) is erin gemerged. Twee conflicten, allebei in documentatie: in de projectomschrijving houdt de UAF-regel de verwijzing naar de referentie en komt de regel over eigen animaties uit `main`; in dit bestand staan de ingangen van beide kanten onder elkaar.
+- `main` kreeg sinds `83619ec` alleen documentatie en een skill: geen bestand in `Source/`, `Content/` of `Config/`. De testrun van de desktop (251 groen) geldt dus ook voor de gemergde branch; er is niet opnieuw gebouwd.
+- De PR vertrekt van `claude/project-thread-hhnqx8`.
+- **Hierna:** Jonas kijkt de PR na en merget. `vault-updates/2026-12-23-uaf-regels-en-montagenaad.md` wacht op de laptop.
