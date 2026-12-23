@@ -29,6 +29,9 @@ namespace RRCombatTest
 	/** De trainingspop van de game, met ABP_TrainingDummy, reactie- en nederlaagmontages en RecoverDelay. */
 	extern const TCHAR* const TrainingDummyClassPath;
 
+	/** De basisvijand van de game, met zijn mesh, moveset, montages en waarschuwing. */
+	extern const TCHAR* const EnemyClassPath;
+
 	/** Curve in de aanvalsmontages die de voet-IK van ABP_Unarmed uitzet. */
 	extern const FName DisableFootIKCurveName;
 
@@ -233,6 +236,7 @@ namespace RRCombatTest
 	/**
 	 * De moveset heeft drie stappen. Elke montage heeft één warp-venster voor het aanvalsdoelwit, raakvensters op botten
 	 * van de mesh die sluiten voor het uitfaden, een combovenster na het laatste raakvenster en de curve DisableFootIK.
+	 * Elke slag recht vooruit draait vroeg naar het doelwit; een draai-aanval houdt Slerp (fase 4, taak 7).
 	 * Ontregelde kopieën van een echte montage bewijzen dat de controle elk gebrek ziet.
 	 */
 	bool RealMovesetIsComplete(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
@@ -459,4 +463,46 @@ namespace RRCombatTest
 	 * blijft liggen.
 	 */
 	bool CounterReactionOfEnemy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	// Fase 4: de echte assets van de vijand, de counter en het vroeg draaien. De speler houdt hier de montages van zijn Blueprint. Tijden,
+	// schade en afstanden komen uit de assets; elk scenario meldt wat het mat.
+
+	/**
+	 * BP_Enemy_Basic heeft een moveset, reacties, nederlagen die blijven staan en een widgetklasse. In de wereld krijgt hij een AI-controller
+	 * en een AnimInstance, en is zijn waarschuwing onzichtbaar. Een ontregelde vijand bewijst dat de controle elk gebrek ziet.
+	 */
+	bool RealEnemyBlueprintIsComplete(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * CounterMontage voldoet aan de eisen voor een aanval, zonder combovenster. CounterAction staat op een toets in IMC_Default, en de speler
+	 * heeft reacties en nederlagen die blijven staan. Ontregelde kopieën bewijzen dat de controle elk gebrek ziet.
+	 */
+	bool RealPlayerCounterSetupIsComplete(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een echte vijand nadert, cirkelt, kondigt aan en raakt een speler die stilstaat, één keer en met de schade uit zijn moveset. De
+	 * waarschuwing staat er tot het raakvenster opent. De echte reactie verplaatst de speler niet, en daarna is hij weer vrij.
+	 */
+	bool RealEnemyAttackHitsPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een counter tijdens de waarschuwing, op een vijand op de ring, vlak binnen MaxCounterDistance en recht achter de rug van de speler: de echte
+	 * countermontage raakt de vijand één keer met CounterDamage, de speler eindigt op CounterStandOffDistance, en de aanval van de vijand komt er nooit.
+	 */
+	bool RealCounterConnects(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** De eerste slag van de echte combo landt op een echte vijand die bij de druk nog cirkelde. */
+	bool RealPlayerHitsCirclingEnemy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * De echte nederlaag van de speler, voor elke kant: hij blijft in zijn laatste houding liggen, verschuift hoogstens de root motion van de
+	 * montage, en staat na Revive weer recht met volle levenspunten.
+	 */
+	bool RealDefeatMovesAndRecovers(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Vroeg draaien bij een doelwissel: elke rechte vervolgslag van de echte combo op een pop op 90 en 180 graden, minstens een per stap. De draai is klaar als het eerste
+	 * raakvenster opent, gaat nooit sneller dan WarpMaxRotationRate, en de slag raakt. Een kopie zonder vroeg draaien staat dan veel verder.
+	 */
+	bool RealEarlyTurnOnTargetSwitch(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 }

@@ -2,7 +2,7 @@
 
 Roadmapfase 4 uit [`projectomschrijving.md`](../projectomschrijving.md#scope-en-roadmap): eenvoudige AI, een aanvalsmanager met tokens, een waarschuwingsindicator en counters. De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
-Status: spec geschreven op 22 dec 2026, vertrokken van `main` na PR 30 en PR 31. In aanbouw op de laptop, branch `claude/project-thread-xk9rhf`.
+Status: spec geschreven op 22 dec 2026, vertrokken van `main` na PR 30 en PR 31. Gebouwd op 22 en 23 dec 2026 op de laptop, branch `claude/project-thread-xk9rhf`. Wat bij het bouwen anders uitviel dan de eerste versie aannam, staat telkens bij de taak en onder [Ontwerpkeuzes en bekende grenzen](#ontwerpkeuzes-en-bekende-grenzen).
 
 ## Doel
 
@@ -263,19 +263,69 @@ Gemeten door het script voor `AM_Counter_01` (1,00 s lang, eindafstand 90 cm, `M
 | Eerste treffer van 500 cm | 0,458 s |
 | Dichtste nadering van de hand | 39 cm binnen de capsule, op elke afstand |
 
-Uit de verkenning: de reactiemontages (`AM_HitReact_Front`, `_Back`) hebben geen root motion en verplaatsen de speler niet. De nederlaagmontages (`AM_Death_*`) hebben root motion en verplaatsen wie valt 126 tot 218 cm; ze faden niet vanzelf uit. 
+Uit de verkenning: de reactiemontages (`AM_HitReact_Front`, `_Back`) hebben geen root motion en verplaatsen de speler niet. De nederlaagmontages (`AM_Death_*`) hebben root motion en verplaatsen wie valt 126 tot 218 cm; ze faden niet vanzelf uit.
+
 ### Taak 6: tests op de echte assets
 
 1. `RealEnemyBlueprintIsComplete`: `BP_Enemy_Basic` laadt, zijn moveset heeft geen problemen, de reactie- en nederlaagmontages en de widgetklasse zijn gezet.
 2. `RealPlayerCounterSetupIsComplete`: `CounterMontage` heeft een warp- en een raakvenster, `CounterAction` is gezet, en de speler heeft reactiemontages.
 3. `RealEnemyAttackHitsPlayer`: een echte vijand op de ring kondigt aan en raakt een stilstaande speler; de test meet de tijd van het begin van de waarschuwing tot de treffer.
-4. `RealCounterConnects`: counter tijdens de waarschuwing; de slag van `AM_Counter_01` raakt de vijand, en de speler eindigt op de eindafstand.
+4. `RealCounterConnects`: counter tijdens de waarschuwing; de slag van `AM_Counter_01` raakt de vijand in een raakvenster van de montage, en de speler eindigt op de eindafstand. Drie gevallen: van de ring, van 495 cm, en met de vijand achter de rug (uit de review).
 5. `RealPlayerHitsCirclingEnemy`: de eerste slag van de combo landt op een vijand die net nog cirkelde.
 6. `RealGameModeIsOurs` (uit de review van taak 2): de klasse uit `GlobalDefaultGameMode` laadt en is een kind van `ARRGameMode`. `BP_ThirdPersonGameMode` komt daar via een CoreRedirect; de test pint die vast.
+7. `RealDefeatMovesAndRecovers` (uit de reviews): een speler met zijn echte nederlaagmontages blijft liggen tot `Revive()`, verschuift zo ver als de root motion van de montage, en staat daarna weer recht.
+8. `RealLevelHasEnemies`: `Lvl_ThirdPerson` heeft drie `BP_Enemy_Basic`, geteld via het assetregister zonder het level te laden.
+
+Gemeten op 23 dec 2026 (gelijk op de Animation Blueprint en op UAF):
+
+| Wat | Waarde |
+|---|---|
+| Vijand raakt de speler, van 350 cm met `AM_Attack_01` | De treffer valt 1,350 s na het begin van de waarschuwing (0,767 s in de montage) |
+| Hoe lang de waarschuwing er staat | 0,883 s: de aankondiging van 0,6 s plus de tijd tot het raakvenster opent |
+| Verschuiving van de speler door de reactie | 0,00 cm |
+| Counter van 350 cm | De treffer valt 0,450 s na de druk; de speler eindigt op 90,0 cm van waar de vijand stond |
+| Counter van 495 cm | 0,467 s na de druk, eindafstand 90,0 cm |
+| Counter op een vijand achter de rug (350 cm, 180 graden) | 0,450 s na de druk, eindafstand 90,0 cm. Als het raakvenster opent, staat de speler nog 3,1 graden naast de vijand (0,3 graden bij een vijand op 42 graden); bij de treffer 0,0 |
+| Speler raakt een cirkelende vijand (120 cm/s op 351 cm) | De opener raakt 0,717 s na de druk; de vijand liep tot dan nog 0,9 cm uit |
+| Verschuiving bij een nederlaag | Front 127,3 cm, Back 195,5 cm, Left 204,0 cm, Right 218,3 cm: telkens de root motion van de montage |
 
 ### Taak 7: vroeg draaien bij een doelwissel
 
-Stap 1 uit [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md#1-vroeg-draaien-in-plaats-van-over-de-hele-slag): in `setup_attack_montage` van `fase2_assets.py` krijgt elke aanval een `warp_rotation_time_multiplier`, zo dat de draai klaar is aan het einde van de aanloop, en een `warp_max_rotation_rate` als vangnet. De test speelt stap 2 en stap 3 van de echte combo op een pop op 90 en op 180 graden en kijkt na dat de capsule na de aanloop binnen een paar graden van het doelwit staat, dat de slag nog raakt, en dat `RealTurnAttackPerSector` binnen zijn grenzen blijft. De gemeten waarden komen in dit document.
+Stap 1 uit [`../referenties/doelwissel-in-de-combo.md`](../referenties/doelwissel-in-de-combo.md#1-vroeg-draaien-in-plaats-van-over-de-hele-slag): in `setup_attack_montage` van `fase2_assets.py` krijgt elke aanval een `warp_rotation_time_multiplier`, zo dat de draai klaar is aan het einde van de aanloop, en een `warp_max_rotation_rate` als vangnet.
+
+Gebouwd op 23 dec 2026. De aanloop eindigt waar het eerste raakvenster van de aanval opent. `warp_rotation` in `fase2_assets.py` rekent per montage twee waarden uit:
+
+- De `WarpRotationTimeMultiplier`. De engine draait elke frame het deel `dt / (resterende venstertijd x multiplier)` van wat nog te draaien is. Zonder grens rest na de aanloop nog `((T - aanloop) / T) ^ (1 / multiplier)` van de hoek; de multiplier is zo gekozen dat dat 1 procent is.
+- De `WarpMaxRotationRate`, met de rotatiemethode `SlerpWithClampedRate`. Zonder grens doet een draai van 180 graden in de eerste frame al tientallen graden. De grens laat 180 graden passen in 75 procent van de aanloop.
+
+De twee werken op elkaar in: een grote draai loopt eerst een tijd op de grens en begint pas daarna uit te lopen, dus er rest meer dan die 1 procent. De eerste versie rekende met 3 procent en 85 procent en hield daar geen rekening mee. De test van deze taak viel daarop rood uit: slag 3 op een pop op 180 graden stond nog 12,6 graden naast het doelwit toen de slag vertrok. Met de bijgestelde waarden is dat 5,0 graden.
+
+| Montage | Warp-venster | Aanloop | Multiplier | Grens (graden per seconde) |
+|---|---|---|---|---|
+| `AM_Attack_01` | 0 tot 0,80 s | 0,30 s | 0,102 | 800 |
+| `AM_Attack_Kimodo_01` | 0 tot 0,50 s | 0,40 s | 0,349 | 600 |
+| `AM_Attack_03` | 0 tot 1,33 s | 0,25 s | 0,045 | 960 |
+| `AM_Attack_Opener_01` | 0 tot 0,73 s | 0,59 s | 0,349 | 409 |
+| `AM_Attack_02` (reserve) en `AM_Counter_01` | 0 tot 0,50 s | 0,30 s | 0,199 | 800 |
+
+Gemeten door `RealEarlyTurnOnTargetSwitch` (de hoek tussen de capsule en het doelwit op het moment dat het eerste raakvenster opent; "zonder" is dezelfde montage met de standaard van Skew Warp):
+
+| Slag | Pop op | Met vroeg draaien | Zonder | Bij de treffer, met en zonder | Snelste frame en grens (graden per seconde) |
+|---|---|---|---|---|---|
+| 2, `AM_Attack_Opener_01` | 90 graden | 0,6 | 16,8 | 0,0 en 2,1 | 360 en 409 |
+| 2, `AM_Attack_Opener_01` | 180 graden | 1,7 | 33,5 | 0,0 en 4,2 | 409 en 409 |
+| 2, `AM_Attack_Kimodo_01` | 90 graden | 0,7 | 18,7 | 0,1 en 6,2 | 533 en 600 |
+| 2, `AM_Attack_Kimodo_01` | 180 graden | 2,1 | 37,3 | 0,1 en 6,2 | 600 en 600 |
+| 3, `AM_Attack_03` | 90 graden | 0,7 | 74,1 | 0,0 en 8,0 | 960 en 960 |
+| 3, `AM_Attack_03` | 180 graden | 5,0 | 148,1 | 0,0 en 11,4 | 960 en 960 |
+
+Elke slag raakt de pop één keer, met de schade van die aanval. De test eist hoogstens 3,0 graden bij 90 en 7,0 bij 180, en dat de kopie zonder vroeg draaien minstens vier keer verder van het doelwit staat. `RealTurnAttackPerSector` bleef groen met ongewijzigde grenzen (hoogstens 20,5 graden warp en 497 graden per seconde). `RealMovesetIsComplete` eist nu dat elke aanval zonder hoek- of kantvoorwaarde vroeg draait.
+
+De draai-aanvallen (`AM_Attack_Turn_*`) houden de standaard (`Slerp`, 1, geen grens): hun draai zit in de animatie, Skew Warp draait hoogstens 22,5 graden bij, en `RealTurnAttackPerSector` bewaakt hun draaisnelheid. De counter draait ook vroeg. Omdat de basisvijand `AM_Attack_01` speelt, draait ook hij vroeg naar waar de speler stond.
+
+Volgorde: de montages zijn opnieuw gemaakt voor taak 6 begon (alle 217 tests bleven groen), en de test van deze taak is in dezelfde beurt van de builder geschreven als de tests van taak 6. Zo was er één bouwronde en één review minder nodig. De test speelt stap 2 en stap 3 van de echte combo op een pop op 90 en op 180 graden en kijkt na dat de capsule na de aanloop binnen een paar graden van het doelwit staat en dat de slag nog raakt. De draai-aanvallen bewaakt hij niet; dat blijft het werk van `RealTurnAttackPerSector`.
+
+Na de review rekent het script de draai ook zelf na. `predicted_remaining` in `fase2_assets.py` speelt de formule van de engine na (`RootMotionModifier.cpp`, `SlerpWithClampedRate` met lineaire easing) en het script weigert een aanval die na de aanloop nog meer dan 7 graden naast een doelwit op 180 graden zou staan. De draaisnelheid is begrensd op 1000 graden per seconde (`EARLY_TURN_MAX_RATE`): een aanval met een aanloop van 0,15 s zou anders ongemerkt 1600 graden per seconde krijgen, en met de grens weigert het script haar. De narekening is een schatting; de test meet 1 tot 2 graden meer. Bij 30 beelden per seconde rest er volgens de narekening minder dan bij 60, bij 120 iets meer (hoogstens 4,4 graden voor slag 3); gemeten is alleen 60. Het script zet en controleert ook `AddRotationEasingFunc` op `Linear` (experimenteel in UE 5.9): de formule geldt alleen daarmee.
 
 Deze taak staat los van de vijanden. Ze zit in deze fase omdat ze alleen het script en de montages raakt en dus niet botst met de branch die de Animation Blueprint van de speler vervangt.
 
@@ -291,8 +341,11 @@ Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build gesla
 | 3 | 189 | Onder `AI.EnemyBrain.`: `ShouldEngage`, `ApproachOrCircle`, `ApproachInput`, `RingInput`, `OrbitInput`, `SeparationInput`, `CanStartAttack`, `AttackInterval`, `ReverseOrbit`. Onder `Combat.Enemy.` en `UAFProef.Enemy.` (de speler wisselt van personage, de vijand draait altijd op de Animation Blueprint): `EngagesAndHoldsRing`, `KeepsWaitingWhileChasing`, `TakeTurns`, `WarningFollowsCounterWindow`, `AttackHitsPlayer`, `HitGivesUpTurn`, `DefeatFreesToken`, `StandsStillWhenAttacked`, `TeamRule`, `RetriesRefusedToken`, `WithoutTargetIdles`, `TargetsFirstPlayer`, `NeedsRangeAndSight`, `KeepApart`, `AttackThatStopsGivesUpTurn`, `TurnAroundWhenTheyMeet`, `WaitComesFromSeed`, `IgnoresTargetOnOtherLevel`. Onder `Combat.Hit.` en `UAFProef.Hit.`: `CounterWindow` |
 | 4 | 217 | Onder `Combat.Counter.` en `UAFProef.Counter.`: `BreaksTelegraph`, `BreaksRunningAttack`, `NothingToCounter`, `BlocksIncomingHit`, `BufferedAttackReadsStick`, `TwoAttackers`, `WithoutMontage`, `SurvivesLostMontage`, `PlayerButton`, `InterruptsOwnAttack`, `BlockedStates`, `ReactionOfEnemy`, `StalePressExpires`, `HitsBystander` |
 | 5 | 217 | Geen nieuwe tests. De testscène van de vijanden maakt nu ook de nederlaagmontages van de speler leeg: met de echte montages erop schoof een verslagen speler van de ring en vielen twee scenario's (`Enemy.WithoutTargetIdles` op beide personages) rood uit |
+| 6 en 7 | 233 | Na de review bleef het aantal gelijk: het geval achter de rug zit in `RealCounterConnects`, en `RealEarlyTurnOnTargetSwitch` eist nu minstens één rechte slag per vervolgstap. Op beide personages: `Enemy.RealEnemyBlueprintIsComplete`, `Enemy.RealEnemyAttackHitsPlayer`, `Enemy.RealPlayerHitsCirclingEnemy`, `Counter.RealPlayerCounterSetupIsComplete`, `Counter.RealCounterConnects`, `Hit.RealDefeatMovesAndRecovers`, `Attack.RealEarlyTurnOnTargetSwitch`. Eén keer: `Game.RealGameModeIsOurs`, `Game.RealLevelHasEnemies` |
 
 De namen beginnen met `RobotRoguelite.`. De builder keek elke nieuwe test na met een tijdelijke mutatie: zonder de regel die ze bewaakt, faalt ze.
+
+Niet vastgepind na taak 6 en 7: waar de drie vijanden in het level staan en of ze op de vloer staan (`RealLevelHasEnemies` telt ze alleen, zonder het level te laden; het script controleert de plek bij het plaatsen), de rode tint, en het vroeg draaien van `AM_Attack_01` als eerste slag van de speler (de statische regel in `RealMovesetIsComplete` dekt haar, de meting in `RealEarlyTurnOnTargetSwitch` speelt alleen de vervolgstappen). Het vroeg draaien is gemeten bij 60 beelden per seconde.
 
 Niet vastgepind na taak 4: het wissen van de countertimer in `EndPlay`, een countermontage met afspeelsnelheid nul, een aanvaller die midden in de counter vernietigd wordt, en het verversen van de botten tijdens een counter (dezelfde code als bij de aanval).
 
@@ -334,6 +387,10 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - **Namen in testbestanden krijgen een voorvoegsel per bestand.** Unreal Build Tool voegt de bestanden van een module samen (een unity-build) zodra ze er 32 telt, de gegenereerde `.gen.cpp` meegerekend; bestanden die nog niet gecommit zijn, vallen er tot na de commit buiten. De gamemodule haalt die drempel sinds taak 3 (35), de testmodule nog niet (27). In een unity-build botsen gelijke namen uit anonieme namespaces, in een build die niets met die wijziging te maken heeft.
 - **Het brein tikt.** Bewegingsinvoer moet elke frame komen. Per vijand per frame kost dat één overlap van 150 cm (de buren) en, zolang het zicht geblokkeerd is, één zichtlijn. Bij drie vijanden is dat niets; bij de golven van fase 6 opnieuw te bekijken.
 - **Een doelwit dat wisselt tijdens een aanval.** Gaat het brein tijdens `Attack` naar `Idle` terwijl de speler nog aanvalbaar is (alleen via `SetTarget(nullptr)` of een wissel van pawn), dan loopt de slag door zonder token en zonder waarschuwing.
+- **Tussen het verdwijnen van de waarschuwing en de treffer zit bijna een halve seconde.** Het countervenster sluit als het raakvenster van `AM_Attack_01` opent (0,30 s in de montage), maar van op de ring komt de vuist pas op 0,767 s aan. In die 0,467 s kan de speler niet meer counteren, alleen nog weglopen. Het volgt uit de regel in deze spec; of het eerlijk aanvoelt, moet Jonas spelen. De kleinste ingreep als het stoort: de vijand een eigen aanvalsmontage geven met een raakvenster dat later opent (een regel in `fase4_assets.py`), zodat de waarschuwing blijft staan tot vlak voor de slag.
+- **Een rechte slag draait sneller dan de grens van fase 3.** Fase 3 hield 720 graden per seconde aan als bovengrens voor de capsule, en de draai-aanvallen blijven daaronder (hoogstens 497). Met vroeg draaien haalt een rechte slag op een doelwit achter de rug 800 (`AM_Attack_01`, `AM_Attack_02`, de counter) tot 960 graden per seconde (`AM_Attack_03`, 180 graden in 0,19 s). Dat gebeurt alleen als de speler een rechte slag kiest voor een doelwit ver naast of achter hem; de draai-aanvallen bestaan om dat geval op te vangen. Of het klappen stoort, moet Jonas zien. Trager draaien kan met `EARLY_TURN_RATE_FRACTION`, maar dan staat de capsule nog scheef als de slag vertrekt.
+- **De vijand deelt `AM_Attack_01` met de speler.** Elke bijstelling van de eerste slag van de speler verandert de vijand mee, ook hoe lang zijn waarschuwing staat. Taak 7 deed dat al één keer (de draaigrens ging van 706 naar 800). Een eigen montage ontkoppelt dat; uiterlijk bij de vijandtypes van fase 8.
+- **Geen levensbalk.** De enige widget is de waarschuwing. De speler ziet zijn levenspunten niet en valt na tien treffers (10 schade op 100 levenspunten) zonder aankondiging om. De roadmap noemt nog geen fase voor de HUD.
 - **De aanval van de vijand mikt op waar de speler stond.** Wie wegloopt, wordt niet geraakt. Dat is bedoeld zolang er geen ontwijkknop is.
 
 ## Open vragen
@@ -342,3 +399,5 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - [ ] Hoeveel tokens op de standaardmoeilijkheid: 1, of 2 zoals de projectomschrijving als bovengrens noemt?
 - [ ] Mag blind op counter drukken straffeloos blijven tot fase 5?
 - [ ] Krijgt de basisvijand een eigen uiterlijk uit een pack (Military Mercenary Bandit), of blijft hij de mannequin tot de stijl van de game vastligt?
+- [ ] In welke fase komt de levensbalk van de speler? De roadmap noemt de HUD nergens.
+- [ ] Voelt de halve seconde tussen het verdwijnen van de waarschuwing en de treffer eerlijk aan, of moet de waarschuwing blijven staan tot vlak voor de slag?

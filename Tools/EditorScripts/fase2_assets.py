@@ -103,17 +103,32 @@ DECIMALS = 3
 # recht vooruit gaat. Met deze instellingen is de draai klaar aan het einde van de aanloop, het moment waarop het eerste
 # raakvenster opent.
 #   - WarpRotationTimeMultiplier: de engine draait elke frame het deel dt / (resterende venstertijd x multiplier) van
-#     wat nog te draaien is. Na de aanloop rest dan nog ((T - aanloop) / T) ^ (1 / multiplier) van de hoek; de
+#     wat nog te draaien is. Zonder grens rest na de aanloop nog ((T - aanloop) / T) ^ (1 / multiplier) van de hoek; de
 #     multiplier volgt uit EARLY_TURN_REMAINING.
 #   - WarpMaxRotationRate (alleen met de methode SlerpWithClampedRate): het vangnet. Zonder grens zou een draai van
-#     180 graden in de eerste frame al tientallen graden doen. De grens laat 180 graden net binnen de aanloop passen.
+#     180 graden in de eerste frame al tientallen graden doen. De grens laat 180 graden passen in een deel van de aanloop.
+# De twee werken op elkaar in: een grote draai loopt eerst een tijd op de grens en begint pas daarna uit te lopen, dus
+# er rest meer dan EARLY_TURN_REMAINING. De waarden hieronder zijn gemeten met RealEarlyTurnOnTargetSwitch. Met 0,03
+# en 0,85 stond slag 3 (aanloop 0,25 s) op een doelwit op 180 graden nog 12,6 graden naast het doelwit als de slag
+# vertrok; met 0,01 en 0,75 is dat 5 graden, en bij 90 graden minder dan 1. De gemeten rest ligt daarmee op 0,7 tot
+# 2,8 procent van de hoek, niet op 1 procent: EARLY_TURN_REMAINING is een mikpunt, de test en de narekening hieronder
+# zijn de bewaking.
 # Draai-aanvallen (met een hoek- of kantvoorwaarde) houden de standaard: hun draai zit in de animatie, Skew Warp draait
 # hoogstens 22,5 graden bij, en RealTurnAttackPerSector bewaakt hun draaisnelheid.
-EARLY_TURN_REMAINING = 0.03
+EARLY_TURN_REMAINING = 0.01
 # De aanloop is hoogstens dit deel van het warp-venster: daarna moet er venster overblijven om de multiplier uit te rekenen.
 EARLY_TURN_MAX_WINDOW_FRACTION = 0.8
 # De grens op de draaisnelheid laat 180 graden passen in dit deel van de aanloop.
-EARLY_TURN_RATE_FRACTION = 0.85
+EARLY_TURN_RATE_FRACTION = 0.75
+# Bovengrens (graden per seconde) voor die draaisnelheid. Een aanval met een korte aanloop zou anders ongemerkt een heel
+# hoge grens krijgen (0,15 s aanloop geeft 1600 graden per seconde). De hoogste waarde nu is 960 (slag 3).
+EARLY_TURN_MAX_RATE = 1000.0
+# Het script speelt de draai van de engine na (predicted_remaining) en weigert een aanval die na de aanloop nog meer
+# dan dit (graden) naast een doelwit op 180 graden staat. Dezelfde grens als RealEarlyTurnOnTargetSwitch.
+EARLY_TURN_MAX_REMAINING_DEGREES = 7.0
+# De formule hierboven geldt alleen als de engine de draai lineair toevoegt (AddRotationEasingFunc, experimenteel in
+# UE 5.9). Het script zet en controleert die waarde.
+WARP_ROTATION_EASING = "LINEAR"
 DEFAULT_WARP_ROTATION = ("SLERP", 1.0, 0.0)
 
 # De drie slagen. Bot en tijden komen uit een meting van de animaties (per 1/60 s: positie en snelheid van handen en
@@ -517,9 +532,45 @@ def warp_rotation(attack, warp_end):
     run_up = min(min(start for _, start, _, _ in attack["hit_windows"]), EARLY_TURN_MAX_WINDOW_FRACTION * warp_end)
     if run_up <= 0.0:
         return DEFAULT_WARP_ROTATION
-    multiplier = math.log(1.0 - run_up / warp_end) / math.log(EARLY_TURN_REMAINING)
-    rate = 180.0 / (EARLY_TURN_RATE_FRACTION * run_up)
-    return ("SLERP_WITH_CLAMPED_RATE", r(multiplier), round(rate, 0))
+    multiplier = r(math.log(1.0 - run_up / warp_end) / math.log(EARLY_TURN_REMAINING))
+    rate = round(min(180.0 / (EARLY_TURN_RATE_FRACTION * run_up), EARLY_TURN_MAX_RATE), 0)
+    remaining = predicted_remaining(180.0, warp_end, run_up, multiplier, rate)
+    if remaining > EARLY_TURN_MAX_REMAINING_DEGREES:
+        raise RuntimeError(
+            f"{attack['montage']}: na een aanloop van {run_up:.2f} s staat de aanvaller volgens de narekening nog "
+            f"{remaining:.1f} graden naast een doelwit op 180 graden (grens {EARLY_TURN_MAX_REMAINING_DEGREES:.0f}), met "
+            f"{rate:.0f} graden per seconde. Laat het eerste raakvenster later openen, of verhoog EARLY_TURN_MAX_RATE"
+        )
+    return ("SLERP_WITH_CLAMPED_RATE", multiplier, rate)
+
+
+def predicted_remaining(angle, warp_end, run_up, multiplier, rate, step=ROOT_MOTION_SAMPLE_STEP):
+    """Hoek (graden) die na de aanloop nog te draaien is, voor een doelwit dat bij de start op `angle` graden staat.
+    Speelt URootMotionModifier_Warp na (RootMotionModifier.cpp, SlerpWithClampedRate met lineaire easing): elke frame
+    het deel step / (resterende venstertijd x multiplier) van de resterende hoek, begrensd op rate x step. Bij 60
+    beelden per seconde; bij minder beelden rest er minder. Een schatting: de test meet 1 tot 2 graden meer."""
+    time = 0.0
+    while time < run_up - 1e-9:
+        alpha = min(1.0, step / ((warp_end - time) * multiplier))
+        angle -= min(angle * alpha, rate * step)
+        time += step
+    return angle
+
+
+def early_turn_prediction(attack, warp_end, rotation):
+    """Voor het rapport: de voorspelde resthoek (graden) na de aanloop, voor een doelwit op 90 en op 180 graden. None
+    voor een draai-aanval."""
+    method, multiplier, rate = rotation
+    if method != "SLERP_WITH_CLAMPED_RATE":
+        return None
+    run_up = min(min(start for _, start, _, _ in attack["hit_windows"]), EARLY_TURN_MAX_WINDOW_FRACTION * warp_end)
+    return {angle: round(predicted_remaining(float(angle), warp_end, run_up, multiplier, rate), 1) for angle in (90, 180)}
+
+
+def desired_warp_state(warp_end, rotation):
+    """Het warp-venster zoals attack_montage_state het beschrijft."""
+    method, multiplier, rate = rotation
+    return [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", WARP_MODIFIER_CLASS, WARP_TARGET_NAME, method, r(multiplier), r(rate), WARP_ROTATION_EASING)]
 
 
 def add_warp_window(montage, warp_end, rotation):
@@ -534,6 +585,7 @@ def add_warp_window(montage, warp_end, rotation):
     modifier.set_editor_property("rotation_method", getattr(unreal.MotionWarpRotationMethod, method))
     modifier.set_editor_property("warp_rotation_time_multiplier", multiplier)
     modifier.set_editor_property("warp_max_rotation_rate", rate)
+    modifier.set_editor_property("add_rotation_easing_func", getattr(unreal.AlphaBlendOption, WARP_ROTATION_EASING))
     return warp
 
 
@@ -649,6 +701,7 @@ def attack_montage_state(montage):
             modifier.get_editor_property("rotation_method").name if modifier else None,
             r(modifier.get_editor_property("warp_rotation_time_multiplier")) if modifier else None,
             r(modifier.get_editor_property("warp_max_rotation_rate")) if modifier else None,
+            modifier.get_editor_property("add_rotation_easing_func").name if modifier else None,
         )
 
     def hit(state):
@@ -751,11 +804,13 @@ def setup_attack_montage(attack, sizes):
         )
 
     rotation = warp_rotation(attack, warp_end)
+    predicted = early_turn_prediction(attack, warp_end, rotation)
     measured_report[attack["montage"]] = {
         "stand_off": r(sizes["stand_off"]),
         "length": r(length),
         "warp": (0.0, r(warp_end)),
         "warp_rotation": rotation,
+        "predicted_remaining_degrees": predicted,
         "warp_travel_cm": round(warp_travel, 1),
         "hit_windows": attack["hit_windows"],
         "combo": (r(combo_start), r(blend_out_start)),
@@ -766,7 +821,7 @@ def setup_attack_montage(attack, sizes):
         f"{attack['montage']}: lengte {length:.2f} s, warp 0.00-{warp_end:.2f} s ({warp_travel:.1f} cm), "
         f"uitfaden vanaf {blend_out_start:.2f} s, "
         f"raakvensters {[(b, s, e, rad) for b, s, e, rad in attack['hit_windows']]}, "
-        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s, draai {rotation}. "
+        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s, draai {rotation}, voorspelde rest {predicted}. "
         f"Eerste treffer per startafstand: {'; '.join(report)}"
     )
 
@@ -779,7 +834,7 @@ def setup_attack_montage(attack, sizes):
         )
 
     desired = {
-        "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", WARP_MODIFIER_CLASS, WARP_TARGET_NAME, rotation[0], r(rotation[1]), r(rotation[2]))],
+        "warp": desired_warp_state(warp_end, rotation),
         "hit": [(r(start), r(end - start), bone, r(radius)) for bone, start, end, radius in attack["hit_windows"]],
         "combo": [(r(combo_start), r(blend_out_start - combo_start), "RRAnimNotifyState_ComboWindow")],
         "blend_out": r(blend_out),

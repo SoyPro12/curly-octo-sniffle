@@ -3,7 +3,7 @@
 > Bron van waarheid voor wat de game is en hoe ze gebouwd wordt. Opgesteld door Jonas op 14 dec 2026.
 > Wijzigt het concept, pas dan eerst dit document aan.
 
-Architectuurschets, met wat gebouwd is en wat per fase gepland is (bijgewerkt na fase 2, 16 dec 2026): [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
+Architectuurschets, met wat gebouwd is en wat per fase gepland is (bijgewerkt na fase 4, 23 dec 2026): [`docs/diagrammen/architectuur.html`](diagrammen/architectuur.html) (open in een browser).
 
 ## Concept
 
@@ -236,11 +236,11 @@ Hoe dit in de roadmap past (de fases zelf blijven dezelfde):
 ### Combatlogica
 
 - **Combat Component**: alle combatlogica (aanvallen, counters, schade, toestanden) zit in één herbruikbaar component, los van de spelerinput. Speler, vijanden en klonen gebruiken hetzelfde component. Sinds fase 1 is dat `URRCombatComponent`; doelwitten implementeren de interface `IRRCombatTarget` en verwerken een treffer zelf (`ReceiveHit`), zodat een vijand met een schild later zelf beslist wat een slag doet.
-- **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen.
+- **Toestanden**: elk personage zit altijd in één toestand (vrij, aanvallen, counteren, ontwijken, gestunned, neergeslagen). De toestand bepaalt welke acties mogen. Sinds fase 4 bestaan vrij, aanvallen, counteren, geraakt en verslagen.
 - **Input buffer**: een te vroege input wordt onthouden en uitgevoerd zodra het mag, zodat de combat responsief aanvoelt. Sinds fase 2: een druk blijft 0,4 s geldig en wordt gebruikt wanneer het combovenster opent, de aanval afloopt of het personage landt.
 - **Hitdetectie**: tijdens het raakvenster een sphere sweep langs een bot of socket op het wapen, de vuist of de voet, van de vorige naar de huidige plek, met een lijst van al geraakte doelwitten om dubbele schade te vermijden. Het raakvenster is een notify state in de montage (sinds fase 2).
 - **Movesets als Data Assets**: een klasse is vooral data (animaties, schade, timings), geen nieuwe code. Sinds fase 2 is dat `URRMoveset`: een combo is een lijst stappen, en elke stap een lijst aanvallen met montage, schade en voorwaarden.
-- **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden.
+- **Aanvalsmanager**: een centraal systeem dat attack tokens uitdeelt aan vijanden. Sinds fase 4 is dat `URRAttackTokenSubsystem`, één pot per spelwereld, met de instellingen op de GameMode.
 - **Levenspunten**: `URRHealthComponent` houdt de levenspunten bij van alles wat geraakt kan worden. Elke wijziging loopt via één functie en wordt gemeld (ook vanuit Blueprint), zodat UI, hit-reacties en de GameMode luisteren in plaats van zelf te rekenen. Het patroon komt uit Tom Looman's Action Roguelike (zie [`referenties/action-roguelike.md`](referenties/action-roguelike.md)).
 - **Gameplay Ability System (GAS)**: kan later gebruikt worden voor abilities, cooldowns en upgrades, zodra het eenvoudige systeem werkt.
 
@@ -265,7 +265,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | 1 | Basis | Project op basis van de Third Person template, Motion Warping-plugin aan, één aanval die naar een trainingspop warpt | Klaar (15 dec 2026), zie [spec](specs/fase-1-basis.md) |
 | 2 | Combo | Drie slagen via montages, input buffer en hitdetectie | Klaar (16 dec 2026), zie [spec](specs/fase-2-combo.md) |
 | 3 | Doelselectie | Met de stickrichting kiezen tussen 3 à 4 trainingspoppen | Klaar (17 dec 2026), zie [spec](specs/fase-3-doelselectie.md) |
-| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Gepland |
+| 4 | Vijanden | Eenvoudige AI, aanvalsmanager met tokens, waarschuwingsindicator en counters | Klaar (23 dec 2026), zie [spec](specs/fase-4-vijanden.md) |
 | 5 | Freeflow compleet | Ontwijken, stun, combo-teller, speciale moves en grondtakedowns | Gepland |
 | 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
 | 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels | Gepland |
@@ -308,6 +308,21 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 - Het aantal Automation Tests staat in de [spec](specs/fase-3-doelselectie.md#tests).
 - Bekende grenzen: de openingsaanval is een samengestelde animatie, geen werk van een animator: bij de landing glijdt de achterste voet ongeveer 27 cm, en op 300 cm is de sprong even hoog als op 600 cm. Tussen ongeveer 200 en 300 cm raakt de gewone eerste slag nog laat. Het gekozen doelwit heeft geen markering, en het hoofd draait nog niet vooraf naar de volgende tegenstander (fase 4).
 
+### Wat er staat na fase 4
+
+- Achter de startplek van `Lvl_ThirdPerson` staan drie vijanden (`BP_Enemy_Basic`, de mannequin met een rode tint). Ze staan beneden op de begane grond; de startplek zelf ligt op een verhoog. Komt de speler binnen 12 meter, dan komen ze op hem af en cirkelen ze op 3,5 meter om hem heen.
+- De vijanden vallen om beurten aan. Een aanvalsmanager deelt tokens uit: standaard mag er één vijand tegelijk aanvallen, er zit minstens een seconde tussen twee aanvallen, en wie net aanviel, wacht twee seconden. Die drie getallen staan op de GameMode en zijn de knoppen voor de moeilijkheid.
+- Elke aanval kondigt zich aan. De vijand blijft staan, draait naar de speler, en boven zijn hoofd verschijnt een oranjerood vlak met een uitroepteken. Na 0,6 seconde vertrekt de slag, en de waarschuwing blijft staan tot de vuist kan raken: wat de speler ziet, is wat hij kan counteren. Van op de ring landt de slag 1,35 seconde na het begin van de waarschuwing.
+- Counteren doet de speler met Y op de controller of de rechtermuisknop, zolang een vijand binnen 5 meter zijn waarschuwing toont. De aanval van de vijand stopt, de speler warpt ernaartoe en slaat terug (30 schade). Dat mag ook midden in een eigen aanval. Kondigen er meer vijanden tegelijk aan, dan worden ze allemaal afgebroken. Zonder waarschuwing in de buurt doet de knop niets. Tijdens de counter kan de speler niet geraakt worden.
+- Wie niet countert, wordt geraakt. De speler heeft nu levenspunten (100), verliest er 10 per treffer, speelt een reactie en kan een ogenblik niets doen. Een treffer breekt zijn eigen aanval en zijn combo af. Op nul valt hij neer en staat hij na 3 seconden weer recht met volle levenspunten; sterven als einde van de run komt in fase 6.
+- Een vijand reageert op dezelfde manier op een slag. Een verslagen vijand blijft liggen en verdwijnt na 5 seconden.
+- Teams bepalen wie wie raakt: de speler raakt vijanden en poppen, een vijand alleen de speler. De vuist van een vijand die door een andere vijand gaat, doet niets.
+- Bij een doelwissel midden in de combo draait het personage nu vroeg: de draai naar het nieuwe doelwit is klaar op het moment dat de slag vertrekt, in plaats van over de hele slag te lopen. Dat is stap 1 uit het [onderzoek naar de doelwissel](referenties/doelwissel-in-de-combo.md).
+- De code: `ARREnemyCharacter` met een brein (`URREnemyBrainComponent`, een toestandsmachine in C++ met het rekenwerk los in `RREnemyBrain`), de aanvalsmanager (`URRAttackTokenSubsystem`), en teams, treffers en de counter in `URRCombatComponent`. De vijand gebruikt hetzelfde combat-component en dezelfde moveset-klasse als de speler.
+- De assets zijn gemaakt met `Tools/EditorScripts/fase4_assets.py`, zonder editorvenster. De widget van de waarschuwing komt uit de nieuwe widget-API voor scripts van UE 5.9.
+- Het aantal Automation Tests en de gemeten tijden staan in de [spec](specs/fase-4-vijanden.md#tests).
+- Bekende grenzen: de vijand loopt in rechte lijn en kent geen obstakels (een navmesh komt met de eerste arena), dus wie op het verhoog blijft staan, ziet de vijanden tegen de wand lopen. De vijand kijkt waar hij loopt en stapt nog niet zijwaarts. De counter is niet gepaard: de speler speelt een slag en de vijand een reactie, elk los. De animaties zijn die van de template (de counter is `MM_Attack_02`). Wie verslagen wordt, schuift een tot twee meter met de val van de animatie mee.
+
 ### Hulpmiddelen per fase
 
 Stand 15 dec 2026, met de nuttige nieuwigheden uit UE 5.9 erbij. Het volledige overzicht met links, licenties en wat het nakijken opleverde, staat in [`hulpmiddelen.md`](hulpmiddelen.md). Gratis en ingebouwd gaat voor. Betaalde packs zijn referentie tot Jonas beslist om iets te kopen, en grote downloads gebeuren pas na zijn akkoord (de ontwikkellaptop heeft 4 GB videogeheugen). Sinds 17 dec 2026 is er een tweede ontwikkel-pc met een RTX 3090 (24 GB videogeheugen, 16 GB werkgeheugen); de laptop blijft de ondergrens tot Jonas anders beslist.
@@ -342,4 +357,9 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Voelt de openingsaanval goed, of komt er een springende trap of een animatie uit een pack of van Kimodo in de plaats? En krijgt het gekozen doelwit een markering (Hyper Outliner uit de Fab-bibliotheek)?
 - [x] Komen er launchers en luchtcombo's? Ja (Jonas, 17 dec 2026). Drie aanvallen uit zijn [referentie voor handstralen](referenties/vechtreferentie-handstralen.md) gooien de vijand in de lucht voor een luchtcombo.
 - [ ] Hoe passen launchers en luchtcombo's in het freeflow-systeem? Nog te kiezen: welke invoer een launcher start, hoe lang een vijand in de lucht blijft en wat de andere vijanden intussen doen, of de combo-teller doorloopt, en in welke fase het komt. Voorstel: fase 5, samen met de speciale moves.
+- [ ] Blijft het brein van de vijand in C++, of wil Jonas toch StateTree? Fase 4 koos C++: één vijandtype met acht toestanden, onder test en te lezen in een diff. Komen er in fase 8 types met een eigen opbouw, dan kunnen StateTree-taken hetzelfde rekenwerk aanroepen ([spec](specs/fase-4-vijanden.md#ontwerpkeuzes-en-bekende-grenzen)).
+- [ ] Hoeveel vijanden mogen op de standaardmoeilijkheid tegelijk aanvallen: 1 (zoals nu) of 2?
+- [ ] Mag blind op counter drukken straffeloos blijven tot de combo-teller van fase 5 er is?
+- [ ] Krijgt de basisvijand een eigen uiterlijk uit een pack, of blijft hij de rode mannequin tot de stijl van de game vastligt?
+- [ ] Voelt de halve seconde tussen het verdwijnen van de waarschuwing en de treffer eerlijk aan? De waarschuwing verdwijnt als de slag vertrekt, en van op de ring is de vuist dan nog 0,47 s onderweg ([spec](specs/fase-4-vijanden.md#ontwerpkeuzes-en-bekende-grenzen)).
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).

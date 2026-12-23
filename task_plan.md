@@ -13,8 +13,8 @@ Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de gi
 5. [x] **Taak 3, C++** – de vijand, zijn brein, het countervenster en de waarschuwing, review, commit.
 6. [x] **Taak 4, C++** – de counter, review, commit.
 7. [x] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.
-8. [ ] **Taak 6, C++** – tests op de echte assets, review, commit.
-9. [ ] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
+8. [x] **Taak 6, C++** – tests op de echte assets, review, commit.
+9. [x] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
 10. [ ] **Afronden** – volledige build en testrun, projectomschrijving, architectuurdiagram, PR, vault.
 
 Branch: `claude/project-thread-xk9rhf`, vertrokken van `claude/project-thread-syb6p4` (`cdcac16`, de spec; die vertrok van `main` na PR 30 en PR 31, `8f3673b`). De sessie op de laptop mag alleen naar `xk9rhf` pushen.

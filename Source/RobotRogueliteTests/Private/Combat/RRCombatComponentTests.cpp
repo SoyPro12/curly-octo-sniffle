@@ -503,4 +503,46 @@ bool FRRCounterReactionOfEnemyTest::RunTest(const FString& Parameters)
 	return RRCombatTest::CounterReactionOfEnemy(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealEnemyBlueprintIsCompleteTest, "RobotRoguelite.Combat.Enemy.RealEnemyBlueprintIsComplete", RRCombatTestFlags)
+bool FRRRealEnemyBlueprintIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealEnemyBlueprintIsComplete(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealPlayerCounterSetupIsCompleteTest, "RobotRoguelite.Combat.Counter.RealPlayerCounterSetupIsComplete", RRCombatTestFlags)
+bool FRRRealPlayerCounterSetupIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealPlayerCounterSetupIsComplete(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealEnemyAttackHitsPlayerTest, "RobotRoguelite.Combat.Enemy.RealEnemyAttackHitsPlayer", RRCombatTestFlags)
+bool FRRRealEnemyAttackHitsPlayerTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealEnemyAttackHitsPlayer(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealCounterConnectsTest, "RobotRoguelite.Combat.Counter.RealCounterConnects", RRCombatTestFlags)
+bool FRRRealCounterConnectsTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealCounterConnects(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealPlayerHitsCirclingEnemyTest, "RobotRoguelite.Combat.Enemy.RealPlayerHitsCirclingEnemy", RRCombatTestFlags)
+bool FRRRealPlayerHitsCirclingEnemyTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealPlayerHitsCirclingEnemy(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealDefeatMovesAndRecoversTest, "RobotRoguelite.Combat.Hit.RealDefeatMovesAndRecovers", RRCombatTestFlags)
+bool FRRRealDefeatMovesAndRecoversTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealDefeatMovesAndRecovers(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealEarlyTurnOnTargetSwitchTest, "RobotRoguelite.Combat.Attack.RealEarlyTurnOnTargetSwitch", RRCombatTestFlags)
+bool FRRRealEarlyTurnOnTargetSwitchTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealEarlyTurnOnTargetSwitch(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

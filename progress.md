@@ -218,3 +218,11 @@
 - Niet gedaan: de widget, de rode tint en de vijanden bekijken in de editor. Dat vraagt een open editor met beeld.
 - **Hervatten na een onderbreking:** taak 6 (tests op de echte assets) bij `ue-cpp-builder`.
 
+## 23 dec 2026 – fase 4, taak 6 en 7: tests op de echte assets en vroeg draaien
+
+- Taak 7, script en montages, door de hoofdsessie: `warp_rotation` in `fase2_assets.py` geeft elke rechte slag en de counter een `WarpRotationTimeMultiplier` en een `WarpMaxRotationRate`, zodat de draai naar het doelwit klaar is als het eerste raakvenster opent. De eerste versie (`53fde4c`) rekende zonder de wisselwerking tussen de twee.
+- Taak 6 en de test van taak 7 door `ue-cpp-builder`, in één beurt: 16 nieuwe tests op de echte assets. De test van taak 7 was rood (slag 3 op 180 graden: 12,6 graden naast het doelwit, grens 7,0). De constanten zijn bijgesteld (1 procent rest, 75 procent van de aanloop), de montages opnieuw gemaakt: 233 groen, slag 3 op 5,0 graden.
+- Review: beide akkoord na kleine punten, eigen run 233 groen. Verwerkt: een derde countergeval met de vijand achter de rug (raakt na 0,450 s, 3,1 graden naast de vijand als het raakvenster opent), het commentaar bij de grenzen, en de eis dat elke vervolgstap een rechte slag meet. In het script: de narekening van de draai (`predicted_remaining`), een bovengrens van 1000 graden per seconde, en `AddRotationEasingFunc` op `Linear` gezet en gecontroleerd.
+- `fase2_assets.py` en `fase4_assets.py` opnieuw gedraaid na die wijzigingen: niets gewijzigd, niets bewaard. Eigen run daarna: 233 groen.
+- Uit de review, voor na de commit: het countervenster sluit als het raakvenster opent, bijna een halve seconde voor de vuist aankomt. Dat wordt een eigen ronde (venster open tot de treffer).
+- **Hervatten na een onderbreking:** het countervenster tot aan de treffer (`ue-cpp-builder`, review), dan `fase4_kijken.py` (een blik in Play in Editor), dan afronden.

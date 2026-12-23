@@ -749,6 +749,48 @@ bool FRRUAFProefCounterReactionOfEnemyTest::RunTest(const FString& Parameters)
 	return CounterReactionOfEnemy(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealEnemyBlueprintIsCompleteTest, "RobotRoguelite.UAFProef.Enemy.RealEnemyBlueprintIsComplete", RRUAFProefTestFlags)
+bool FRRUAFProefRealEnemyBlueprintIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RealEnemyBlueprintIsComplete(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealPlayerCounterSetupIsCompleteTest, "RobotRoguelite.UAFProef.Counter.RealPlayerCounterSetupIsComplete", RRUAFProefTestFlags)
+bool FRRUAFProefRealPlayerCounterSetupIsCompleteTest::RunTest(const FString& Parameters)
+{
+	return RealPlayerCounterSetupIsComplete(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealEnemyAttackHitsPlayerTest, "RobotRoguelite.UAFProef.Enemy.RealEnemyAttackHitsPlayer", RRUAFProefTestFlags)
+bool FRRUAFProefRealEnemyAttackHitsPlayerTest::RunTest(const FString& Parameters)
+{
+	return RealEnemyAttackHitsPlayer(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealCounterConnectsTest, "RobotRoguelite.UAFProef.Counter.RealCounterConnects", RRUAFProefTestFlags)
+bool FRRUAFProefRealCounterConnectsTest::RunTest(const FString& Parameters)
+{
+	return RealCounterConnects(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealPlayerHitsCirclingEnemyTest, "RobotRoguelite.UAFProef.Enemy.RealPlayerHitsCirclingEnemy", RRUAFProefTestFlags)
+bool FRRUAFProefRealPlayerHitsCirclingEnemyTest::RunTest(const FString& Parameters)
+{
+	return RealPlayerHitsCirclingEnemy(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealDefeatMovesAndRecoversTest, "RobotRoguelite.UAFProef.Hit.RealDefeatMovesAndRecovers", RRUAFProefTestFlags)
+bool FRRUAFProefRealDefeatMovesAndRecoversTest::RunTest(const FString& Parameters)
+{
+	return RealDefeatMovesAndRecovers(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealEarlyTurnOnTargetSwitchTest, "RobotRoguelite.UAFProef.Attack.RealEarlyTurnOnTargetSwitch", RRUAFProefTestFlags)
+bool FRRUAFProefRealEarlyTurnOnTargetSwitchTest::RunTest(const FString& Parameters)
+{
+	return RealEarlyTurnOnTargetSwitch(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

@@ -235,10 +235,11 @@ def setup_counter_montage():
     # Vroeg draaien, zoals de aanvallen: de speler staat naar de aanvaller gedraaid voor de counterslag vertrekt.
     rotation = fase2.warp_rotation(COUNTER, warp_end)
     report["AM_Counter_01"]["warp_rotation"] = rotation
+    report["AM_Counter_01"]["predicted_remaining_degrees"] = fase2.early_turn_prediction(COUNTER, warp_end, rotation)
     montage, created = fase2.make_montage(COUNTER["montage"], animation)
     fase2.check_montage_source(montage, animation)
     desired = {
-        "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", fase2.WARP_MODIFIER_CLASS, fase2.WARP_TARGET_NAME, rotation[0], r(rotation[1]), r(rotation[2]))],
+        "warp": fase2.desired_warp_state(warp_end, rotation),
         "hit": [(r(start), r(end - start), bone, r(radius)) for bone, start, end, radius in COUNTER["hit_windows"]],
         # Geen combovenster.
         "combo": None,

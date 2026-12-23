@@ -8,10 +8,13 @@ public class RobotRogueliteTests : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
 			"AIModule",
+			"AssetRegistry",
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"EngineSettings",
 			"EnhancedInput",
+			"InputCore",
 			"MotionWarping",
 			"RobotRoguelite",
 			"RobotRogueliteUAFProef",

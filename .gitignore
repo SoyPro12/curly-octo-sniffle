@@ -35,6 +35,9 @@ compile_commands.json
 # Claude: lokale instellingen
 .claude/settings.local.json
 
+# archify: werkmappen van een diagrambouw (het resultaat staat in docs/diagrammen/)
+.archify/
+
 # Diversen
 .DS_Store
 Thumbs.db
