@@ -247,3 +247,11 @@
 - Verwerkt in `docs/projectomschrijving.md` (open vragen, een nieuw stuk HUD na Besturing, de regels over tokens en counters, de roadmaprij van fase 5 en de rij van fase 4 bij de hulpmiddelen), in `docs/specs/fase-4-vijanden.md` (open vragen en vier ontwerpkeuzes) en in één regel van `docs/hulpmiddelen.md`. Geen code gewijzigd, dus geen build en geen testrun.
 - Nieuwe open vraag: hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen?
 - Vault bijgewerkt: beslissingen, logboek, de vijf vraagnotities (nu beslist), de nieuwe vraagnotitie `Levenspunten aflezen zonder levensbalk`, Besturing (een stuk over de HUD), Freeflow combat, Vijanden en moeilijkheid, Basisvijand, Hulpmiddelen, de fasenotities 4, 5 en 8 en de hub. De gewijzigde notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23`.
+
+## 23 dec 2026 – de combatcode naast de zes UAF-regels
+
+- Jonas deelde een rapport dat de combatcode op `83619ec` toetst aan zes regels voor freeflow combat op UAF. Vastgelegd in het Nederlands in `docs/referenties/uaf-regels-combatcode.md`.
+- Nagekeken tegen `main` (dezelfde commit). De cijfers kloppen: 12 montage-aanroepen in het combat-component en 2 in de trainingspop, 91 scenario's voor het gewone personage en 90 voor UAF, 11 montages in de combo. Vijf punten vragen een correctie of nuance; ze staan in het document onder "Nagekeken tegen main". De belangrijkste: de vijand wacht geen 0,6 s tussen aanvallen (dat is de aankondiging; de wachttijd is 1,5 tot 4 s), en bij twee openers na elkaar is de marge voor het warp-venster 0,12 s en geen 0,6 s.
+- Jonas koos op de kaart in de projectchat: de montagehelper en de ontbrekende test nu, de invoer van de beweging in fase 7. Roadmap, CLAUDE.md en het verslag van de proef zijn bijgewerkt.
+- Spec `docs/specs/montage-naad.md`. C++ in de cloud geschreven: `RRMontagePlayback` (namespace met vrije functies), vier tests ervoor, het combat-component, de trainingspop en de notifyklassen erop overgezet, en `RealTurnAttackPerSector` geregistreerd voor het UAF-personage. Niet gecompileerd: de cloud heeft geen engine.
+- **Hierna:** volledige build en testrun op de desktop (de laptop is offline), review, resultaat in de spec, PR.
