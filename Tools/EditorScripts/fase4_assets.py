@@ -186,6 +186,10 @@ def setup_counter_montage():
     combat = player_combat_defaults()
     sizes = fase2.measurements()
     sizes["stand_off"] = float(combat.get_editor_property("counter_stand_off_distance")) or sizes["stand_off"]
+    # De counter raakt een vijand, niet de pop: meet tegen de capsule van ARREnemyCharacter.
+    enemy_capsule = unreal.get_default_object(unreal.RREnemyCharacter).get_editor_property("capsule_component")
+    sizes["radius"] = float(enemy_capsule.get_scaled_capsule_radius())
+    sizes["half_height"] = float(enemy_capsule.get_scaled_capsule_half_height())
     max_distance = float(combat.get_editor_property("max_counter_distance"))
 
     animation = fase2.load(COUNTER["animation"])
@@ -365,15 +369,19 @@ def setup_enemy_materials():
             return []
         name = f"{ENEMY_MATERIAL_PREFIX}{index + 1:02d}"
         instance, created = fase2.ensure_asset(MATERIAL_DIR, name, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        current = {
-            "parent": fase2.path_of(instance.get_editor_property("parent")),
-            "tint": tuple(r(channel) for channel in material_library.get_material_instance_vector_parameter_value(instance, parameter).to_tuple()),
-        }
+
+        def material_state():
+            return {
+                "parent": fase2.path_of(instance.get_editor_property("parent")),
+                "tint": tuple(r(channel) for channel in material_library.get_material_instance_vector_parameter_value(instance, parameter).to_tuple()),
+            }
+
         desired = {"parent": parent.get_path_name(), "tint": tuple(r(channel) for channel in ENEMY_TINT)}
-        if fase2.report_difference(f"{name} ({parameter})", current, desired) or created:
+        if fase2.report_difference(f"{name} ({parameter})", material_state(), desired) or created:
             material_library.set_material_instance_parent(instance, parent)
             material_library.set_material_instance_vector_parameter_value(instance, parameter, tint)
             material_library.update_material_instance(instance)
+            fase2.verify(name, material_state(), desired)
             fase2.save(instance)
         overrides.append(instance)
     report["enemy_materials"] = [fase2.path_of(material) for material in overrides]
@@ -501,7 +509,7 @@ def setup_enemy_blueprint(moveset, hit_reactions, defeats, materials, warning_wi
     factory = unreal.BlueprintFactory()
     factory.set_editor_property("parent_class", unreal.RREnemyCharacter)
     blueprint, created = fase2.ensure_asset(ENEMY_BLUEPRINT_DIR, ENEMY_BLUEPRINT_NAME, unreal.Blueprint, factory)
-    parent = unreal.AssetRegistryHelpers.get_asset_registry().get_asset_by_object_path(blueprint.get_path_name()).get_tag_value("ParentClass")
+    parent = asset_library.find_asset_data(blueprint.get_path_name()).get_tag_value("ParentClass")
     if not created and "RREnemyCharacter" not in str(parent):
         raise RuntimeError(f"{blueprint.get_path_name()} erft van {parent}, niet van RREnemyCharacter")
 
@@ -629,8 +637,10 @@ def place_enemies(enemy_blueprint):
 
     if not packages:
         return
-    # Alleen wat dit script aanraakt: de vijanden (een bestand per actor) en, bij een nieuwe vijand, het level.
-    if created_any:
+    # Alleen wat dit script aanraakt: de vijanden (een bestand per actor) en, als een nieuwe vijand het vuil maakte, het
+    # level zelf. Het level bewaart elke actor in een eigen bestand, dus meestal blijft het levelpakket ongewijzigd.
+    dirty_maps = [package.get_name() for package in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()]
+    if created_any and world.get_outermost().get_name() in dirty_maps:
         packages.append(world.get_outermost())
     fase2.ensure_not_playing()
     for package in packages:

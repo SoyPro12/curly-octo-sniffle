@@ -11,8 +11,8 @@ Het vorige plan (de proef met Guided Animation) is afgerond met PR 14; zie de gi
 3. [x] **Taak 1, C++** – teams, treffers op personages, de speler als doelwit (`ue-cpp-builder`), review, commit.
 4. [x] **Taak 2, C++** – de aanvalsmanager, review, commit.
 5. [x] **Taak 3, C++** – de vijand, zijn brein, het countervenster en de waarschuwing, review, commit.
-6. [ ] **Taak 4, C++** – de counter, review, commit.
-7. [ ] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.
+6. [x] **Taak 4, C++** – de counter, review, commit.
+7. [x] **Taak 5, assets** – `fase4_assets.py` en de widget, review, commit.
 8. [ ] **Taak 6, C++** – tests op de echte assets, review, commit.
 9. [ ] **Taak 7** – vroeg draaien bij een doelwissel (script en test), review, commit.
 10. [ ] **Afronden** – volledige build en testrun, projectomschrijving, architectuurdiagram, PR, vault.

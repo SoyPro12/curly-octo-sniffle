@@ -209,3 +209,12 @@
 - Verkenning voor taak 5, zonder editorvenster: het testlevel is niet vlak (de startplek ligt op een verhoog van 2 m), de mannequin heeft de vectorparameter `Paint Tint`, en UE 5.9 heeft een widget-API voor scripts (`WidgetBlueprintEditorSubsystem`). `fase4_assets.py` staat klaar, nog niet gedraaid.
 - **Hervatten na een onderbreking:** taak 4 (de counter) bij `ue-cpp-builder`; daarna `fase4_assets.py` draaien (taak 5).
 
+## 23 dec 2026 – fase 4, taak 4 en 5: de counter en de assets
+
+- Taak 4 door `ue-cpp-builder`: `TryCounter`, `HandleCountered`, vijf instellingen en `DoCounter` op de speler. Een counter is een slag zoals een aanval (`BeginStrike`, `AbortStrike`). 24 nieuwe tests, 39 mutanten. 213 groen.
+- Taak 5 door de hoofdsessie: `Tools/EditorScripts/fase4_assets.py` draaide zonder editorvenster, in één keer. Nieuw: `IA_Counter`, `AM_Counter_01`, `DA_Moveset_Enemy_Basic`, twee rode materiaalinstanties, `WBP_AttackWarning` (met de widget-API voor scripts van UE 5.9, dus zonder `ue-blueprint-builder`), `BP_Enemy_Basic` en drie vijanden in het level. Een tweede en een derde run wijzigden niets.
+- Review van beide samen: taak 4 akkoord na kleine punten, taak 5 niet akkoord. Met de nieuwe nederlaagmontages op de speler waren twee scenario's rood (`Enemy.WithoutTargetIdles`): de testscène maakte alleen de reactiemontages leeg. De builder herstelde de scène en voegde twee scenario's toe (een te oude druk tijdens de counter vervalt; een omstaander in de baan van de counterslag wordt geraakt). 217 groen met de assets erbij.
+- Kleine punten in het script verwerkt: de materiaalinstantie wordt in dezelfde run teruggelezen, het levelpakket staat alleen bij "bewaard" als het vuil was, en de counter wordt gemeten tegen de capsule van de vijand.
+- Niet gedaan: de widget, de rode tint en de vijanden bekijken in de editor. Dat vraagt een open editor met beeld.
+- **Hervatten na een onderbreking:** taak 6 (tests op de echte assets) bij `ue-cpp-builder`.
+

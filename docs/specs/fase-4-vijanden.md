@@ -128,9 +128,13 @@ Het countervenster en de waarschuwing zijn altijd tegelijk open: wat de speler z
 | Er zijn meer vijanden met een open countervenster binnen bereik | Ze worden allemaal afgebroken. De speler warpt naar de dichtste; de andere krijgen `CounterDamage` op het moment van de druk |
 | Geen vijand heeft een open countervenster binnen bereik | Er gebeurt niets. De druk wordt niet onthouden |
 | De speler is `Staggered`, `Defeated`, in de lucht of al aan het counteren | Er gebeurt niets |
-| De speler drukt op aanvallen tijdens de counter | De druk gaat in de input buffer en start een aanval zodra de countermontage begint uit te faden |
+| De speler drukt op aanvallen tijdens de counter | De druk gaat in de input buffer. Is hij nog vers (0,4 s) als de countermontage begint uit te faden, dan start de aanval, op het doelwit in de stickrichting van dat moment. Met `AM_Counter_01` (uitfaden vanaf 0,75 s) telt dus elke druk vanaf 0,35 s; de slag landt rond 0,41 tot 0,46 s. Opnieuw te bekijken als de gepaarde counter een montage met een langere staart brengt |
 | Er is geen `CounterMontage` ingesteld | De aanvallen worden afgebroken, elke vijand krijgt `CounterDamage` meteen, en de speler blijft `Free` |
 | Een gecounterde vijand | Is `Staggered` met `CounteredMontage`; zonder die montage speelt zijn reactie van `Front` |
+| De speler was midden in een combo | Na een counter begint de combo bij stap 0: een counter staat buiten de combo, zoals een treffer |
+| Een aanvalsdruk van voor de counter zat nog in de buffer | Hij vervalt als de counter start, zoals bij een nieuwe aanval |
+| Een vijand kreeg zijn `CounterDamage` op het moment van de druk | De vuist van de counter die later langs hem komt, raakt hem niet nog eens |
+| Een vijand die niets aankondigde, staat in de baan van de counterslag | Hij wordt geraakt, zoals bij een aanval |
 
 ## Grens C++ en Blueprint
 
@@ -180,7 +184,8 @@ UE 5.9 ([`../referenties/ue-5-9-release-notes.md`](../referenties/ue-5-9-release
 |---|---|
 | StateTree (completion-status, geforceerde transities) | Niet in deze fase, zie [Ontwerpkeuzes](#ontwerpkeuzes-en-bekende-grenzen). Het rekenwerk van het brein staat los, zodat StateTree-taken het later kunnen aanroepen |
 | Motion Warping: warp-doel vastleggen bij het begin van het venster, een component volgen met een offset | De aanval van de vijand mikt op waar de speler stond toen de aanval startte; dat is wat we willen, want zo kan de speler eruit lopen. Voor de speler die een cirkelende vijand aanvalt, meet taak 6 of de slag landt. Landt ze niet, dan is het volgen van het doelwit met `AddOrUpdateWarpTargetFromComponent` de volgende stap |
-| In-world widgets die met de scène mengen (experimenteel) | Taak 5 probeert het voor `WBP_AttackWarning`. De terugweg is de gewone widget in schermruimte, en die is het uitgangspunt |
+| In-world widgets die met de scène mengen (experimenteel) | Niet geprobeerd. De waarschuwing is een gewone widget in schermruimte: het was het uitgangspunt, en de proef vraagt een open editor met beeld, terwijl deze fase zonder editorvenster gebouwd is. Blijft een kandidaat voor het moment dat de waarschuwing een eigen ontwerp krijgt |
+| Widget-API voor scripts (`WidgetBlueprintEditorSubsystem`, experimenteel) | Gebruikt in taak 5: `fase4_assets.py` maakt `WBP_AttackWarning` ermee, zonder editorvenster en zonder `ue-blueprint-builder` |
 | Socket-warp voor gepaarde counters | Niet nodig: de gepaarde counter komt via Motion Matched Interactions |
 | `warp_rotation_time_multiplier` op Skew Warp | Taak 7 |
 | UAF | De nieuwe combat-scenario's draaien op het personage met de Animation Blueprint en op het UAF-proefpersonage. `URRCombatComponent` krijgt niets wat alleen een Animation Blueprint kan |
@@ -225,7 +230,7 @@ Eén taak is één beurt van één builder. Na elke taak volgt een review door `
 
 ### Taak 4: de counter
 
-1. `URRCombatComponent`: `TryCounter()` en `HandleCountered(AActor* CounteredBy)` volgens de tabel "De counter", met de zes instellingen. Tijdens `Countering` geeft `HandleIncomingHit` false. De schade van het raakvenster tijdens de counter is `CounterDamage`.
+1. `URRCombatComponent`: `TryCounter()` en `HandleCountered(AActor* CounteredBy)` volgens de tabel "De counter", met de instellingen `CounterMontage`, `CounteredMontage`, `CounterDamage` (30), `MaxCounterDistance` (500 cm) en `CounterStandOffDistance` (90 cm). Gebouwd: een counter is een slag zoals een aanval, met hetzelfde warp target (`AttackTarget`) en dezelfde raakvensters; het gedeelde deel van `TryAttack` staat in `BeginStrike` en `AbortStrike`. Een timer (de duur van de montage plus 0,1 s) maakt een speler vrij die in `Countering` zou blijven hangen. Bij schade op het moment van de druk komt eerst de schade en dan `HandleCountered`, anders verdringt de gewone reactie meteen `CounteredMontage`. Tijdens `Countering` geeft `HandleIncomingHit` false. De schade van het raakvenster tijdens de counter is `CounterDamage`.
 2. `ARRPlayerCharacter`: `CounterAction` en `DoCounter()`.
 3. Scenario's in `RRCombatTestScene.cpp`, op beide personages, één per rij van de tabel. De belangrijkste: een counter tijdens `Telegraph` laat de aanval van de vijand nooit landen, kost de vijand `CounterDamage`, laat de levenspunten van de speler ongemoeid en geeft het token terug. Ook: een slag op de speler tijdens `Countering` komt niet aan (de rij uit "De speler wordt geraakt" die in taak 1 nog niet te testen was), en de aanval die na de counter uit de buffer start, kiest het doelwit in de stickrichting.
 
@@ -237,14 +242,28 @@ Alles wat kan via `Tools/EditorScripts/fase4_assets.py`, herhaalbaar en zonder e
 |---|---|
 | `/Game/Input/Actions/IA_Counter` | Digitaal. In `IMC_Default`: Y op de controller (`Gamepad_FaceButton_Top`) en de rechtermuisknop |
 | `/Game/Combat/Animations/AM_Counter_01` | Uit `MM_Attack_02`, opgezet zoals de aanvalsmontages (warp-venster, gemeten raakvenster, `DisableFootIK`), zonder combovenster |
+| `/Game/Combat/Materials/MI_Enemy_Basic_01` en `_02` | Kinderen van de twee materialen van de mannequin, met `Paint Tint` op donkerrood |
 | `BP_ThirdPersonCharacter` | `CounterAction`; op het combat-component `CounterMontage`, `HitReactionMontages` (`AM_HitReact_Front`, `_Back`) en `DefeatMontages` (`AM_Death_*`) |
 | `/Game/Combat/Data/DA_Moveset_Enemy_Basic` | Eén stap met `AM_Attack_01`, schade 10 |
 | `/Game/Combat/Blueprints/BP_Enemy_Basic` | Kind van `ARREnemyCharacter`: `SKM_Manny_Simple` met `ABP_Unarmed`, de moveset, dezelfde reactie- en nederlaagmontages, `WBP_AttackWarning` als widgetklasse. Een rode tint op het materiaal als dat met een materiaalinstantie kan |
-| `/Game/Combat/UI/WBP_AttackWarning` | Een eenvoudig waarschuwingsteken. Gemaakt door `ue-blueprint-builder` in de open editor als het script het niet kan |
-| `Lvl_ThirdPerson` | Drie `BP_Enemy_Basic`, minstens 1500 cm van de startplek en van de poppen, zodat de hoek met de poppen rustig blijft tot de speler naar de vijanden loopt |
+| `/Game/Combat/UI/WBP_AttackWarning` | Een eenvoudig waarschuwingsteken: een oranjerood vlak (`Border` als rootwidget) met een uitroepteken (`TextBlock`). Het script maakt het zelf, met de widget-API voor scripts van UE 5.9 (`WidgetBlueprintEditorSubsystem`); `ue-blueprint-builder` was niet nodig |
+| `Lvl_ThirdPerson` | Drie `BP_Enemy_Basic`, minstens 1500 cm van de startplek en van de poppen, zodat de hoek met de poppen rustig blijft tot de speler naar de vijanden loopt. Ze staan op de begane grond achter de startplek, op (-1550, 0), (-1500, 500) en (-1500, -500): de middelste in het verlengde van de helling achter de start |
 
-De gemeten tijden van `AM_Counter_01` komen na deze taak in deze spec. Ook te meten (uit de review van taak 1): hoeveel de reactiemontages de speler verplaatsen, want anders dan de pop is hij een `ACharacter` en past hij hun root motion toe; en of `AM_Death_*` zonder automatisch uitfaden staat, anders staat een verslagen speler weer recht in idle.
+Gemaakt op 23 dec 2026, in één run zonder editorvenster; een tweede run wijzigde en bewaarde niets.
 
+Gemeten door het script voor `AM_Counter_01` (1,00 s lang, eindafstand 90 cm, `MaxCounterDistance` 500 cm):
+
+| | Waarde |
+|---|---|
+| Warp-venster | 0 tot 0,50 s, de animatie legt zelf 90 cm af |
+| Raakvenster | `hand_l`, 0,30 tot 0,55 s, straal 20 cm |
+| Uitfaden | vanaf 0,75 s |
+| Eerste treffer van 90 cm | 0,408 s |
+| Eerste treffer van 150, 250 en 350 cm | 0,417, 0,433 en 0,442 s |
+| Eerste treffer van 500 cm | 0,458 s |
+| Dichtste nadering van de hand | 39 cm binnen de capsule, op elke afstand |
+
+Uit de verkenning: de reactiemontages (`AM_HitReact_Front`, `_Back`) hebben geen root motion en verplaatsen de speler niet. De nederlaagmontages (`AM_Death_*`) hebben root motion en verplaatsen wie valt 126 tot 218 cm; ze faden niet vanzelf uit. 
 ### Taak 6: tests op de echte assets
 
 1. `RealEnemyBlueprintIsComplete`: `BP_Enemy_Basic` laadt, zijn moveset heeft geen problemen, de reactie- en nederlaagmontages en de widgetklasse zijn gezet.
@@ -270,8 +289,12 @@ Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build gesla
 | 1 | 127 | `Combat.Teams.CanTarget` en `.GetTeamOf`, `Combat.HitReaction.ChooseMontage`, `Combat.Dummy.TeamRule`. Onder `Combat.Hit.` en `UAFProef.Hit.` (elk scenario op beide personages): `PlayerHitStaggers`, `PlayerHitInterruptsAttack`, `StaggerWithoutMontageEnds`, `StaggerSurvivesLostMontage`, `StaggerBlocksActions`, `PlayerDefeatAndRevive`, `TeamRuleTargetSelection`, `TeamRuleSweep`, `StaggerBufferedAttackReadsStick`. Onder `Combat.Attack.` en `UAFProef.Attack.`: `HitSameMontageBackToBack` |
 | 2 | 142 | Onder `Combat.AttackTokens.`: `GrantsFreeToken`, `RefusesWhenAllOut`, `MinTimeBetweenGrants`, `HolderCooldown`, `HolderAsksAgain`, `ReleaseWithoutToken`, `Forget`, `LowerMaxTokens`, `NoTokens`. Onder `Combat.AttackTokenSubsystem.`: `WorldTypes`, `DefaultSettings`, `DestroyedHolder`, `ReusedObjectId`, `LowerMaxTokens`, `GameModeSettings` |
 | 3 | 189 | Onder `AI.EnemyBrain.`: `ShouldEngage`, `ApproachOrCircle`, `ApproachInput`, `RingInput`, `OrbitInput`, `SeparationInput`, `CanStartAttack`, `AttackInterval`, `ReverseOrbit`. Onder `Combat.Enemy.` en `UAFProef.Enemy.` (de speler wisselt van personage, de vijand draait altijd op de Animation Blueprint): `EngagesAndHoldsRing`, `KeepsWaitingWhileChasing`, `TakeTurns`, `WarningFollowsCounterWindow`, `AttackHitsPlayer`, `HitGivesUpTurn`, `DefeatFreesToken`, `StandsStillWhenAttacked`, `TeamRule`, `RetriesRefusedToken`, `WithoutTargetIdles`, `TargetsFirstPlayer`, `NeedsRangeAndSight`, `KeepApart`, `AttackThatStopsGivesUpTurn`, `TurnAroundWhenTheyMeet`, `WaitComesFromSeed`, `IgnoresTargetOnOtherLevel`. Onder `Combat.Hit.` en `UAFProef.Hit.`: `CounterWindow` |
+| 4 | 217 | Onder `Combat.Counter.` en `UAFProef.Counter.`: `BreaksTelegraph`, `BreaksRunningAttack`, `NothingToCounter`, `BlocksIncomingHit`, `BufferedAttackReadsStick`, `TwoAttackers`, `WithoutMontage`, `SurvivesLostMontage`, `PlayerButton`, `InterruptsOwnAttack`, `BlockedStates`, `ReactionOfEnemy`, `StalePressExpires`, `HitsBystander` |
+| 5 | 217 | Geen nieuwe tests. De testscène van de vijanden maakt nu ook de nederlaagmontages van de speler leeg: met de echte montages erop schoof een verslagen speler van de ring en vielen twee scenario's (`Enemy.WithoutTargetIdles` op beide personages) rood uit |
 
 De namen beginnen met `RobotRoguelite.`. De builder keek elke nieuwe test na met een tijdelijke mutatie: zonder de regel die ze bewaakt, faalt ze.
+
+Niet vastgepind na taak 4: het wissen van de countertimer in `EndPlay`, een countermontage met afspeelsnelheid nul, een aanvaller die midden in de counter vernietigd wordt, en het verversen van de botten tijdens een counter (dezelfde code als bij de aanval).
 
 Niet vastgepind na taak 3: dat het brein voor de beweging tikt (het scheelt hoogstens één frame), dat `RandomSeed` 0 elke vijand een eigen zaadje geeft, `SetTickMode(Enabled)` op de waarschuwing, en hoe de widget er op het scherm uitziet (de tests kijken naar de zichtbaarheid van het component). Een vijand tussen twee buren keert niet om en kan even stilvallen; dat geval heeft een rekentest, geen scenario met drie vijanden.
 
@@ -300,11 +323,13 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - **Geen eigen aanloopanimatie.** Tijdens de aankondiging staat de vijand stil en draait hij; de waarschuwing is het signaal. Een zichtbare aanloop is de eerste verbetering voor de leesbaarheid.
 - **De counter is niet gepaard.** De speler speelt een slag en de vijand een reactie, elk los. Ze sluiten dus niet op elkaar aan zoals een gepaarde animatie. Jonas' keuze (Motion Matched Interactions) vervangt beide montages zonder dat de regels veranderen.
 - **Meer aanvallers tegelijk counteren heeft geen eigen animatie.** De regels kloppen (iedereen wordt afgebroken en krijgt schade), het beeld toont alleen de counter op de dichtste.
+- **Een counter kijkt alleen naar de afstand.** Geen zichtlijn en geen hoogteverschil: een vijand met een open countervenster achter een muur of op een andere hoogte is te counteren, en de speler warpt er dan naartoe. In de open arena speelt de muur niet; het hoogteverschil kan niet voorkomen zolang een vijand alleen aankondigt op de hoogte van de speler.
 - **Een counter zonder aanvaller doet niets en kost niets.** Zonder combo-teller is er nog geen straf voor blind drukken. Die komt in fase 5.
 - **Onkwetsbaar tijdens de counter.** Eenvoudig en voorspelbaar; met één token is er toch maar één aanvaller. Of dat zo blijft bij twee of drie tokens, is een vraag voor het afstellen.
 - **De speler sterft nog niet.** Hij staat na 3 s weer recht, zoals de pop. Fase 6 maakt er het einde van de run van.
 - **Eén pot tokens per wereld.** Genoeg voor één speler. Vallen vijanden later ook klonen aan, dan krijgt elk doelwit zijn eigen pot.
-- **Het vangnet voor `Staggered` loopt op wereldtijd.** Verdwijnt de reactiemontage zonder melding, dan maakt een timer het personage vrij na de duur van de montage plus 0,1 s. Vertraagt een hitstop in fase 5 alleen het personage, dan kan die timer te vroeg komen; dan moet hij meeschalen.
+- **De vangnetten voor `Staggered` en `Countering` lopen op wereldtijd.** Verdwijnt de reactie- of countermontage zonder melding, dan maakt een timer het personage vrij na de duur van de montage plus 0,1 s. Vertraagt een hitstop in fase 5 alleen het personage, dan kan die timer te vroeg komen; dan moet hij meeschalen.
+- **Wie verslagen wordt, schuift.** De nederlaagmontages hebben root motion: een speler of vijand die valt, verplaatst zich 126 tot 218 cm, en de speler staat daar na `RecoverDelay` weer recht. Dat is de val uit de animatie, geen fout; de pop schuift niet, want zij is geen `ACharacter`. De testscènes maken de montages van de speler leeg, zodat een scenario niet van die verplaatsing afhangt.
 - **Op UAF opent een venster niet opnieuw als dezelfde montage meteen herstart.** Gevonden in taak 1 en gemeten: zie [`uaf-proef.md`](uaf-proef.md#wat-anders-is-dan-met-de-animation-blueprint). De combat draait op de Animation Blueprint, dus het raakt de game nu niet. De basisvijand heeft een moveset met één montage en is het eerste geval om na te kijken bij de overstap.
 - **Namen in testbestanden krijgen een voorvoegsel per bestand.** Unreal Build Tool voegt de bestanden van een module samen (een unity-build) zodra ze er 32 telt, de gegenereerde `.gen.cpp` meegerekend; bestanden die nog niet gecommit zijn, vallen er tot na de commit buiten. De gamemodule haalt die drempel sinds taak 3 (35), de testmodule nog niet (27). In een unity-build botsen gelijke namen uit anonieme namespaces, in een build die niets met die wijziging te maken heeft.
 - **Het brein tikt.** Bewegingsinvoer moet elke frame komen. Per vijand per frame kost dat één overlap van 150 cm (de buren) en, zolang het zicht geblokkeerd is, één zichtlijn. Bij drie vijanden is dat niets; bij de golven van fase 6 opnieuw te bekijken.
