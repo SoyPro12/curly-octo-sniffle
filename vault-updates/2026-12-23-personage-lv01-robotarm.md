@@ -64,3 +64,22 @@ Lessen voor `Techniek/Personage LV 01`:
 - Een hoofd uit code (een volume uit functies, dan een mesh) haalt een omtrek op millimeters, maar geen dunne, overhangende vormen: oogleden, lippen, losse huid.
 - Een jurylid schat op het oog. De maattabel van de modelleur sprak de jury op drie punten tegen. Laat bij een tegenspraak meten.
 - Bladen voor de jury krijgen zacht frontaal licht. Hard zijlicht maakte kaak en hals smaller dan ze zijn.
+
+## Nagekomen: het hoofd uit Tripo, de pols van de arm
+
+Voor [[Beslissingen]]:
+
+- 23 dec 2026, 22:51. Jonas over het hoofd: "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C." A is een hoofd uit Tripo dat Opus aanpast, C is het hoofd van ronde 4 door MetaHuman From Custom Mesh. Het hoofd van ronde 4 blijft bewaard. Jonas voegde de Tripo-connector toe; Hy3D en Meshy gebruiken we niet.
+
+Voor [[Logboek]]:
+
+- 23 dec 2026, laat. Het hoofd uit Tripo kwam in één generatie uit de twee kale portretten (raming 80 credits). Zonder bewerking haalt het in de blinde keuring 6 en 7, tegen 6 en 5 voor ronde 4. Kaak, kin en wenkbrauwboog halen de lat, de ogen niet (4 en 5). Opus zet het op ware grootte, haalt kleren en kabels weg en herstelt vorm en ogen. De proef met MetaHuman draait in een eigen Unreal-project op de desktop.
+- De robotarm is gebouwd door vijf Opus-bouwers en staat in de repo. Samenbouw, botten en 34 standen zijn schoon. De pols botste bij 44 graden kantelen; na een smallere klem met een kegel ervoor is ze schoon tot 55 graden. De materialen van de vijf delen zijn gemeten en gelijkgetrokken.
+
+Lessen voor `Techniek/Personage LV 01`:
+
+- Een beeld-naar-3D-model geeft in één keer de dunne en geplooide vormen die uit code niet lukten (oogkassen, wallen, mond, hals), met textuur erbij. Wat het niet geeft: ware grootte, losse ogen met oogleden, en een mesh zonder kleren.
+- Een tool die in een lopende thread wordt toegevoegd, verschijnt daar niet. De coördinator of een nieuwe thread heeft hem wel.
+- Vijf bouwers maken vijf soorten roest. Meet metaalwaarde en ruwheid per materiaal en trek ze gelijk voor je de belichting beoordeelt.
+- Een gewricht reken je na per schil rond het draaipunt: een punt van het bewegende deel blijft op dezelfde afstand, dus alleen hoeken op dezelfde afstand kunnen botsen. Dat gaf meteen het profiel waarbinnen de onderarm moest blijven.
+- Leg de camera van een jurybeeld op de referentie vast (afstand en kanteling) voor je rendert. Een render van dichterbij maakt een gezicht breder dan het is.

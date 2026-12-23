@@ -8,3 +8,5 @@ refs/
 views/
 .bl_lock/
 __pycache__/
+review/blind/
+review/keys/

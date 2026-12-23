@@ -136,8 +136,8 @@ Bijgewerkt op 23 dec 2026.
 |---|---|---|
 | 0 | Klaar. Manny's skelet (89 botten van `SKM_Manny_Simple`) staat in Blender en gaat ongewijzigd terug naar Unreal: grootste afwijking 0,000153 cm en 0,000308 graden. | Verslag: [`personage-lv01-taak0.md`](personage-lv01-taak0.md). Scripts: `Tools/Blender/manny_rondreis.py`, `Tools/EditorScripts/manny_*.py` |
 | 1 | Klaar, poort 1 gehaald. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
-| 2 | Bezig. Hoofd, eerste ronde: één gesloten mesh van 571.620 vierhoeken met aparte oogbollen, maten binnen enkele millimeters van de tekening. Na twee rondes kloppen de maten op enkele millimeters, maar Jonas vond de gelijkenis onvoldoende (kaak, kin, wenkbrauwen). Derde ronde loopt, nu tegen de twee kale portretten, met de omtrek van voren en in profiel als meting. | `Tools/Blender/lv01/hoofd.py` |
-| 4 | Begonnen, naast taak 2. De robotarm wordt in delen gebouwd met de methode blender-by-parts: een maatbestand met vijf delen en 50 onderdelen, elk aan een bot van Manny. Een verse inspecteur rekent het maatbestand na voor er iemand modelleert. | `Tools/Blender/lv01/robotarm/` |
+| 2 | Bezig. Het hoofd uit code (vier rondes van Opus) bleef in de blinde keuring op 5 à 6 steken. Jonas koos voor een hoofd uit Tripo dat Opus aanpast, en voor een proef met MetaHuman op het hoofd van ronde 4. Het Tripo-hoofd haalt zonder bewerking 6 en 7. Opus zet het op ware grootte, haalt kleren en kabels weg en herstelt vorm en ogen. | `Tools/Blender/lv01/hoofd.py` (ronde 4, commit `e806f29`), `Tools/Blender/lv01/hoofd_tripo.py`, [`keuring-hoofd/`](../../Tools/Blender/lv01/keuring-hoofd/ronde5-uitslag.md) |
+| 4 | Bezig. De robotarm is gebouwd: vijf delen, 225 objecten, ongeveer 940.000 driehoeken, elk object aan een bot van Manny. Samenbouw, botten en 34 standen zijn schoon; de pols kantelt 55 graden in elke richting. De verse inspecteur en de blinde jury lopen. | `Tools/Blender/lv01/robotarm/` (`BUILD-LOG.md`) |
 
 ### Gereedschap in Blender
 
@@ -158,9 +158,11 @@ De arm staat in `Tools/Blender/lv01/robotarm/`. Hoe het werkt:
 
 - **Eén bestand met alle maten.** `parts.json` beschrijft de arm in vijf delen: de schouderbasis op de romp, de bovenarm met de kooi en het lampje, de onderarm, de hand en de kabels. Waar een beeld en het bestand elkaar tegenspreken, wint het bestand.
 - **De draaipunten komen uit Manny, niet uit de tekening.** `tools/kaders_uit_manny.py` rekent de 23 botten van schouder tot vingertop om naar een bouwruimte waarin de arm gestrekt langs één as ligt (`kaders.json`). Zet je die keten terug in Manny's rustpose, dan valt elke vingertop op 0,0 mm van Manny. Elk object hangt star aan één bot; alleen een kabel over een gewricht heeft er twee.
-- **Het moet kunnen bewegen.** Het bestand legt per gewricht vast welke ruimte van wie is: bij de elleboog mag niets aan de buigkant verder uitsteken dan 0,52 keer zijn afstand tot de pen, zodat de arm tot 125 graden dichtvouwt. `tools/pose_check.py` zet de gebouwde arm in negentien standen en meldt wat door elkaar gaat.
+- **Het moet kunnen bewegen.** Het bestand legt per gewricht vast welke ruimte van wie is: bij de elleboog mag niets aan de buigkant verder uitsteken dan 0,52 keer zijn afstand tot de pen, zodat de arm tot 125 graden dichtvouwt. `tools/pose_check.py` zet de gebouwde arm in twintig standen en twaalf samengestelde polsstanden en meldt wat door elkaar gaat. `tools/pols_ruimte.py` meet per schil van 1 mm rond het polsgewricht hoeveel graden er tussen hand en onderarm blijft.
 - **Wie wat doet.** Fable schrijft het maatbestand, de regels en de opdrachten en modelleert zelf niet. Een verse inspecteur rekent het bestand na. Daarna bouwt Opus de vijf delen, één bouwer per deel, elk in één bestand. Niemand keurt zijn eigen werk.
 - **Alles draait in de cloud**, op de bpy-module 5.3.1 zonder videokaart. De Blender op de desktop blijft vrij voor het hoofd. Het resultaat gaat daarna naar het werkbestand op de desktop.
+
+Stand op 23 dec 2026, laat: vijf Opus-bouwers hebben elk hun deel gebouwd. De materialen van de vijf delen zijn daarna gemeten en gelijkgetrokken (`tools/kleur_meting.py`, `parts/70_afwerking.py`): de basiskleuren lagen al dicht bij elkaar, metaalwaarde en ruwheid niet. De pols botste bij 44 graden kantelen (de duimsteun van de hand tegen polsklem B). In versie 3 van het maatbestand is die klem 10 mm breed met een kegel ervoor, en de pols is schoon tot 55 graden in elke richting bij elke rol tot 60 graden.
 
 Niet in dit deel: de batterij aan de riem, de slang naar de schouder en de nekkabels (die volgen als het lichaam en de riem er zijn), en de rig, UV's, textures en de spelversie.
 
@@ -252,6 +254,10 @@ Nadelen van Manny:
 
 Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooier, maar elke animatie moet er via een retarget op en het kost veel meer botten, wat op de laptop telt. De onzichtbare mannequin (D) werkt vandaag, maar kost dubbel rekenwerk en zet een foutmarge tussen wat de code berekent en wat de speler ziet. Poort 1 toont het silhouet op Manny's exacte gewrichten naast de referentie. Ziet de oude man er daar te breed uit, dan versmallen we de schouders met weg B, zonder de botnamen of de animaties te verliezen.
 
+Jonas koos op 23 dec voor twee wegen tegelijk: een hoofd uit Tripo dat Opus aanpast, en het hoofd van ronde 4 door MetaHuman From Custom Mesh. Het hoofd van ronde 4 blijft bewaard als aparte versie (commit `e806f29`, en op de desktop `blender\archief\hoofd_ronde4.blend`).
+
+Uitslag ronde 5 (23 dec 2026), het hoofd uit Tripo zonder bewerking: niet geslaagd, wel beter. Twee nieuwe juryleden geven 6 en 7 en zeggen opnieuw "zou familie kunnen zijn". Kaak en kin (6 en 7) en de wenkbrauwboog (7 en 7) halen de lat; de ogen krijgen 4 en 5. Tripo maakte het hoofd in één generatie uit de twee kale portretten (raming 80 credits): één mesh van 5,0 miljoen driehoeken met een textuur van 8192 pixels, als buste met hemd, bretels en kabels erin. Een jurylid toonde aan dat het vooraanzicht van de render van dichterbij genomen was dan het portret; de bladen van de volgende ronde krijgen de afgestelde camera's uit `hoofd.py`. Tabel: [`ronde5-uitslag.md`](../../Tools/Blender/lv01/keuring-hoofd/ronde5-uitslag.md).
+
 ## Beslissingen van Jonas (23 dec 2026)
 
 - LV 01 / A is het startpersonage. Robotbeen B en Beide Benen zijn latere upgrades op dit model.
@@ -266,6 +272,7 @@ Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooi
 - Het skelet is dat van Manny, met exacte verhoudingen (weg A). Poort 1 toont het ruwe model naast de referentie; zijn de schouders daar te breed, dan sturen we bij.
 - Over het hoofd na twee rondes van Opus: eerst meer gelijkenis voor er iets anders gebeurt. "De kaaklijn moet steviger en mannelijker zijn evenals zijn kin die zou ook stevig en puntiger moeten zijn. De wenkbrauwen moet je ook eens bekijken."
 - Na poort 1: Manny's schouders blijven, ook al zijn ze 3,3 cm per kant breder en 3,4 cm lager dan in de tekening. De schouders versmallen (weg B) is van tafel.
+- Over het hoofd na vier rondes: "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C." A is een hoofd uit Tripo dat Opus aanpast, C is het hoofd van ronde 4 door MetaHuman halen. Jonas voegde daarvoor de Tripo-connector toe; Hy3D en Meshy gebruiken we niet.
 
 ## Open vragen
 
