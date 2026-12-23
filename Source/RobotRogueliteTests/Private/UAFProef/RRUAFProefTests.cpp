@@ -791,6 +791,18 @@ bool FRRUAFProefRealEarlyTurnOnTargetSwitchTest::RunTest(const FString& Paramete
 	return RealEarlyTurnOnTargetSwitch(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefEnemyMissEndsWarningTest, "RobotRoguelite.UAFProef.Enemy.MissEndsWarning", RRUAFProefTestFlags)
+bool FRRUAFProefEnemyMissEndsWarningTest::RunTest(const FString& Parameters)
+{
+	return EnemyMissEndsWarning(*this, UAFCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealCounterDuringLungeTest, "RobotRoguelite.UAFProef.Counter.RealCounterDuringLunge", RRUAFProefTestFlags)
+bool FRRUAFProefRealCounterDuringLungeTest::RunTest(const FString& Parameters)
+{
+	return RealCounterDuringLunge(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefPoseMatchesTest, "RobotRoguelite.UAFProef.Attack.PoseMatchesAnimBlueprint", RRUAFProefTestFlags)
 bool FRRUAFProefPoseMatchesTest::RunTest(const FString& Parameters)
 {

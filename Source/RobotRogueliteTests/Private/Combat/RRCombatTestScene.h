@@ -348,8 +348,11 @@ namespace RRCombatTest
 	/** Twee vijanden met één token zijn nooit samen aan het aankondigen of aanvallen, en komen allebei aan de beurt. */
 	bool EnemiesTakeTurns(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
-	/** De waarschuwing is zichtbaar van het begin van Telegraph tot het raakvenster van de aanval opent, precies zolang het countervenster open is. */
+	/** De waarschuwing is zichtbaar van het begin van Telegraph tot de slag landt, precies zolang het countervenster open is. */
 	bool EnemyWarningFollowsCounterWindow(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/** Mist de slag, dan verdwijnt de waarschuwing als het raakvenster sluit, niet pas aan het einde van de aanval. Daarna valt er niets te counteren. */
+	bool EnemyMissEndsWarning(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
 	/**
 	 * Een hele beurt: aankondigen (stil, met een draai naar de speler), één treffer op een speler die stilstaat, token terug,
@@ -400,8 +403,8 @@ namespace RRCombatTest
 	bool EnemyAttackThatStopsGivesUpTurn(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
 	/**
-	 * Het countervenster gaat alleen open bij wie vrij is. Het blijft open als de aanval start en sluit bij het raakvenster, bij het
-	 * einde van de aanval, bij een treffer en bij een nederlaag. Elke wissel geeft één melding.
+	 * Het countervenster gaat alleen open bij wie vrij is. Het blijft open als de aanval start en als haar raakvenster opent. Het sluit
+	 * als de slag raakt, als haar laatste raakvenster sluit zonder treffer, bij het einde van de aanval, bij een treffer en bij een nederlaag. Elke wissel geeft één melding.
 	 */
 	bool CounterWindowRules(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
@@ -417,7 +420,7 @@ namespace RRCombatTest
 	bool CounterBreaksRunningAttack(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
 	/**
-	 * Zonder open countervenster, buiten MaxCounterDistance, bij het eigen team of na het openen van het raakvenster gebeurt er niets, en een
+	 * Zonder open countervenster, buiten MaxCounterDistance, bij het eigen team of nadat de slag geland is, gebeurt er niets, en een
 	 * eigen aanval loopt door. De druk wordt niet onthouden.
 	 */
 	bool CounterNothingToCounter(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
@@ -481,7 +484,7 @@ namespace RRCombatTest
 
 	/**
 	 * Een echte vijand nadert, cirkelt, kondigt aan en raakt een speler die stilstaat, één keer en met de schade uit zijn moveset. De
-	 * waarschuwing staat er tot het raakvenster opent. De echte reactie verplaatst de speler niet, en daarna is hij weer vrij.
+	 * waarschuwing staat er tot de slag landt, ook tijdens de uitval. De echte reactie verplaatst de speler niet, en daarna is hij weer vrij.
 	 */
 	bool RealEnemyAttackHitsPlayer(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
@@ -490,6 +493,12 @@ namespace RRCombatTest
 	 * countermontage raakt de vijand één keer met CounterDamage, de speler eindigt op CounterStandOffDistance, en de aanval van de vijand komt er nooit.
 	 */
 	bool RealCounterConnects(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
+
+	/**
+	 * Een counter terwijl de echte vijand al uitvalt: zijn raakvenster is open, zijn slag nog niet geland. Aan het begin van de uitval,
+	 * halverwege en een frame voor de treffer: de slag landt nooit, en de counter raakt.
+	 */
+	bool RealCounterDuringLunge(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);
 
 	/** De eerste slag van de echte combo landt op een echte vijand die bij de druk nog cirkelde. */
 	bool RealPlayerHitsCirclingEnemy(FAutomationTestBase& Test, const TCHAR* CharacterClassPath);

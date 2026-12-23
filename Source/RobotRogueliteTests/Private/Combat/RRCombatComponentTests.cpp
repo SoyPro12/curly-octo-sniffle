@@ -545,4 +545,16 @@ bool FRRRealEarlyTurnOnTargetSwitchTest::RunTest(const FString& Parameters)
 	return RRCombatTest::RealEarlyTurnOnTargetSwitch(*this, RRCombatTest::PlayerCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRREnemyMissEndsWarningTest, "RobotRoguelite.Combat.Enemy.MissEndsWarning", RRCombatTestFlags)
+bool FRREnemyMissEndsWarningTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::EnemyMissEndsWarning(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRRealCounterDuringLungeTest, "RobotRoguelite.Combat.Counter.RealCounterDuringLunge", RRCombatTestFlags)
+bool FRRRealCounterDuringLungeTest::RunTest(const FString& Parameters)
+{
+	return RRCombatTest::RealCounterDuringLunge(*this, RRCombatTest::PlayerCharacterClassPath);
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

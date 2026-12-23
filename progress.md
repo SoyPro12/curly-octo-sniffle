@@ -225,4 +225,10 @@
 - Review: beide akkoord na kleine punten, eigen run 233 groen. Verwerkt: een derde countergeval met de vijand achter de rug (raakt na 0,450 s, 3,1 graden naast de vijand als het raakvenster opent), het commentaar bij de grenzen, en de eis dat elke vervolgstap een rechte slag meet. In het script: de narekening van de draai (`predicted_remaining`), een bovengrens van 1000 graden per seconde, en `AddRotationEasingFunc` op `Linear` gezet en gecontroleerd.
 - `fase2_assets.py` en `fase4_assets.py` opnieuw gedraaid na die wijzigingen: niets gewijzigd, niets bewaard. Eigen run daarna: 233 groen.
 - Uit de review, voor na de commit: het countervenster sluit als het raakvenster opent, bijna een halve seconde voor de vuist aankomt. Dat wordt een eigen ronde (venster open tot de treffer).
-- **Hervatten na een onderbreking:** het countervenster tot aan de treffer (`ue-cpp-builder`, review), dan `fase4_kijken.py` (een blik in Play in Editor), dan afronden.
+
+## 23 dec 2026 – fase 4, na de review: het countervenster tot de treffer
+
+- Door `ue-cpp-builder`: het countervenster sluit niet meer als het raakvenster opent, maar bij de eerste treffer of als het raakvenster sluit zonder treffer. De waarschuwing staat van op de ring nu 1,350 s (was 0,883 s) en verdwijnt in het frame van de treffer.
+- De nieuwe test `RealCounterDuringLunge` was eerst rood: een vijand die midden in zijn uitval gecounterd werd, schoof nog 15,7 cm door en de speler bleef op 93,4 cm steken. `HandleCountered` zet zijn snelheid nu op nul. 237 groen.
+- Review: akkoord na kleine punten, eigen run 237 groen. Verwerkt: twee commentaren over de capsule (de speler heeft in de Blueprint een straal van 35 cm, de vijand 42) en een waarschuwing bij de grens van de test.
+- **Hervatten na een onderbreking:** `fase4_kijken.py` (een blik in Play in Editor), dan afronden: eindrun, diagram, vault, commit, eindrapport.

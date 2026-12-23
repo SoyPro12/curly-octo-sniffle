@@ -132,8 +132,9 @@ public:
 
 	/**
 	 * Opent het countervenster: wie dit personage nu countert, breekt zijn aanval af. Bedoeld voor de aankondiging van een
-	 * aanval, dus alleen wie Free is, kan het openen. Het blijft open als de aanval begint, en sluit vanzelf zodra het eerste
-	 * raakvenster van de aanval opent, als de aanval stopt, en bij een treffer of nederlaag.
+	 * aanval, dus alleen wie Free is, kan het openen. Het blijft open als de aanval begint en als haar raakvenster opent: de vuist
+	 * is dan nog onderweg. Het sluit vanzelf zodra de slag een doelwit raakt, als het laatste open raakvenster sluit zonder treffer,
+	 * als de aanval stopt, en als dit personage zelf geraakt of verslagen wordt.
 	 * Komt er na de aankondiging geen aanval, dan sluit wie het opende het zelf.
 	 */
 	void OpenCounterWindow();
@@ -246,7 +247,8 @@ protected:
 
 	/**
 	 * Afstand (cm) tussen het midden van de aanvaller en het midden van het doelwit op het moment van de slag.
-	 * Moet groter zijn dan de som van beide capsulestralen (84 cm voor twee mannequins), anders loopt de warp vast tegen het doelwit.
+	 * Moet groter zijn dan de som van beide capsulestralen, anders loopt de warp vast tegen het doelwit. Dat is 77 cm voor de speler
+	 * (35 cm, uit BP_ThirdPersonCharacter) tegen een vijand of een pop (42 cm).
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Attack", meta = (ClampMin = "0.0", Units = "cm"))
 	float AttackStandOffDistance = 90.f;
@@ -307,7 +309,7 @@ protected:
 
 	/**
 	 * Afstand (cm) tussen de middens van beide personages waarop de counter eindigt. Zoals bij AttackStandOffDistance groter dan de som
-	 * van beide capsulestralen (84 cm voor twee mannequins). Stel ze af op de montage: de slag moet op die afstand raken.
+	 * van beide capsulestralen (77 cm voor de speler tegen een vijand). Stel ze af op de montage: de slag moet op die afstand raken.
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Counter", meta = (ClampMin = "0.0", Units = "cm"))
 	float CounterStandOffDistance = 90.f;

@@ -149,6 +149,7 @@ Op 22 en 23 dec 2026 is roadmapfase 4 zo gebouwd ([`specs/fase-4-vijanden.md`](s
 | 3, vijand en brein | `ue-cpp-builder` | Akkoord na kleine punten | De vijand trok de camera naar voren, twee vijanden vielen tegenover elkaar stil, en het hoogteverschil telde niet mee |
 | 4, counter | `ue-cpp-builder` | Akkoord na kleine punten | De buffer tijdens de counter was niet vastgepind |
 | 5, assets | Hoofdsessie, met een script | Niet akkoord | Twee bestaande tests waren rood door de nieuwe nederlaagmontages op de speler |
+| Na taak 6: het countervenster tot de treffer | `ue-cpp-builder` | Akkoord na kleine punten | De ronde kwam zelf uit een review: de reviewer zag in de metingen van taak 6 dat de waarschuwing een halve seconde voor de treffer verdween. De nieuwe test van de builder vond daarna dat een gecounterde vijand doorschoof |
 | 6 en 7, tests op de echte assets en vroeg draaien | `ue-cpp-builder`, de montages door de hoofdsessie | Akkoord na kleine punten | De counter was nooit gemeten met de vijand achter de rug, en de test van het vroeg draaien kon slagen zonder iets te meten. De reviewer rekende de draai ook zelf na; het script doet dat nu bij elke run |
 
 Wat de rondes lieten zien:

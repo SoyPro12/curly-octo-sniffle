@@ -404,7 +404,7 @@ namespace RRCombatTest
 		const double DistanceToDummy = FVector::Dist2D(WarpedLocation, DummyLocation);
 		const double DistanceTravelled = FVector::Dist2D(WarpedLocation, StartLocation);
 
-		// De capsules raken elkaar op 84 cm. Een krappe tolerantie sluit uit dat de warp tegen de pop is vastgelopen.
+		// De capsules van de speler (35 cm) en de pop (42 cm) raken elkaar op 77 cm. Een krappe tolerantie sluit uit dat de warp tegen de pop is vastgelopen.
 		Test.TestEqual(TEXT("Het personage staat op de aanvalsafstand van de pop"), DistanceToDummy, static_cast<double>(StandOff), 3.0);
 		Test.TestTrue(TEXT("Het personage heeft de afstand echt overbrugd"), DistanceTravelled > 200.0);
 
@@ -5399,32 +5399,82 @@ namespace RRCombatTest
 		Test.TestEqual(TEXT("De waarschuwing botst niet"), Warning->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		Test.TestTrue(TEXT("De waarschuwing hangt boven zijn hoofd"), Warning->GetComponentLocation().Z > Enemy.Character->GetActorLocation().Z + Enemy.Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 
-		// Elke frame: zichtbaar is precies counterbaar, en dat is van de aankondiging tot het raakvenster.
-		const UAnimInstance* AnimInstance = Enemy.Character->GetMesh()->GetAnimInstance();
+		URRCombatTestListener* PlayerEvents = NewObject<URRCombatTestListener>(GetTransientPackage());
+		Fight.Scene.TestObjects.Emplace(PlayerEvents);
+		PlayerEvents->Listen(*Fight.Scene.Combat);
+
+		// Elke frame: zichtbaar is precies counterbaar, en dat is van de aankondiging tot de slag landt.
 		int32 Mismatches = 0;
 		int32 WrongFrames = 0;
-		bool bHitWindowSeen = false;
-		float ClosePosition = -1.f;
+		int32 LungeFrames = 0;
 		const bool bRecovered = Fight.Scene.TickUntil([&] {
 			const ERREnemyState State = Enemy.GetState();
-			bHitWindowSeen |= Enemy.Combat->IsHitWindowOpen();
-			const bool bExpectOpen = State == ERREnemyState::Telegraph || (State == ERREnemyState::Attack && !bHitWindowSeen);
+			const bool bExpectOpen = State == ERREnemyState::Telegraph || (State == ERREnemyState::Attack && PlayerEvents->Hits.IsEmpty());
+			LungeFrames += Enemy.IsWarningVisible() && Enemy.Combat->IsHitWindowOpen() ? 1 : 0;
 			Mismatches += Enemy.IsWarningVisible() != Enemy.Combat->IsCounterWindowOpen() ? 1 : 0;
 			WrongFrames += Enemy.IsWarningVisible() != bExpectOpen ? 1 : 0;
-			if (ClosePosition < 0.f && State == ERREnemyState::Attack && !Enemy.IsWarningVisible())
-			{
-				ClosePosition = AnimInstance->Montage_GetPosition(Fight.AttackMontage);
-			}
 			return State == ERREnemyState::Recover; });
 		if (!Test.TestTrue(TEXT("De vijand kondigt aan, valt aan en is klaar"), bRecovered))
 		{
 			return false;
 		}
 		Test.TestEqual(TEXT("De waarschuwing en het countervenster zijn altijd samen open"), Mismatches, 0);
-		Test.TestEqual(TEXT("De waarschuwing staat er van het begin van Telegraph tot het raakvenster opent"), WrongFrames, 0);
-		Test.TestEqual(TEXT("Ze verdwijnt midden in de aanval, als het raakvenster opent"), ClosePosition, FEnemyTestScene::HitWindowStart, 3.f * FrameTime);
+		Test.TestEqual(TEXT("De slag raakt de speler"), PlayerEvents->Hits.Num(), 1);
+		Test.TestEqual(TEXT("De waarschuwing staat er van het begin van Telegraph tot de frame van de treffer"), WrongFrames, 0);
+		Test.TestTrue(*FString::Printf(TEXT("Ze blijft staan als het raakvenster opent en de vuist nog onderweg is (%d frames)"), LungeFrames), LungeFrames > 0);
 		Test.TestTrue(TEXT("Het countervenster ging één keer open en één keer dicht"), Enemy.Events->CounterWindowChanges == TArray<bool>({true, false}));
 		Test.TestEqual(TEXT("De aankondiging duurt TelegraphDuration"), Enemy.GetLastEntered(ERREnemyState::Attack) - Enemy.GetLastEntered(ERREnemyState::Telegraph), static_cast<double>(Enemy.Tuning->TelegraphDuration), 2.0 * FrameTime);
+
+		return true;
+	}
+
+	bool EnemyMissEndsWarning(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		FEnemyTestScene Fight;
+		FEnemyTestEnemy Enemy;
+		if (!Fight.Setup(Test, CharacterClassPath) || !Fight.SpawnEnemy(Test, FVector2D(350.0, 0.0), 0.2f, Enemy))
+		{
+			return false;
+		}
+		// Een raakvenster dat ruim voor het einde van de aanval sluit.
+		constexpr float HitWindowEnd = 0.5f;
+		FAnimNotifyEvent* HitWindow = FindNotifyEvent(*Fight.AttackMontage, IsHitWindowEvent);
+		if (!Test.TestNotNull(TEXT("De aanval heeft een raakvenster"), HitWindow))
+		{
+			return false;
+		}
+		MoveWindow(*Fight.AttackMontage, *HitWindow, FEnemyTestScene::HitWindowStart, HitWindowEnd);
+		Fight.AttackMontage->RefreshCacheData();
+
+		const UAnimInstance* EnemyAnim = Enemy.Character->GetMesh()->GetAnimInstance();
+		const float FullHealth = Fight.PlayerHealth->GetHealth();
+		if (!Test.TestTrue(TEXT("De vijand valt aan"), Fight.TickUntilState(Enemy, ERREnemyState::Attack)))
+		{
+			return false;
+		}
+		// De speler is weg voor de vuist aankomt.
+		Fight.MovePlayerToDistance(Enemy, 900.0);
+		if (!Test.TestTrue(TEXT("Het raakvenster opent"), Fight.Scene.TickUntil([&Enemy] { return Enemy.Combat->IsHitWindowOpen(); }, 60)))
+		{
+			return false;
+		}
+		int32 WrongFrames = 0;
+		Test.TestTrue(TEXT("Het raakvenster sluit"), Fight.Scene.TickUntil([&] {
+			WrongFrames += Enemy.IsWarningVisible() != Enemy.Combat->IsHitWindowOpen() ? 1 : 0;
+			return !Enemy.Combat->IsHitWindowOpen(); }));
+		const float ClosePosition = EnemyAnim->Montage_GetPosition(Fight.AttackMontage);
+		Test.AddInfo(FString::Printf(TEXT("De waarschuwing verdwijnt op %.3f s in de montage; de aanval loopt tot %.3f s."), ClosePosition, GetBlendOutStart(*Fight.AttackMontage)));
+		Test.TestEqual(TEXT("De waarschuwing staat er tot het raakvenster sluit, en geen frame langer"), WrongFrames, 0);
+		Test.TestFalse(TEXT("Het countervenster is dicht"), Enemy.Combat->IsCounterWindowOpen());
+		Test.TestEqual(TEXT("Dat is aan het einde van het raakvenster"), ClosePosition, HitWindowEnd, 2.f * FrameTime);
+		Test.TestTrue(TEXT("Zijn aanval loopt dan nog"), Enemy.GetState() == ERREnemyState::Attack && EnemyAnim->Montage_IsActive(Fight.AttackMontage));
+
+		// Wie nu dichtbij staat, heeft niets meer te counteren.
+		Fight.MovePlayerToDistance(Enemy, 200.0);
+		Test.TestFalse(TEXT("Na een gemiste slag start er geen counter"), Fight.Scene.Combat->TryCounter());
+		Test.TestTrue(TEXT("De aanval loopt gewoon af"), Fight.TickUntilState(Enemy, ERREnemyState::Recover));
+		Test.TestTrue(TEXT("Het countervenster ging één keer open en één keer dicht"), Enemy.Events->CounterWindowChanges == TArray<bool>({true, false}));
+		Test.TestEqual(TEXT("De speler verliest niets"), Fight.PlayerHealth->GetHealth(), FullHealth);
 
 		return true;
 	}
@@ -6071,7 +6121,12 @@ namespace RRCombatTest
 		{
 			return false;
 		}
-		Scene.AddHitWindow(*WithHitWindow, 0.2f, GetBlendOutStart(*WithHitWindow), HitTestSocket, HitTestRadius);
+		// Twee botten na elkaar dicht, ruim voor de aanval afloopt.
+		constexpr float FirstEnd = 0.3f;
+		constexpr float LastEnd = 0.4f;
+		Scene.AddHitWindow(*WithHitWindow, 0.2f, FirstEnd, HitTestSocket, HitTestRadius);
+		Scene.AddHitWindow(*WithHitWindow, 0.2f, LastEnd, TEXT("hand_l"), HitTestRadius);
+		const UAnimInstance* AnimInstance = Scene.GetAnimInstance();
 		TArray<bool>& Changes = Hit.Events->CounterWindowChanges;
 		const auto TestChanges = [&](const TCHAR* What, const TArray<bool>& Expected) {
 			Test.TestTrue(*FString::Printf(TEXT("%s: de meldingen kloppen (%d gekregen)"), What, Changes.Num()), Changes == Expected);
@@ -6088,17 +6143,43 @@ namespace RRCombatTest
 		Test.TestFalse(TEXT("Het venster is dicht"), Combat->IsCounterWindowOpen());
 		TestChanges(TEXT("Twee keer openen en sluiten"), {true, false});
 
-		// De start van de aanval houdt het open, het raakvenster sluit het.
+		// De start van de aanval en haar raakvensters houden het open. De slag mist: het laatste raakvenster sluit het, niet het eerste.
 		Scene.UseMoveset({WithHitWindow});
 		Combat->OpenCounterWindow();
 		Test.TestTrue(TEXT("De aanval start"), Combat->TryAttack());
 		Test.TestTrue(TEXT("Als de aanval start, blijft het venster open"), Combat->IsCounterWindowOpen());
 		Test.TestTrue(TEXT("Het raakvenster opent"), Scene.TickUntil([Combat] { return Combat->IsHitWindowOpen(); }));
-		Test.TestFalse(TEXT("Het raakvenster sluit het countervenster"), Combat->IsCounterWindowOpen());
+		Test.TestTrue(TEXT("Als het raakvenster opent, blijft het countervenster open"), Combat->IsCounterWindowOpen());
+		Scene.TickUntil([&] { return AnimInstance->Montage_GetPosition(WithHitWindow) >= 0.5f * (FirstEnd + LastEnd); });
+		Test.TestTrue(TEXT("Zolang een ander bot nog kan raken, blijft het open"), Combat->IsHitWindowOpen() && Combat->IsCounterWindowOpen());
+		Test.TestTrue(TEXT("Het laatste raakvenster sluit"), Scene.TickUntil([Combat] { return !Combat->IsHitWindowOpen(); }));
+		Test.TestEqual(TEXT("De aanval loopt dan nog"), Combat->GetCombatState(), ERRCombatState::Attacking);
+		Test.TestFalse(TEXT("Een gemiste slag sluit het countervenster met zijn laatste raakvenster"), Combat->IsCounterWindowOpen());
 		Combat->OpenCounterWindow();
 		Test.TestFalse(TEXT("Tijdens een aanval gaat het niet meer open"), Combat->IsCounterWindowOpen());
-		TestChanges(TEXT("Een aanval met raakvenster"), {true, false});
+		TestChanges(TEXT("Een aanval die mist"), {true, false});
 		Test.TestTrue(TEXT("De aanval loopt af"), Scene.TickUntilFree());
+
+		// Een aanval die raakt: de treffer sluit het, voor het doelwit hem verwerkt en terwijl het raakvenster nog open is.
+		UAnimMontage* Landing = Scene.MakeAttackMontage();
+		Scene.AddHitWindow(*Landing, 0.2f, GetBlendOutStart(*Landing), HitTestSocket, HitTestRadius);
+		Scene.UseMoveset({Landing});
+		const FVector InFront = Scene.Player->GetActorLocation() + Scene.Player->GetActorForwardVector() * 300.0;
+		ARRTestCombatTarget* Target = Scene.SpawnAt<ARRTestCombatTarget>(FVector2D(InFront.X, InFront.Y));
+		bool bOpenAtHit = true;
+		Target->OnReceivedHit = [&] { bOpenAtHit = Combat->IsCounterWindowOpen(); };
+		Combat->OpenCounterWindow();
+		Test.TestTrue(TEXT("De aanval op het doelwit start"), Combat->TryAttack());
+		int32 LungeFrames = 0;
+		Test.TestTrue(TEXT("De slag raakt"), Scene.TickUntil([&] {
+			LungeFrames += Combat->IsHitWindowOpen() && Combat->IsCounterWindowOpen() ? 1 : 0;
+			return !Target->ReceivedHits.IsEmpty(); }));
+		Test.TestTrue(TEXT("Tot dan was het countervenster open, ook met het raakvenster open"), LungeFrames > 0);
+		Test.TestFalse(TEXT("De treffer zelf komt met het countervenster al dicht"), bOpenAtHit);
+		Test.TestTrue(TEXT("Na de treffer is het dicht, en het raakvenster nog open"), Combat->IsHitWindowOpen() && !Combat->IsCounterWindowOpen());
+		TestChanges(TEXT("Een aanval die raakt"), {true, false});
+		Test.TestTrue(TEXT("De rakende aanval loopt af"), Scene.TickUntilFree());
+		Target->Destroy();
 
 		// Een aanval zonder raakvenster sluit het bij haar einde.
 		Scene.UseMoveset({WithoutHitWindow});
@@ -6411,16 +6492,20 @@ namespace RRCombatTest
 		Test.TestTrue(TEXT("De aankondiging loopt nog altijd door"), Enemy.Combat->IsCounterWindowOpen());
 		Test.TestEqual(TEXT("De vijand verloor niets"), Counter.GetDamageTaken(Enemy), 0.f);
 
-		// Te laat: het raakvenster is open.
+		// Te laat: de slag is geland. De speler is al weer vrij terwijl de aanval en haar raakvenster nog lopen.
 		*Counter.MaxDistance = Distance + 5.f;
-		if (!Test.TestTrue(TEXT("Het raakvenster van de vijand opent"), Scene.TickUntil([&Enemy] { return Enemy.Combat->IsHitWindowOpen(); }, 120)))
+		float* StaggerDuration = FindCounterTestSetting<float>(Test, *Combat, TEXT("StaggerDuration"));
+		if (!StaggerDuration)
 		{
 			return false;
 		}
-		Test.TestEqual(TEXT("De slag heeft de speler nog niet geraakt"), Counter.GetState(), ERRCombatState::Free);
-		Test.TestFalse(TEXT("Na het openen van het raakvenster start er geen counter"), Combat->TryCounter());
+		*StaggerDuration = 0.05f;
+		Test.TestTrue(TEXT("De slag raakt de speler"), Scene.TickUntil([&] { return Fight.PlayerHealth->GetHealth() < FullHealth; }, 120));
+		Test.TestTrue(TEXT("De speler is snel weer vrij"), Scene.TickUntil([&] { return Counter.GetState() == ERRCombatState::Free; }, 10));
+		Test.TestTrue(TEXT("De aanval van de vijand loopt dan nog, met een open raakvenster"), Enemy.GetState() == ERREnemyState::Attack && Enemy.Combat->IsHitWindowOpen());
+		Test.TestFalse(TEXT("Na de treffer start er geen counter"), Combat->TryCounter());
 		Test.TestEqual(TEXT("De speler blijft vrij"), Counter.GetState(), ERRCombatState::Free);
-		Test.TestTrue(TEXT("De slag raakt hem"), Scene.TickUntil([&] { return Fight.PlayerHealth->GetHealth() < FullHealth; }, 120));
+		Test.TestTrue(TEXT("De aanval van de vijand loopt af"), Fight.TickUntilState(Enemy, ERREnemyState::Recover));
 		Test.TestEqual(TEXT("Dat kost hem de schade van de aanval"), Fight.PlayerHealth->GetHealth(), FullHealth - EnemyTestDamage);
 
 		// Een druk voor niets breekt een eigen aanval niet af.
@@ -7285,12 +7370,12 @@ namespace RRCombatTest
 		const FVector PlayerStart = Scene.Player->GetActorLocation();
 		Test.TestTrue(TEXT("Hij staat op zijn ring"), FMath::Abs(StartDistance - Enemy.Tuning->CircleRadius) <= 2.0 * Enemy.Tuning->CircleTolerance);
 
-		// Elke frame: de waarschuwing is zichtbaar tot het raakvenster van de aanval opent.
+		// Elke frame: de waarschuwing is zichtbaar tot en met de frame voor de treffer.
 		const FRRAttackDefinition* Attack = nullptr;
 		double WarningEnd = -1.0;
 		double HitTime = -1.0;
 		float HitPosition = -1.f;
-		bool bHitWindowSeen = false;
+		int32 LungeFrames = 0;
 		bool bReactionPlays = false;
 		int32 WrongFrames = 0;
 		double PlayerShift = 0.0;
@@ -7300,8 +7385,8 @@ namespace RRCombatTest
 			{
 				Attack = FindPlayingAttack(*EnemyAnim, *EnemyMoveset, Enemy.Combat->GetComboStep());
 			}
-			bHitWindowSeen |= Enemy.Combat->IsHitWindowOpen();
-			const bool bExpectWarning = State == ERREnemyState::Telegraph || (State == ERREnemyState::Attack && !bHitWindowSeen);
+			LungeFrames += Enemy.IsWarningVisible() && Enemy.Combat->IsHitWindowOpen() ? 1 : 0;
+			const bool bExpectWarning = State == ERREnemyState::Telegraph || (State == ERREnemyState::Attack && PlayerEvents->Hits.IsEmpty());
 			WrongFrames += Enemy.IsWarningVisible() != bExpectWarning ? 1 : 0;
 			if (WarningEnd < 0.0 && !Enemy.IsWarningVisible())
 			{
@@ -7319,14 +7404,16 @@ namespace RRCombatTest
 			PlayerShift = FMath::Max(PlayerShift, FVector::Dist2D(PlayerStart, Scene.Player->GetActorLocation()));
 			return State != ERREnemyState::Telegraph && State != ERREnemyState::Attack && Scene.Combat->GetCombatState() == ERRCombatState::Free; });
 
-		Test.AddInfo(FString::Printf(TEXT("Van %.0f cm, met %s: de waarschuwing staat er %.3f s, de treffer valt %.3f s na haar begin (%.3f s in de montage). De speler verschuift hoogstens %.2f cm."), StartDistance,
-			Attack ? *Attack->Montage->GetName() : TEXT("geen aanval"), WarningEnd - WarningStart, HitTime - WarningStart, HitPosition, PlayerShift));
+		Test.AddInfo(FString::Printf(TEXT("Van %.0f cm, met %s: de waarschuwing staat er %.3f s, waarvan %d frames met een open raakvenster. De treffer valt %.3f s na haar begin (%.3f s in de montage), %.0f frames na het verdwijnen van de waarschuwing. De speler verschuift hoogstens %.2f cm."), StartDistance,
+			Attack ? *Attack->Montage->GetName() : TEXT("geen aanval"), WarningEnd - WarningStart, LungeFrames, HitTime - WarningStart, HitPosition, (HitTime - WarningEnd) / FrameTime, PlayerShift));
 		Test.TestTrue(TEXT("De aanval loopt af en de speler is weer vrij"), bEnded);
 		if (!Test.TestNotNull(TEXT("De vijand speelt een aanval uit zijn moveset"), Attack) || !Test.TestEqual(TEXT("De speler krijgt één treffer"), PlayerEvents->Hits.Num(), 1))
 		{
 			return false;
 		}
-		Test.TestEqual(TEXT("De waarschuwing staat er van het begin van de aankondiging tot het raakvenster opent"), WrongFrames, 0);
+		Test.TestEqual(TEXT("De waarschuwing staat er van het begin van de aankondiging tot de treffer"), WrongFrames, 0);
+		Test.TestEqual(TEXT("Ze verdwijnt in de frame van de treffer"), WarningEnd, HitTime, 0.001);
+		Test.TestTrue(TEXT("Ze staat er ook tijdens de uitval, met het raakvenster open"), LungeFrames > 0);
 		const TArray<FHitWindowTimes> HitWindows = GetHitWindows(*Attack->Montage);
 		Test.TestTrue(TEXT("De treffer valt in een raakvenster van de montage"),
 			HitWindows.ContainsByPredicate([HitPosition](const FHitWindowTimes& Window) { return HitPosition >= Window.Start - FrameTime && HitPosition <= Window.End + FrameTime; }));
@@ -7449,6 +7536,129 @@ namespace RRCombatTest
 		{
 			CheckRealCounter(Test, CharacterClassPath, Case);
 		}
+		return true;
+	}
+
+	namespace
+	{
+		// Zoveel (cm) mag een vijand na de druk op counter nog verschuiven: hij stopt waar hij onderbroken wordt. Gemeten: 0,0.
+		// De meting loopt tot het einde van de counter: krijgt CounteredMontage later root motion (achteruit wankelen), meet dan alleen
+		// de eerste frames na de druk.
+		constexpr double RealCounteredMaxShift = 0.5;
+
+		/** De uitval van een echte vijand, in frames vanaf het begin van zijn toestand Attack. */
+		struct FRealLunge
+		{
+			int32 HitWindowOpens = INDEX_NONE;
+			int32 Hits = INDEX_NONE;
+		};
+
+		/** Speelt de aankondiging van een echte vijand uit, tot en met de frame waarin zijn aanval begint. */
+		bool StartRealLunge(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, FEnemyTestScene& Fight, FEnemyTestEnemy& Enemy)
+		{
+			if (!Fight.Setup(Test, CharacterClassPath, EPlayerMontages::FromBlueprint) || !Fight.SpawnRealEnemy(Test, RealEnemyStart, Enemy)
+				|| !Test.TestTrue(TEXT("De vijand valt aan"), Fight.TickUntilState(Enemy, ERREnemyState::Attack)))
+			{
+				return false;
+			}
+			// Een tweede aanval zou de meting storen.
+			Enemy.SetAttackInterval(EnemyTestNever);
+			return true;
+		}
+
+		/** Laat een echte vijand toeslaan zonder counter, en meet wanneer zijn raakvenster opent en zijn slag landt. */
+		bool MeasureRealLunge(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, FRealLunge& Out)
+		{
+			FEnemyTestScene Fight;
+			FEnemyTestEnemy Enemy;
+			if (!StartRealLunge(Test, CharacterClassPath, Fight, Enemy))
+			{
+				return false;
+			}
+			for (int32 Frame = 1; Frame < MaxAttackFrames && Out.Hits == INDEX_NONE && Enemy.GetState() == ERREnemyState::Attack; ++Frame)
+			{
+				Fight.Scene.TestWorld.Tick(1, FrameTime);
+				Out.HitWindowOpens = Out.HitWindowOpens == INDEX_NONE && Enemy.Combat->IsHitWindowOpen() ? Frame : Out.HitWindowOpens;
+				Out.Hits = GetLostHealth(*Fight.PlayerHealth) > 0.f ? Frame : INDEX_NONE;
+			}
+			return Test.TestTrue(TEXT("Zonder counter opent zijn raakvenster eerst, en landt de slag pas later"), Out.HitWindowOpens != INDEX_NONE && Out.Hits > Out.HitWindowOpens + 1);
+		}
+
+		/** Een counter PressFrame frames na het begin van de aanval, als het raakvenster al open is en de slag nog niet geland. */
+		void CheckRealCounterDuringLunge(FAutomationTestBase& Test, const TCHAR* CharacterClassPath, const TCHAR* Moment, int32 PressFrame)
+		{
+			FEnemyTestScene Fight;
+			FEnemyTestEnemy Enemy;
+			if (!StartRealLunge(Test, CharacterClassPath, Fight, Enemy))
+			{
+				return;
+			}
+			FCombatTestScene& Scene = Fight.Scene;
+			URRCombatComponent* Combat = Scene.Combat;
+			const TObjectPtr<UAnimMontage>* CounterMontage = FindCounterTestSetting<TObjectPtr<UAnimMontage>>(Test, *Combat, TEXT("CounterMontage"));
+			const float* CounterDamage = FindCounterTestSetting<float>(Test, *Combat, TEXT("CounterDamage"));
+			const float* StandOff = FindCounterTestSetting<float>(Test, *Combat, TEXT("CounterStandOffDistance"));
+			const UAnimInstance* EnemyAnim = Enemy.Character->GetMesh()->GetAnimInstance();
+			const FRRAttackDefinition* Attack = FindPlayingAttack(*EnemyAnim, *Enemy.Combat->GetMoveset(), 0);
+			if (!CounterMontage || !*CounterMontage || !CounterDamage || !StandOff || !Test.TestNotNull(TEXT("De vijand speelt zijn aanval"), Attack))
+			{
+				return;
+			}
+			const FVector LungeStart = Enemy.Character->GetActorLocation();
+			Scene.TestWorld.Tick(PressFrame, FrameTime);
+			Test.TestTrue(*FString::Printf(TEXT("%s: het raakvenster van de vijand is open en de slag nog niet geland"), Moment), Enemy.Combat->IsHitWindowOpen() && GetLostHealth(*Fight.PlayerHealth) == 0.f);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de waarschuwing staat er nog"), Moment), Enemy.IsWarningVisible());
+
+			const float PressPosition = EnemyAnim->Montage_GetPosition(Attack->Montage);
+			const FVector EnemyLocation = Enemy.Character->GetActorLocation();
+			const double PressDistance = Fight.GetDistance(Enemy);
+			if (!Test.TestTrue(*FString::Printf(TEXT("%s: de counter start"), Moment), Combat->TryCounter()))
+			{
+				return;
+			}
+			Test.TestFalse(*FString::Printf(TEXT("%s: de aanval van de vijand stopt"), Moment), EnemyAnim->Montage_IsActive(Attack->Montage));
+			Test.TestEqual(*FString::Printf(TEXT("%s: de vijand is Staggered"), Moment), Enemy.GetState(), ERREnemyState::Staggered);
+			Fight.TestTurnGivenUp(Test, Moment, Enemy);
+
+			const double PressTime = Fight.GetNow();
+			double HitTime = -1.0;
+			float HitPosition = -1.f;
+			const bool bEnded = Scene.TickUntil([&] {
+				if (HitTime < 0.0 && !Enemy.Events->Hits.IsEmpty())
+				{
+					HitTime = Fight.GetNow();
+					HitPosition = Scene.GetAnimInstance()->Montage_GetPosition(*CounterMontage);
+				}
+				return Combat->GetCombatState() == ERRCombatState::Free; });
+			const double EndDistance = FVector::Dist2D(Scene.Player->GetActorLocation(), EnemyLocation);
+			const double EnemyShift = FVector::Dist2D(EnemyLocation, Enemy.Character->GetActorLocation());
+			Test.AddInfo(FString::Printf(TEXT("%s (%.3f s in zijn montage): de vijand is %.1f cm uitgevallen en staat op %.1f cm. De counter raakt %.3f s na de druk (%.3f s in de montage). Na de druk schuift de vijand nog %.1f cm. De speler eindigt op %.1f cm van waar de vijand bij de druk stond (CounterStandOffDistance %.0f), en op %.1f cm van waar hij nu staat."),
+				Moment, PressPosition, FVector::Dist2D(LungeStart, EnemyLocation), PressDistance, HitTime - PressTime, HitPosition, EnemyShift, EndDistance, *StandOff, Fight.GetDistance(Enemy)));
+			Test.TestTrue(*FString::Printf(TEXT("%s: de counter loopt af"), Moment), bEnded);
+			Test.TestTrue(*FString::Printf(TEXT("%s: de vijand stopt waar hij gecounterd wordt (verschoven: %.1f cm)"), Moment, EnemyShift), EnemyShift <= RealCounteredMaxShift);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de speler eindigt op CounterStandOffDistance"), Moment), EndDistance, static_cast<double>(*StandOff), WarpArrivalTolerance);
+
+			Scene.TickSeconds(1.5f);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de slag raakt de vijand één keer"), Moment), Enemy.Events->Hits.Num(), 1);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de vijand verliest CounterDamage"), Moment), GetLostHealth(*Enemy.Character->GetHealthComponent()), *CounterDamage);
+			Test.TestEqual(*FString::Printf(TEXT("%s: de slag van de vijand landt nooit"), Moment), GetLostHealth(*Fight.PlayerHealth), 0.f);
+			Test.TestEqual(*FString::Printf(TEXT("%s: zijn aanval liep niet gewoon af"), Moment), Enemy.States->CountEntered(ERREnemyState::Recover), 0);
+			Test.TestEqual(*FString::Printf(TEXT("%s: het token is terug"), Moment), Fight.Tokens->GetNumTokensHeld(), 0);
+		}
+	}
+
+	bool RealCounterDuringLunge(FAutomationTestBase& Test, const TCHAR* CharacterClassPath)
+	{
+		// Elke scène verloopt hetzelfde (vast zaadje, vaste framestap): de eerste uitval zegt wanneer de slag in de volgende zou landen.
+		FRealLunge Lunge;
+		if (!MeasureRealLunge(Test, CharacterClassPath, Lunge))
+		{
+			return false;
+		}
+		Test.AddInfo(FString::Printf(TEXT("Zonder counter opent het raakvenster %d frames na het begin van de aanval, en landt de slag na %d frames."), Lunge.HitWindowOpens, Lunge.Hits));
+		CheckRealCounterDuringLunge(Test, CharacterClassPath, TEXT("Als het raakvenster opent"), Lunge.HitWindowOpens);
+		CheckRealCounterDuringLunge(Test, CharacterClassPath, TEXT("Halverwege de uitval"), (Lunge.HitWindowOpens + Lunge.Hits) / 2);
+		CheckRealCounterDuringLunge(Test, CharacterClassPath, TEXT("Een frame voor de treffer"), Lunge.Hits - 1);
 		return true;
 	}
 

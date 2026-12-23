@@ -12,7 +12,8 @@
 
 namespace
 {
-	// Zelfde capsule als het spelerspersonage, zodat de pop even groot is als een vijand later.
+	// De standaardcapsule van de mannequin, zodat de pop even groot is als een vijand. BP_ThirdPersonCharacter verkleint de straal
+	// van de speler naar 35 cm.
 	constexpr float DummyCapsuleRadius = 42.f;
 	constexpr float DummyCapsuleHalfHeight = 96.f;
 }

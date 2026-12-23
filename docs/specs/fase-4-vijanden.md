@@ -93,7 +93,7 @@ Standaard: `MaxTokens` 1, `MinTimeBetweenGrants` 1,0 s, `HolderCooldown` 2,0 s. 
 | `Approach` | Loopt recht naar het doelwit | `Circle` zodra hij binnen `CircleRadius` + `CircleTolerance` staat |
 | `Circle` | Houdt `CircleRadius` (350 cm) aan, met `CircleTolerance` (50 cm) speling, loopt traag rond het doelwit (`StrafeInputScale` 0,4) en wijkt uit voor buren binnen `SeparationDistance` (150 cm). Staat er een buur vlak voor hem in zijn looprichting, dan keert hij om | `Approach` als het doelwit verder dan `CircleRadius` + 2 × `CircleTolerance` weg is. `Telegraph` als zijn wachttijd om is, het doelwit binnen `AttackRange` (450 cm), op ongeveer dezelfde hoogte (`MaxTargetHeightDifference` van het combat-component) en in zicht staat, en hij een token krijgt |
 | `Telegraph` | Staat stil, draait naar het doelwit, het countervenster staat open | `Attack` na `TelegraphDuration` (0,6 s) |
-| `Attack` | Speelt zijn aanval via `URRCombatComponent::TryAttack`. Het countervenster sluit zodra zijn eerste raakvenster opent | `Recover` als de aanval voorbij is of niet kon starten. Het token gaat terug |
+| `Attack` | Speelt zijn aanval via `URRCombatComponent::TryAttack`. Het countervenster blijft open tot zijn slag iets raakt, of tot zijn raakvenster sluit zonder treffer | `Recover` als de aanval voorbij is of niet kon starten. Het token gaat terug |
 | `Recover` | Beweegt zoals in `Circle`, vraagt geen token | `Circle` na `RecoverDuration` (1,0 s), met een nieuwe wachttijd |
 | `Staggered` | Niets. Token terug, countervenster dicht | `Circle` als zijn combat-component weer `Free` is |
 | `Defeated` | Niets. Token terug, countervenster dicht | Blijft |
@@ -115,9 +115,11 @@ Verder:
 | Situatie | Resultaat |
 |---|---|
 | Het countervenster van een vijand opent | De widget boven zijn hoofd is zichtbaar |
-| Het countervenster sluit (het raakvenster opent, de aanval stopt, de vijand wordt geraakt of gecounterd) | De widget is onzichtbaar |
+| Het countervenster sluit (de slag raakt, het raakvenster sluit zonder treffer, de aanval stopt, de vijand wordt geraakt of gecounterd) | De widget is onzichtbaar |
 
-Het countervenster en de waarschuwing zijn altijd tegelijk open: wat de speler ziet, is wat hij kan counteren.
+Het countervenster en de waarschuwing zijn altijd tegelijk open: wat de speler ziet, is wat hij kan counteren. De waarschuwing blijft dus staan tot de vuist aankomt, en counteren kan tot dat moment, ook als de vijand al naar de speler uitvalt.
+
+De eerste versie sloot het countervenster zodra het raakvenster opende. Taak 6 mat wat dat betekende: van op de ring opent het raakvenster van `AM_Attack_01` op 0,30 s, maar de vuist komt pas op 0,767 s aan. In die 0,467 s viel de vijand 260 cm uit zonder waarschuwing en deed een druk op counter niets. De regel is na de review van taak 6 gewijzigd.
 
 ### De counter
 
@@ -281,13 +283,36 @@ Gemeten op 23 dec 2026 (gelijk op de Animation Blueprint en op UAF):
 | Wat | Waarde |
 |---|---|
 | Vijand raakt de speler, van 350 cm met `AM_Attack_01` | De treffer valt 1,350 s na het begin van de waarschuwing (0,767 s in de montage) |
-| Hoe lang de waarschuwing er staat | 0,883 s: de aankondiging van 0,6 s plus de tijd tot het raakvenster opent |
+| Hoe lang de waarschuwing er staat | 1,350 s, tot in het frame van de treffer. Bij de eerste regel (sluiten als het raakvenster opent) was dat 0,883 s |
 | Verschuiving van de speler door de reactie | 0,00 cm |
 | Counter van 350 cm | De treffer valt 0,450 s na de druk; de speler eindigt op 90,0 cm van waar de vijand stond |
 | Counter van 495 cm | 0,467 s na de druk, eindafstand 90,0 cm |
 | Counter op een vijand achter de rug (350 cm, 180 graden) | 0,450 s na de druk, eindafstand 90,0 cm. Als het raakvenster opent, staat de speler nog 3,1 graden naast de vijand (0,3 graden bij een vijand op 42 graden); bij de treffer 0,0 |
 | Speler raakt een cirkelende vijand (120 cm/s op 351 cm) | De opener raakt 0,717 s na de druk; de vijand liep tot dan nog 0,9 cm uit |
 | Verschuiving bij een nederlaag | Front 127,3 cm, Back 195,5 cm, Left 204,0 cm, Right 218,3 cm: telkens de root motion van de montage |
+
+### Na de review van taak 6: het countervenster blijft open tot de treffer
+
+Gebouwd op 23 dec 2026, als eigen ronde na de commit van taak 6 en 7. De regel en de reden staan onder [De waarschuwing](#de-waarschuwing). In de code: `OpenHitWindow` sluit het countervenster niet meer, `SweepHitWindow` sluit het zodra een doelwit geraakt wordt (net voor `ReceiveHit`), en `CloseHitWindow` sluit het als er geen raakvenster meer open is.
+
+Gemeten met de echte assets, van op de ring (350 cm), gelijk op de Animation Blueprint en op UAF:
+
+| Wat | Waarde |
+|---|---|
+| De waarschuwing staat er | 1,350 s (was 0,883 s), waarvan 28 frames met een open raakvenster |
+| Verdwijnen tegenover de treffer | In hetzelfde frame |
+| Een slag die mist | De waarschuwing verdwijnt op 0,517 s in de aanval, als het raakvenster sluit (0,50 s); de aanval zelf loopt tot 1,083 s |
+| Counter in het frame voor de treffer | Countert nog. Na de treffer is het venster dicht en is de speler `Staggered` |
+
+Counter terwijl de vijand al uitvalt (`RealCounterDuringLunge`; het raakvenster opent na 17 frames, de slag zou landen na 45):
+
+| Druk | Vijand al uitgevallen | Afstand bij de druk | Treffer van de counter na de druk | Vijand verschuift nog | Eindafstand |
+|---|---|---|---|---|---|
+| Als het raakvenster opent | 10,6 cm | 339,9 cm | 0,450 s | 0,0 cm | 90,0 cm |
+| Halverwege de uitval | 131,6 cm | 218,8 cm | 0,433 s | 0,0 cm | 90,0 cm |
+| Een frame voor de treffer | 244,3 cm | 106,1 cm | 0,417 s | 0,0 cm | 90,0 cm |
+
+De eerste run van deze ronde was rood op het middelste geval: de vijand schoof na de druk nog 15,7 cm door (6,0 en 7,8 cm in de andere twee) en de speler bleef op 93,4 cm steken. Sinds `HandleCountered` de snelheid van de vijand op nul zet, is dat 0,0 cm. Hoe het abrupte stoppen oogt, is niet bekeken.
 
 ### Taak 7: vroeg draaien bij een doelwissel
 
@@ -342,6 +367,7 @@ Uitgangspunt (nulmeting op de laptop, 22 dec 2026, stand `cdcac16`): build gesla
 | 4 | 217 | Onder `Combat.Counter.` en `UAFProef.Counter.`: `BreaksTelegraph`, `BreaksRunningAttack`, `NothingToCounter`, `BlocksIncomingHit`, `BufferedAttackReadsStick`, `TwoAttackers`, `WithoutMontage`, `SurvivesLostMontage`, `PlayerButton`, `InterruptsOwnAttack`, `BlockedStates`, `ReactionOfEnemy`, `StalePressExpires`, `HitsBystander` |
 | 5 | 217 | Geen nieuwe tests. De testscène van de vijanden maakt nu ook de nederlaagmontages van de speler leeg: met de echte montages erop schoof een verslagen speler van de ring en vielen twee scenario's (`Enemy.WithoutTargetIdles` op beide personages) rood uit |
 | 6 en 7 | 233 | Na de review bleef het aantal gelijk: het geval achter de rug zit in `RealCounterConnects`, en `RealEarlyTurnOnTargetSwitch` eist nu minstens één rechte slag per vervolgstap. Op beide personages: `Enemy.RealEnemyBlueprintIsComplete`, `Enemy.RealEnemyAttackHitsPlayer`, `Enemy.RealPlayerHitsCirclingEnemy`, `Counter.RealPlayerCounterSetupIsComplete`, `Counter.RealCounterConnects`, `Hit.RealDefeatMovesAndRecovers`, `Attack.RealEarlyTurnOnTargetSwitch`. Eén keer: `Game.RealGameModeIsOurs`, `Game.RealLevelHasEnemies` |
+| Countervenster tot de treffer | 237 | Op beide personages: `Enemy.MissEndsWarning`, `Counter.RealCounterDuringLunge`. Aangepast omdat ze de oude regel vastlegden: `Enemy.WarningFollowsCounterWindow`, `Enemy.RealEnemyAttackHitsPlayer`, `Hit.CounterWindow` (missen, raken, en twee botten waarvan het ene eerder sluit) en `Counter.NothingToCounter` ("te laat" is nu na de treffer) |
 
 De namen beginnen met `RobotRoguelite.`. De builder keek elke nieuwe test na met een tijdelijke mutatie: zonder de regel die ze bewaakt, faalt ze.
 
@@ -355,7 +381,7 @@ Niet vastgepind na taak 2: dat de instellingen van de GameMode aankomen voor `Be
 
 Niet vastgepind na taak 1: het wissen van de `StaggerTimer` (door de controle in `FinishStagger` is het verschil van buiten niet te zien), het opruimen in `EndPlay`, en een reactiemontage met afspeelsnelheid nul.
 
-In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één aankondigt, counteren op de waarschuwing, een aanval laten landen, en midden in een eigen combo counteren.
+In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één aankondigt, counteren op de waarschuwing, laat counteren (als de vijand al naar je uitvalt), een aanval laten landen, en midden in een eigen combo counteren.
 
 ## Samenloop met andere branches
 
@@ -387,8 +413,11 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - **Namen in testbestanden krijgen een voorvoegsel per bestand.** Unreal Build Tool voegt de bestanden van een module samen (een unity-build) zodra ze er 32 telt, de gegenereerde `.gen.cpp` meegerekend; bestanden die nog niet gecommit zijn, vallen er tot na de commit buiten. De gamemodule haalt die drempel sinds taak 3 (35), de testmodule nog niet (27). In een unity-build botsen gelijke namen uit anonieme namespaces, in een build die niets met die wijziging te maken heeft.
 - **Het brein tikt.** Bewegingsinvoer moet elke frame komen. Per vijand per frame kost dat één overlap van 150 cm (de buren) en, zolang het zicht geblokkeerd is, één zichtlijn. Bij drie vijanden is dat niets; bij de golven van fase 6 opnieuw te bekijken.
 - **Een doelwit dat wisselt tijdens een aanval.** Gaat het brein tijdens `Attack` naar `Idle` terwijl de speler nog aanvalbaar is (alleen via `SetTarget(nullptr)` of een wissel van pawn), dan loopt de slag door zonder token en zonder waarschuwing.
-- **Tussen het verdwijnen van de waarschuwing en de treffer zit bijna een halve seconde.** Het countervenster sluit als het raakvenster van `AM_Attack_01` opent (0,30 s in de montage), maar van op de ring komt de vuist pas op 0,767 s aan. In die 0,467 s kan de speler niet meer counteren, alleen nog weglopen. Het volgt uit de regel in deze spec; of het eerlijk aanvoelt, moet Jonas spelen. De kleinste ingreep als het stoort: de vijand een eigen aanvalsmontage geven met een raakvenster dat later opent (een regel in `fase4_assets.py`), zodat de waarschuwing blijft staan tot vlak voor de slag.
+- **Een aanval met twee raakvensters na elkaar verliest haar waarschuwing te vroeg.** Het countervenster sluit bij de eerste treffer, of als een raakvenster sluit en er geen ander meer open is. Mist de eerste slag van zo'n aanval, dan is de tweede niet meer te counteren. De basisvijand heeft één raakvenster; het telt pas bij een vijand met een dubbele slag.
+- **Een gecounterde vijand stopt ter plaatse.** `HandleCountered` zet zijn snelheid op nul. Zonder die regel schoof een vijand die midden in zijn uitval gecounterd werd nog 6 tot 16 cm door (hij gaat dan 597 cm/s), en liep de speler tegen zijn capsule aan. Een gewone treffer doet dat niet: wie geraakt wordt terwijl hij loopt, remt gewoon af.
 - **Een rechte slag draait sneller dan de grens van fase 3.** Fase 3 hield 720 graden per seconde aan als bovengrens voor de capsule, en de draai-aanvallen blijven daaronder (hoogstens 497). Met vroeg draaien haalt een rechte slag op een doelwit achter de rug 800 (`AM_Attack_01`, `AM_Attack_02`, de counter) tot 960 graden per seconde (`AM_Attack_03`, 180 graden in 0,19 s). Dat gebeurt alleen als de speler een rechte slag kiest voor een doelwit ver naast of achter hem; de draai-aanvallen bestaan om dat geval op te vangen. Of het klappen stoort, moet Jonas zien. Trager draaien kan met `EARLY_TURN_RATE_FRACTION`, maar dan staat de capsule nog scheef als de slag vertrekt.
+- **De speler is smaller dan de vijand.** `BP_ThirdPersonCharacter` zet de capsule van de speler op een straal van 35 cm (halve hoogte 90); de constructor in C++ en de vijand hebben 42 (halve hoogte 96). Speler en vijand raken elkaar dus op 77 cm, niet op 84. De eindafstanden (90 en 110 cm) liggen daarboven. `fase2_assets.py` meet het bereik van `AM_Attack_01` tegen de pop van 42 cm, terwijl de vijand er de speler van 35 cm mee raakt: de marge is dan ruim 7 cm in plaats van de 8 die het script eist, en `RealEnemyAttackHitsPlayer` bewaakt het van op de ring. Of 35 cm bedoeld is of uit de template komt, is niet uitgezocht.
+- **Een counter breekt ook een pad af.** `StopMovementImmediately` wist naast de snelheid een lopende path-following. Het brein stuurt nu met `AddMovementInput`, dus het doet niets; loopt een vijand later met `MoveTo` over een navmesh, dan moet hij na een counter zijn pad opnieuw vragen.
 - **De vijand deelt `AM_Attack_01` met de speler.** Elke bijstelling van de eerste slag van de speler verandert de vijand mee, ook hoe lang zijn waarschuwing staat. Taak 7 deed dat al één keer (de draaigrens ging van 706 naar 800). Een eigen montage ontkoppelt dat; uiterlijk bij de vijandtypes van fase 8.
 - **Geen levensbalk.** De enige widget is de waarschuwing. De speler ziet zijn levenspunten niet en valt na tien treffers (10 schade op 100 levenspunten) zonder aankondiging om. De roadmap noemt nog geen fase voor de HUD.
 - **De aanval van de vijand mikt op waar de speler stond.** Wie wegloopt, wordt niet geraakt. Dat is bedoeld zolang er geen ontwijkknop is.
@@ -400,4 +429,3 @@ In de editor, door Jonas: naar de drie vijanden lopen, zien dat er telkens één
 - [ ] Mag blind op counter drukken straffeloos blijven tot fase 5?
 - [ ] Krijgt de basisvijand een eigen uiterlijk uit een pack (Military Mercenary Bandit), of blijft hij de mannequin tot de stijl van de game vastligt?
 - [ ] In welke fase komt de levensbalk van de speler? De roadmap noemt de HUD nergens.
-- [ ] Voelt de halve seconde tussen het verdwijnen van de waarschuwing en de treffer eerlijk aan, of moet de waarschuwing blijven staan tot vlak voor de slag?

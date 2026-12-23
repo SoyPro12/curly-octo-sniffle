@@ -13,7 +13,7 @@
 
 namespace
 {
-	// Zelfde capsule als het spelerspersonage.
+	// De standaardcapsule van de mannequin. BP_ThirdPersonCharacter verkleint de straal van de speler naar 35 cm.
 	constexpr float EnemyCapsuleRadius = 42.f;
 	constexpr float EnemyCapsuleHalfHeight = 96.f;
 

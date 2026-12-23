@@ -325,6 +325,13 @@ void URRCombatComponent::HandleCountered(AActor* CounteredBy)
 		return;
 	}
 
+	// De uitval laat het personage met de snelheid van zijn root motion achter. Zonder deze stop schuift het nog door, terwijl wie
+	// countert warpt naar waar het bij de druk stond en dan tegen zijn capsule vastloopt.
+	if (UCharacterMovementComponent* Movement = OwnerCharacter->GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+	}
+
 	EnterStaggered(CounteredMontage ? CounteredMontage.Get() : ChooseReaction(FVector::ZeroVector));
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Gecounterd door %s: %s"), *GetNameSafe(CounteredBy), CurrentReactionMontage ? *CurrentReactionMontage->GetName() : TEXT("(geen montage)"));
 }
@@ -618,9 +625,6 @@ void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName
 	Window->LastLocation = Mesh->GetSocketLocation(SocketName);
 
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Raakvenster open (stap %d): %s, straal %.0f cm"), ComboStep, *SocketName.ToString(), Radius);
-
-	// Vanaf hier kan de slag landen: te laat om nog te counteren.
-	CloseCounterWindow();
 }
 
 void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketName)
@@ -644,6 +648,13 @@ void URRCombatComponent::CloseHitWindow(int32 MontageInstanceID, FName SocketNam
 	if (Removed > 0)
 	{
 		UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Raakvenster dicht (stap %d): %s"), ComboStep, *SocketName.ToString());
+
+		// Geen enkel bot kan nu nog raken: de slag miste, dus er valt niets meer te counteren. Een aanval met twee raakvensters na
+		// elkaar verliest haar waarschuwing zo al in de pauze ertussen, als het eerste venster niets raakte.
+		if (HitWindows.IsEmpty())
+		{
+			CloseCounterWindow();
+		}
 	}
 }
 
@@ -683,6 +694,9 @@ void URRCombatComponent::SweepHitWindow(FHitWindow& Window)
 		// Eén treffer per doelwit per slag, ook als het doelwit de slag zelf tegenhoudt.
 		HitActors.Add(Actor);
 		bHitSomething = true;
+
+		// De slag is er: te laat om nog te counteren, ook als het doelwit hem tegenhoudt.
+		CloseCounterWindow();
 
 		FRRHitInfo HitInfo = MakeHitInfo(*CombatTarget, CurrentAttackDamage);
 		// Ook bij een doelwit dat al in de bol stond, zet de engine een raakpunt (ConvertOverlappedShapeToImpactHit).
