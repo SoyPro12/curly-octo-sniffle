@@ -247,3 +247,11 @@
 - Verwerkt in `docs/projectomschrijving.md` (open vragen, een nieuw stuk HUD na Besturing, de regels over tokens en counters, de roadmaprij van fase 5 en de rij van fase 4 bij de hulpmiddelen), in `docs/specs/fase-4-vijanden.md` (open vragen en vier ontwerpkeuzes) en in één regel van `docs/hulpmiddelen.md`. Geen code gewijzigd, dus geen build en geen testrun.
 - Nieuwe open vraag: hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen?
 - Vault bijgewerkt: beslissingen, logboek, de vijf vraagnotities (nu beslist), de nieuwe vraagnotitie `Levenspunten aflezen zonder levensbalk`, Besturing (een stuk over de HUD), Freeflow combat, Vijanden en moeilijkheid, Basisvijand, Hulpmiddelen, de fasenotities 4, 5 en 8 en de hub. De gewijzigde notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23`.
+
+## 23 dec 2026 – alles op GitHub voor de overstap naar de desktop
+
+- Jonas vroeg om alles van de laptop te pushen, omdat hij op de desktop verder werkt. Er lag niets: de werkmap was schoon, geen enkele lokale commit of branch ontbrak op GitHub, en `git lfs push --all origin` meldde alle 537 LFS-objecten op de server. Twee losse commits van 15 dec (een stash en een tussenstap) bevatten alleen wat later gewoon gecommit is.
+- De laptop staat nu op `main` van na PR 33 en PR 34 (`83619ec`), op de branch `claude/project-thread-7atigo`.
+- In `vault-updates/` op `main` stonden nog drie updates van de desktop (level 1-model, GASP met Motion Matching, Tripo-basismodel). Ze kwamen mee met PR 34 en waren niet bij de tien die op 23 dec verwerkt zijn. Nu verwerkt in de vault: logboek (vier ingangen), beslissingen (Motion Matched Interactions), Animatie (twee nieuwe stukken), Robotmens, Hulpmiddelen, de fasenotities 4, 5 en 7, de hub en de nieuwe vraagnotitie `Pivot glijdt bij Motion Matching`. 846 wikilinks nagekeken, geen dode. De notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23c`.
+- De drie bestanden zijn uit de repo gehaald. Geen code gewijzigd, dus geen build en geen testrun.
+- **Hierna:** op de desktop `git pull` op `main`. De vault staat alleen op de laptop; wat de desktop voor de vault schrijft, komt opnieuw in `vault-updates/`.
