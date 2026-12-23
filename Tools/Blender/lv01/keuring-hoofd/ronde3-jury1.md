@@ -1,0 +1,12 @@
+# Hoofd LV 01, ronde 3: jurylid 1
+
+Loting: op `voor.jpg` is A het portret en B het model, op `zij.jpg` is A het model en B het portret. Het jurylid raadde dat zelf goed. Maten zijn op het oog geschat.
+
+1. Eerste indruk: **zou familie kunnen zijn**. De omtrek van schedel, oren en neus is dezelfde kale, magere oude man; ogen, wenkbrauwboog en ondergezicht zijn van iemand anders. Het portret kijkt fel en gesloten, het model slaperig en treurig.
+2. Gelijkenis van de vorm: **5**.
+3. Grootste verschillen:
+   1. Ogen, oogkassen en wenkbrauwboog (beide bladen). Ooglijn 8 tot 10 mm te laag (48% tegen 52% van kruin naar kin), voorhoofd dus 9 mm te hoog. Oogkassen 30% te hoog en te diep: 10 mm donkere holte tussen wenkbrauwrand en bovenooglid, in het portret ligt de wenkbrauw bijna op het ooglid. Ogen 10% te ver uit elkaar (6 mm). Oogleden hangen half dicht en lopen naar buiten af; in het portret klein, open en horizontaal. Wallen 8 mm te ver naar beneden. In profiel is de wenkbrauwboog een hoekige luifel in plaats van zwaar en rond.
+   2. Profiel van midden- en ondergezicht (zijblad). Neuspunt 7 tot 9 mm te ver voor de lippen, 4 tot 5 mm te hoog, boller, grotere vleugel, neusbasis te diep ondersneden. Lippen en kin 6 mm te ver naar achteren tegenover de wenkbrauw (in het portret bijna op één verticale lijn). Kaaklijn recht van kin naar oorlel; het portret heeft een kaakhoek 25 mm onder de oorlel. Ruimte onder de kaak 10 tot 15 mm te diep. Losse huid van kin naar hals ontbreekt: voorkant hals 12 mm te ver naar achteren.
+   3. Ondergezicht en hals te smal (voorblad). Ter hoogte van de mond 12 tot 15% smaller (6 mm per kant), wang hol en recht van jukbeen naar kin. Kin ronder en 10% smaller; in het portret breed en vierkant. Hals 20 tot 25% te smal (2 cm).
+4. Per onderdeel: schedel en voorhoofd 7, wenkbrauwboog 4, ogen en oogkassen 3, neus 5, mond en lippen 5, kaak en kin 4, oren 6, hals 4.
+5. Aan het model zelf: oogbollen niet leesbaar achter gezwollen oogleden; twee verticale koorden tussen de wenkbrauwen (fronsrimpels zijn groeven); voorhoofdsrimpels als rollen van 3 tot 4 mm die bij de slaap abrupt ophouden; kommavormige bult op de slaap; drie evenwijdige koorden over de wang ("gesmolten was"); onderkant kaak messcherp ondersneden ("masker op een steel"); hals als kaarsvet zonder strottenhoofd; neusgaten als holtes onder een bol; oren als opgeplakte schijven, links in beeld 8 mm lager.
