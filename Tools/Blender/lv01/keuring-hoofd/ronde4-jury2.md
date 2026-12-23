@@ -1,0 +1,13 @@
+# Hoofd LV 01, ronde 4: jurylid 2 (nieuw, zag ronde 3 niet)
+
+Loting: op `voor.jpg` is A het portret en B het model, op `zij.jpg` is A het model en B het portret. Maten op het oog geschat (1 cm is ongeveer 33 beeldpunten).
+
+1. Eerste indruk: **zou familie kunnen zijn**. De omtrek van schedel, oren en lang gezicht klopt meteen; mond, ogen en neuspunt zijn van iemand anders. De portretman heeft dunne, dichtgeknepen lippen en dichtgezakte ogen, het model dikke lippen en open ogen.
+2. Gelijkenis van de vorm: **5**.
+3. Grootste verschillen:
+   1. Mond en kin (beide bladen). Lippen twee keer te dik: samen 13 mm hoog tegen 6 à 7 mm. De onderlip is een gezwollen rol met een tweede rol eronder; in het portret een bijna rechte, dunne streep. Mondhoeken hangen 8 mm onder het midden van de mond, in het portret 3 mm. Mond 8% (5 mm) te breed. In profiel steekt de onderlip 3 à 4 mm te ver naar voren en wijkt de kin terug; in het portret staan lippen en kin bijna loodrecht onder elkaar en is de kin een stevig, vierkant blok. Kin 5 à 7 mm te kort van mondlijn tot onderkant, 12% (8 mm) te smal, rond in plaats van vlak aan de onderkant.
+   2. Ogen en wenkbrauwboog. Oogspleet 7 mm hoog en rond, in het portret 3 à 4 mm onder een zwaar, afhangend bovenooglid. Dat ooglid ontbreekt: het moet over de buitenste helft 3 à 4 mm naar beneden hangen. Wallen zijn een holte in plaats van een zak die naar voren komt. De wenkbrauwboog is een rechte balk; in het portret een V, de binneneinden 4 à 5 mm lager tegen de neuswortel. De oogkassen lopen door als één geul van slaap tot slaap.
+   3. Neus. Punt een bol: aan de vleugels 12% (4 à 5 mm) te breed, in profiel een vijfde te dik. Rug te smal en te scherp: 12 mm tegen 17 mm. In profiel is de rug licht hol met een punt naar voren; in het portret recht tot licht bol (bultje van 2 à 3 mm halverwege) met een spitsere punt die naar beneden hangt. Punt 10 graden omlaag draaien.
+   Net buiten de drie: hals van voren 15% (1,5 cm) te smal en een gladde cilinder; de nek ligt in profiel 15 mm te diep onder het achterhoofd.
+4. Per onderdeel: schedel en voorhoofd 7, wenkbrauwboog 5, ogen en oogkassen 4, neus 4, mond en lippen 3, kaak en kin 5, oren 6, hals 4.
+5. Aan het model zelf: één rechte diepe gleuf van de neuswortel 4 cm het voorhoofd in; twee verschillende gezichtshelften (de wang links in beeld vol verticale richels, rechts bijna glad); een donkere inkeping bij de buitenste ooghoek links in beeld; een scherpe schuine snede van oor naar wang; een losse flap bij de kaakhoek; een kras op de slaap; de dubbele rol onder de mond; oren vlak van binnen met een harde naad op de schedel; de voorkant van de hals bobbelig en gesmolten.
