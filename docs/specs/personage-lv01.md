@@ -1,6 +1,6 @@
 # Spec: het level 1-personage, fotorealistisch (LV01 / A)
 
-> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Jonas koos op 23 dec voor Manny's skelet met exacte verhoudingen (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)); taak 0 en taak 1 zijn die dag afgerond en poort 1 ligt bij Jonas (zie [Stand](#stand)). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
+> Plan van 23 dec 2026, op vraag van Jonas, bijgewerkt met zijn antwoorden van dezelfde dag. Jonas koos op 23 dec voor Manny's skelet met exacte verhoudingen (zie [Manny's skelet: voor- en nadelen](#mannys-skelet-voor--en-nadelen)); taak 0 en taak 1 zijn die dag afgerond en poort 1 is gehaald (zie [Stand](#stand)). De werkwijze staat in [`../werkwijze-agents.md`](../werkwijze-agents.md).
 
 Hoort bij het hoofdpersonage in [`projectomschrijving.md`](../projectomschrijving.md#hoofdpersonage-de-robotmens) en loopt vooruit op roadmapfase 7 (modulaire onderdelen). Het vervangt het Tripo-basismodel van 18 dec als speler.
 
@@ -133,7 +133,7 @@ Bijgewerkt op 23 dec 2026.
 | Taak | Stand | Waar |
 |---|---|---|
 | 0 | Klaar. Manny's skelet (89 botten van `SKM_Manny_Simple`) staat in Blender en gaat ongewijzigd terug naar Unreal: grootste afwijking 0,000153 cm en 0,000308 graden. | Verslag: [`personage-lv01-taak0.md`](personage-lv01-taak0.md). Scripts: `Tools/Blender/manny_rondreis.py`, `Tools/EditorScripts/manny_*.py` |
-| 1 | Klaar, poort 1 ligt bij Jonas. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
+| 1 | Klaar, poort 1 gehaald. Het ruwe model staat op Manny's gewrichten. | `Tools/Blender/lv01/blockout.py` |
 | 2 | Gestart met het hoofd, omdat dat niet afhangt van de keuze over de schouders. | `Tools/Blender/lv01/hoofd.py` |
 
 ### Gereedschap in Blender
@@ -170,7 +170,7 @@ Wat de meting over Manny zegt, op dezelfde schaal als de tekening:
 - De negen delen van de robotarm hebben hun oorsprong exact op hun bot (`clavicle_r`, `upperarm_r`, `lowerarm_r`, `hand_r` en de eerste kootjes van de vijf vingers).
 - Het model is 180,4 cm hoog, 59.909 vlakken, zonder open randen.
 
-De keuze voor Jonas bij deze poort: Manny's schouders houden (weg A) of ze 3 cm per kant versmallen (weg B). Het advies is A.
+Jonas koos bij deze poort (23 dec) om Manny's schouders te houden (weg A). Het skelet blijft dus exact dat van Manny en poort 1 is gehaald.
 
 Vastgesteld tijdens het werk:
 
@@ -239,6 +239,7 @@ Advies: Manny, met weg A als vertrekpunt. Het MetaHuman-skelet (C) vervormt mooi
 - Er zijn vier grotere beelden bijgekomen (voor, zij, achter, gezicht).
 - De MetaHuman-plugin mag op de desktop.
 - Het skelet is dat van Manny, met exacte verhoudingen (weg A). Poort 1 toont het ruwe model naast de referentie; zijn de schouders daar te breed, dan sturen we bij.
+- Na poort 1: Manny's schouders blijven, ook al zijn ze 3,3 cm per kant breder en 3,4 cm lager dan in de tekening. De schouders versmallen (weg B) is van tafel.
 
 ## Open vragen
 
