@@ -17,4 +17,4 @@ Geschreven op de desktop, waar de vault niet staat. De eerstvolgende sessie op d
 
 - Wat onderdelen opleveren (Jonas): armupgrades verhogen vooral de schade, beenupgrades geven snelheid, dodge en kick.
 - Progressie tot nu: Robotbeen B (basis) en daarna Beide Benen (snelheid, dodge, kick).
-- Open vraag: ontwijken staat in de besturing al vanaf het begin op A (2x tikken). Komt de dodge pas met deze upgrade, of wordt hij er beter door?
+- Beantwoord door Jonas (18 dec 2026): ontwijken kan vanaf het begin; de dodge wordt beter met de benen. Het slechtst zonder robotbenen, beter met één, beter met twee, en daarna beter met elke beenupgrade.

@@ -73,15 +73,17 @@ De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub
 
 De stap na Robotbeen B. Ook het rechterbeen wordt een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
 
-| Vrijgespeeld | |
+| Levert op | |
 |---|---|
 | Snelheid | Het personage beweegt sneller |
-| Dodge | Ontwijken komt beschikbaar |
+| Betere dodge | Ontwijken bestond al, maar wordt beter (zie hieronder) |
 | Kick | Trappen als aanval |
 
-Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid en nieuwe bewegingen (dodge, kick).
+Wat de onderdelen opleveren (Jonas, 17 dec 2026): **armupgrades** verhogen vooral de schade, **beenupgrades** geven snelheid, een betere dodge en de kick.
 
-De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). Open punt: hoe dit past bij de besturing, waar ontwijken nu al vanaf het begin op A (2x tikken) staat. Wordt de dodge pas met deze upgrade beschikbaar, of wordt hij er beter door?
+De zeven aanzichten staan in [`referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/`](referenties/game-references/Robotarm-L01/AssetHub-BeideBenen/). 
+
+**De dodge groeit mee met de benen (Jonas, 18 dec 2026).** Ontwijken kan vanaf het begin (A, 2x tikken), maar de dodge wordt beter met de benen: het slechtst zonder robotbenen, beter met één robotbeen, beter met twee, en daarna beter met elke beenupgrade. Beide Benen maakt de dodge dus niet beschikbaar, maar beter.
 
 Een kant-en-klaar gepantserd personage zit niet in de Fab-bibliotheek. De modulaire onderdelen worden gemaakt of gekocht; de materialen van Sci-fi Mech dienen als voorbeeld.
 
@@ -120,6 +122,8 @@ Naast de robotmens komen er meerdere klassen, elk met een eigen moveset bovenop 
 | Gunslinger | Enkel vuurwapens | X = lichte aanval, Y = zware aanval (headshot); upgrade: herlaad 1 kogel bij een dodge |
 
 De gunslinger wijkt het meest af: hij is nog steeds "melee", maar zijn aanvallen zijn grotendeels met pistolen. Er komt dus geen mikken aan te pas: hij richt zijn wapens automatisch met de aanvalsknoppen. Zijn zwakte is melee van dichtbij.
+
+**De gunslinger speelt als het dronken zwaard (Jonas, 19 dec 2026).** Hij werkt zoals The Fanatic's Broken Blade in Phantom Blade Zero: de mechaniek van melee, maar de slagen komen aan op afstand. De stick kiest het doelwit en de combo loopt met hetzelfde ritme en combovenster als bij de andere klassen, maar hij warpt niet naar de vijand. Elke aanval is een schot, gespeeld als een slag met het hele lichaam, en de schade neemt af boven middelafstand. Waar het zwaard drinkt om tipsy te worden, moet de gunslinger herladen (Jonas, 19 dec 2026): pas met kogels vecht hij op afstand, leeg rest hem een kolfslag of trap. Daarbovenop komen een overdrive met automatisch ontwijken (zoals dronken) en een kogelstorm die het magazijn leegt (zoals de salvo), dus de hele cyclus (Jonas, 19 dec 2026). Ontwerp: [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
 
 ## Combatsysteem: freeflow
 
@@ -176,7 +180,7 @@ Voorstel voor een controller-indeling in Xbox-benaming, gebaseerd op de Batman A
 | Schouderknoppen | Abilities, zoals klonen | Abilities, zoals klonen |
 | Y+B bij volle combo-teller | Speciale takedown | Speciale schot-takedown |
 
-De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Hoe hij aanvallen afweert, ligt nog open.
+De gunslinger heeft geen aparte counterknop meer, omdat Y zijn zware aanval is. Voorstel (19 dec 2026): hij ontwijkt met A en de ontwijking gaat over in een tegenschot; in overdrive ontwijkt hij vanzelf. Zie [`specs/fase-9-gunslinger.md`](specs/fase-9-gunslinger.md).
 
 ## Speciale ability: klonen
 
@@ -288,7 +292,7 @@ De volledige visie is groot, dus de bouw start met één personage (de robotmens
 | 6 | Eerste roguelite-loop | Wave-spawner, portaal, meerdere levels en sterven = opnieuw beginnen | Gepland |
 | 7 | Robotprogressie | Modulaire onderdelen, animatiesets per niveau, upgrades tussen levels | Gepland |
 | 8 | Uitbreiding | Klonen, extra klassen (ninja, ridder, magiër) en meer vijandtypes | Gepland |
-| 9 | Gunslinger | Apart systeem voor vuurwapens en herladen | Gepland |
+| 9 | Gunslinger | Freeflow op afstand zoals het dronken zwaard uit Phantom Blade Zero: aanvallen als melee, schoten als slag, herladen, overdrive en kogelstorm | Ontwerp (19 dec 2026), zie [ontwerp](specs/fase-9-gunslinger.md) |
 | 10 | Eindbaas | Unieke map, transformatie en de blijvende upgrade als beloning | Gepland |
 
 ### Wat er staat na fase 1
@@ -351,7 +355,8 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [ ] Welke definitieve titel krijgt de game?
 - [ ] Is de robotmens een aparte klasse, of krijgt elke klasse een robotprogressie?
 - [ ] Transformeert bij de eindbaas de baas zelf, de speler, of allebei?
-- [ ] Hoe weert de gunslinger aanvallen af zonder counterknop?
+- [ ] Hoe weert de gunslinger aanvallen af zonder counterknop? Voorstel (19 dec 2026): ontwijken dat overgaat in een tegenschot, en automatisch ontwijken in overdrive ([ontwerp](specs/fase-9-gunslinger.md)). Jonas beslist.
+- [x] Krijgt de gunslinger naast herladen ook een overdrive met automatisch ontwijken en een kogelstorm als afsluiter? Ja, de hele cyclus (Jonas, 19 dec 2026).
 - [ ] Welke upgrades komen er buiten de robotonderdelen?
 - [ ] Welke visuele stijl krijgt de game (realistisch of gestileerd)? De richting van de robotmens ligt vast (zie [Uiterlijk en stijl](#uiterlijk-en-stijl-ontwerpkeuze-15-dec-2026)); de stijl van de rest van de game nog niet.
 - [ ] Welk platform eerst: pc of console?
