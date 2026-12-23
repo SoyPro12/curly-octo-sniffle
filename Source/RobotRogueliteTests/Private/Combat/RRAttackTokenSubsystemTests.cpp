@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
 #include "RRTestWorld.h"
+#include "UObject/UObjectArray.h"
 #include "UObject/UObjectGlobals.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -68,10 +69,10 @@ bool FRRAttackTokenSubsystemDefaultSettingsTest::RunTest(const FString& Paramete
 	TestTrue(TEXT("A heeft het token"), Tokens->HasToken(A));
 	TestTrue(TEXT("A vraagt opnieuw en houdt het"), Tokens->RequestToken(A));
 	TestFalse(TEXT("B heeft het niet"), Tokens->HasToken(B));
-	TestEqual(TEXT("Er is één token uit"), Tokens->GetNumTokensHeld(), 1);
+	TestEqual(TEXT("Er is Ã©Ã©n token uit"), Tokens->GetNumTokensHeld(), 1);
 
 	TestWorld.Tick(8, TokenQuarterSecond);
-	TestFalse(TEXT("Er is maar één token"), Tokens->RequestToken(B));
+	TestFalse(TEXT("Er is maar Ã©Ã©n token"), Tokens->RequestToken(B));
 
 	Tokens->ReleaseToken(A);
 	TestFalse(TEXT("A gaf zijn token terug"), Tokens->HasToken(A));
@@ -137,14 +138,23 @@ bool FRRAttackTokenSubsystemReusedObjectIdTest::RunTest(const FString& Parameter
 	}
 	Tokens->SetSettings(MakeTokenSettings(1, 0.f, 100.f));
 
-	// Vernietigt Previous en geeft een nieuwe actor met hetzelfde objectnummer. De test steunt erop dat de engine het nummer
-	// van een opgeruimd object binnen een paar duizend spawns opnieuw uitdeelt.
-	const auto ReplaceWithSameObjectId = [&TestWorld](AActor* Previous) -> AActor* {
+	// Vernietigt Previous en geeft een nieuwe actor met hetzelfde objectnummer. Een nieuw object krijgt eerst een vrijgekomen
+	// nummer voor de lijst groeit. Hoeveel er vrij zijn, hangt af van wat er eerder in de testrun opgeruimd werd (in een
+	// volledige run tienduizenden): daarom spawnt de test tot elk vrij nummer een keer uitgedeeld is.
+	const auto ReplaceWithSameObjectId = [this, &TestWorld](AActor* Previous) -> AActor* {
 		const uint32 ObjectId = Previous->GetUniqueID();
+		const TWeakObjectPtr<AActor> Gone(Previous);
 		Previous->Destroy();
-		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+		// Volledig opruimen, anders kan de engine het object incrementeel afbreken en is zijn nummer nog niet vrij.
+		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS, /*bPerformFullPurge=*/true);
+		if (Gone.IsValid(/*bEvenIfGarbage=*/true))
+		{
+			AddInfo(TEXT("De vernietigde actor is na het opruimen nog niet weg"));
+			return nullptr;
+		}
 
-		for (int32 Attempt = 0; Attempt < 5000; ++Attempt)
+		const int32 FreeSlots = GUObjectArray.GetObjectArrayNum() - GUObjectArray.GetObjectArrayNumMinusAvailable();
+		for (int32 Attempt = 0; Attempt <= FreeSlots + 16; ++Attempt)
 		{
 			AActor* Candidate = SpawnTokenHolder(TestWorld);
 			if (Candidate->GetUniqueID() == ObjectId)
@@ -152,6 +162,7 @@ bool FRRAttackTokenSubsystemReusedObjectIdTest::RunTest(const FString& Parameter
 				return Candidate;
 			}
 		}
+		AddInfo(FString::Printf(TEXT("Nummer %u niet opnieuw uitgedeeld na %d nieuwe actors"), ObjectId, FreeSlots + 17));
 		return nullptr;
 	};
 
@@ -204,7 +215,7 @@ bool FRRAttackTokenSubsystemLowerMaxTokensTest::RunTest(const FString& Parameter
 	TestEqual(TEXT("Er zijn nog altijd twee tokens uit"), Tokens->GetNumTokensHeld(), 2);
 
 	Tokens->ReleaseToken(A);
-	TestFalse(TEXT("Met één token uit is de kleinere pot vol"), Tokens->RequestToken(C));
+	TestFalse(TEXT("Met Ã©Ã©n token uit is de kleinere pot vol"), Tokens->RequestToken(C));
 	Tokens->ReleaseToken(B);
 	TestTrue(TEXT("Er is weer plaats"), Tokens->RequestToken(C));
 
