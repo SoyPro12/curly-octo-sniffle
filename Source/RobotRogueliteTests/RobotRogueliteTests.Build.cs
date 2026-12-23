@@ -10,8 +10,12 @@ public class RobotRogueliteTests : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"ImageCore",
 			"MotionWarping",
+			"PoseSearch",
 			"RobotRoguelite",
+			"RenderCore",
+			"RHI",
 			"RobotRogueliteUAFProef",
 			"UAF"
 		});

@@ -1,0 +1,23 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "RR Pose Search Tools",
+	"Description": "Editorhulp voor Robot Roguelite: bouwt Pose Search-databases op uit die van de Game Animation Sample, met geretargete animaties. Draait ook in het GASP-project.",
+	"Category": "Animation",
+	"EnabledByDefault": true,
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "RRPoseSearchTools",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "PoseSearch",
+			"Enabled": true
+		}
+	]
+}
