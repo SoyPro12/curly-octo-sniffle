@@ -65,14 +65,18 @@ POSES = {
     "pols_rol_plus": {"hand_r": rot("X", 60)},
     "pols_rol_min": {"hand_r": rot("X", -60)},
     "hand_open": krom(-23, -15, -10, (-10, -15, -8)),
-    "hand_greep": krom(40, 50, 30, (15, 25, 25)),
-    "hand_vuist": krom(60, 80, 55, (25, 35, 35)),
+    # dezelfde reeks als parts.json 'beweging.vingers.getoetst_op' (v2, na de keuring van het maatbestand)
+    "hand_greep": krom(40, 50, 30, (5, 8, 8)),
+    "hand_vuist": krom(60, 80, 55, (8, 11, 11)),
+    "duim_alleen": krom(0, 0, 0, (60, 60, 60)),
 }
 # standen boven de schone grens: alleen ter informatie
 INFO = {
     "elleboog_145 (boven de grens)": {"lowerarm_r": rot("Z", -145)},
     "schouder_zijwaarts_90 (boven de grens)": {"upperarm_r": rot("Y", 90)},
     "schouder_voor_90 (boven de grens)": {"upperarm_r": Matrix.Rotation(math.radians(90), 4, LATERAAL)},
+    "vuist_met_duim (boven de grens)": krom(60, 80, 55, (25, 35, 35)),
+    "vingers_80 (boven de grens)": krom(80, 80, 80),
 }
 ORDE = ["clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + [b for b in armkit.BOTTEN if "metacarpal" in b] + \
        [f"{f}_{s}_r" for s in ("01", "02", "03") for f in ("thumb", "index", "middle", "ring", "pinky")]
@@ -140,9 +144,45 @@ def check(naam, pose, per):
                 wie[(Ea[x], bomen[b][3][y])] += 1
             top = "; ".join(f"{k[0]} x {k[1]} ({n})" for k, n in sorted(wie.items(), key=lambda kv: -kv[1])[:4])
             print(f"[pose] {naam}: {a} x {b}: {len(paren)} driehoekparen, o.a. bij ({p.x:.3f}, {p.y:.3f}, {p.z:.3f}): {top}")
+    fouten += binnenin(naam, D, per)
     if not fouten:
         print(f"[pose] {naam}: schoon")
     return fouten, D
+
+
+def binnenin(naam, D, per):
+    """Een deel dat helemaal binnen een deel van een ander bot ligt, snijdt geen enkele driehoek. Daarom apart:
+    één punt van elk object, en tellen hoe vaak een straal vanuit dat punt het andere object raakt (oneven = binnen)."""
+    objs = []
+    for b, lijst in per.items():
+        for nm, verts, tris in lijst:
+            V = [D[b] @ v for v in verts]
+            lo = Vector((min(v.x for v in V), min(v.y for v in V), min(v.z for v in V)))
+            hi = Vector((max(v.x for v in V), max(v.y for v in V), max(v.z for v in V)))
+            objs.append((b, nm, V, BVHTree.FromPolygons(V, tris, epsilon=0.0), lo, hi))
+    richtingen = [Vector((0.577, 0.577, 0.577)), Vector((-0.802, 0.267, 0.534)), Vector((0.267, -0.802, 0.534))]
+    n = 0
+    for b1, n1, V1, _, lo1, hi1 in objs:
+        p = V1[0]
+        for b2, n2, _, boom, lo, hi in objs:
+            if b1 == b2 or not all(lo[i] < p[i] < hi[i] for i in range(3)):
+                continue
+            if all(hi1[i] - lo1[i] >= hi[i] - lo[i] for i in range(3)):
+                continue                      # het grotere ding kan niet in het kleinere liggen
+            stemmen = 0
+            for r in richtingen:
+                o, raak = p.copy(), 0
+                for _ in range(64):
+                    hit = boom.ray_cast(o, r)
+                    if hit[0] is None:
+                        break
+                    raak += 1
+                    o = hit[0] + r * 1e-5
+                stemmen += raak % 2
+            if stemmen >= 2:
+                n += 1
+                print(f"[pose] {naam}: {n1} ({b1}) ligt binnen {n2} ({b2}) bij ({p.x:.3f}, {p.y:.3f}, {p.z:.3f})")
+    return n
 
 
 def beeld(naam, D, map_):
