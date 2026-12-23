@@ -131,6 +131,10 @@ bool FRRMontagePlaybackPlayAndStopTest::RunTest(const FString& Parameters)
 	const UAnimInstance* AnimInstance = Mesh->GetAnimInstance();
 	UAnimMontage* Montage = Scene.CopyMontage(TEXT("PlaybackMontage"));
 
+	// Een eigen, lange blend-out op de kopie: zo is te zien dat Stop de montage laat uitfaden en ze niet afkapt.
+	constexpr float BlendOutTime = 0.3f;
+	Montage->BlendOut.SetBlendTime(BlendOutTime);
+
 	const FRRMontagePlayback Playback = RRMontagePlayback::Play(Mesh, Montage);
 	if (!TestTrue(TEXT("De montage start"), Playback.bStarted))
 	{
@@ -158,7 +162,9 @@ bool FRRMontagePlaybackPlayAndStopTest::RunTest(const FString& Parameters)
 	RRMontagePlayback::Stop(Mesh, Montage);
 	TestFalse(TEXT("Een montage die uitfaadt, speelt niet meer"), RRMontagePlayback::IsPlaying(Mesh, Montage, Playback.PlaybackId));
 	TestEqual(TEXT("Het uitfaden is gemeld"), FinishedCount, 1);
-	Scene.TickSeconds(Montage->GetDefaultBlendOutTime() + 0.2f);
+	Scene.TickSeconds(BlendOutTime / 3.f);
+	TestEqual(TEXT("Tijdens haar blend-out is de montage nog niet gedaan"), FinishedCount, 1);
+	Scene.TickSeconds(BlendOutTime + 0.2f);
 	TestEqual(TEXT("Het einde is gemeld"), FinishedCount, 2);
 	TestEqual(TEXT("Beide meldingen zeggen dat de montage afgebroken is"), InterruptedCount, 2);
 
@@ -199,7 +205,9 @@ bool FRRMontagePlaybackSameMontageTwiceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("De eerste beurt meldde haar uitfaden toen de tweede startte"), FirstFinished, 1);
 	TestEqual(TEXT("De tweede beurt meldt nog niets"), SecondFinished, 0);
 
-	Scene.TickSeconds(Montage->GetDefaultBlendOutTime() + 0.2f);
+	// Een montage die door een nieuwe in dezelfde groep gestopt wordt, faadt uit met de blend-in van die nieuwe en niet
+	// met haar eigen blend-out (UAnimInstance::Montage_PlayInternal geeft de blend-in door aan StopAllMontagesByGroupName).
+	Scene.TickSeconds(FMath::Max(Montage->GetDefaultBlendInTime(), Montage->GetDefaultBlendOutTime()) + 0.2f);
 	TestEqual(TEXT("De eerste beurt meldde haar einde"), FirstFinished, 2);
 	TestEqual(TEXT("De meldingen van de eerste beurt komen niet bij de tweede"), SecondFinished, 0);
 	TestTrue(TEXT("De tweede beurt speelt door"), RRMontagePlayback::IsPlaying(Mesh, Montage, Second.PlaybackId));
@@ -230,6 +238,20 @@ bool FRRMontagePlaybackDurationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Wat niet start, heeft geen duur"), EmptyPlayback.Duration, 0.f);
 	TestEqual(TEXT("Wat niet start, heeft geen afspeelbeurt"), EmptyPlayback.PlaybackId, static_cast<int32>(INDEX_NONE));
 	TestTrue(TEXT("De lopende montage speelt door"), RRMontagePlayback::IsPlaying(Mesh, Slow, SlowPlayback.PlaybackId));
+
+	// Een montage met twee sporen op hetzelfde slot heeft geen geldig slot: de engine waarschuwt en speelt ze niet.
+	UAnimMontage* DoubleSlot = Scene.CopyMontage(TEXT("PlaybackDoubleSlot"));
+	if (!TestTrue(TEXT("De aanvalsmontage heeft een slotspoor"), DoubleSlot->SlotAnimTracks.Num() > 0))
+	{
+		return false;
+	}
+	const FSlotAnimationTrack SecondTrack = DoubleSlot->SlotAnimTracks[0];
+	DoubleSlot->SlotAnimTracks.Add(SecondTrack);
+	AddExpectedMessage(TEXT("not properly setup"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1, false);
+	const FRRMontagePlayback DoubleSlotPlayback = RRMontagePlayback::Play(Mesh, DoubleSlot);
+	TestFalse(TEXT("Een montage zonder geldig slot start niet"), DoubleSlotPlayback.bStarted);
+	TestEqual(TEXT("Zonder geldig slot is er geen afspeelbeurt"), DoubleSlotPlayback.PlaybackId, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("De lopende montage speelt nog altijd door"), RRMontagePlayback::IsPlaying(Mesh, Slow, SlowPlayback.PlaybackId));
 
 	// Snelheid nul: de montage speelt en duurt oneindig lang. Het combat-component zet zijn timers dan op een andere duur.
 	UAnimMontage* Frozen = Scene.CopyMontage(TEXT("PlaybackFrozen"));

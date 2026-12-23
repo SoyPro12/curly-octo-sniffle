@@ -16,7 +16,7 @@ struct FRRMontagePlayback
 
 	/**
 	 * Duur (s) bij de afspeelsnelheid van de montage. Oneindig bij snelheid nul, negatief bij een negatieve snelheid:
-	 * kijk dus met FMath::IsFinite voor je er een timer op zet. Nul als de montage niet startte.
+	 * kijk dus met Duration > 0 en FMath::IsFinite voor je er een timer op zet. Nul als de montage niet startte.
 	 */
 	float Duration = 0.f;
 
