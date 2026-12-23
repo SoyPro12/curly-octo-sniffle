@@ -160,6 +160,16 @@ Verslag en advies: [`docs/specs/uaf-proef.md`](docs/specs/uaf-proef.md). Wat bij
 - **De editor weegt zwaarder dan Windows toont**: na het sluiten zakte het toegewezen geheugen met 16 GB, terwijl het proces 6 tot 7 GB aangaf.
 - Achtergrondmeting: `Get-CimInstance Win32_PerfRawData_PerfOS_Memory` voor het toegewezen geheugen, `nvidia-smi` voor het videogeheugen, elke 20 s naar een csv. Het script stond in de scratchmap van de sessie en is niet bewaard.
 
+## Kimodo op de desktop: de promptstudie (17 dec 2026)
+
+- **De desktop**: RTX 3090 (24 GB), 16 GB werkgeheugen. Het model staat er sinds 17 dec 2026 in de Hugging Face-cache (17 GB). De download (1,1 GB model, 17,5 GB tekstencoder) duurde ongeveer 40 minuten; de waarschuwing dat de cache geen symlinks kan maken is onschuldig.
+- **Met de tekstencoder op de CPU (de standaard) crashte het eerste laden**: "Worker process exited unexpectedly", met 1 tot 3 GB werkgeheugen vrij. De editor stond daarna ook niet meer open.
+- **Met `TextEncoderPlacement` op `Gpu` werkt het**: het eerste laden (inclusief het verkleinen naar NF4) duurde 3,6 minuten en er bleef ongeveer 7 GB werkgeheugen vrij. Een generatie op `LowCfg` duurde 0,8 tot 3 seconden, ook met een nieuwe zin: 63 generaties in ongeveer twee minuten.
+- **De instelling is van Jonas**: een sessie die ze omzet, wordt op de desktop tegengehouden tot Jonas het daar toestaat. Na de proef terugzetten op `Cpu`.
+- **Unreal MCP zonder de tools van de repo**: `execute_python` in de toolset `editor_toolset.toolsets.python_scripting.PythonScriptingTools` wil `{"script": {"content": "<code>"}}`. Een gewone string geeft "Unable to import JSON string into CodeBlock property script". Het resultaat komt terug als `{"returnValue": "<waarde van de laatste uitdrukking>"}`.
+- Vlak na de start van de editor antwoordt elke aanroep een paar minuten met "the Unreal Editor is running a slow task". Wachten en opnieuw proberen.
+- `unreal.SystemLibrary.quit_editor()` via MCP geeft "Canceled" terug, omdat de editor sluit voor het antwoord er is. De editor was na 45 seconden dicht, zonder vraag om te bewaren (alles stond onder `/Temp`).
+
 ## Kimodo: een aanval genereren (16 dec 2026)
 
 - **Een zin geeft een stoot ter plaatse.** "Steps forward", "lunges forward" en "walks forward" brachten het personage niet of slap vooruit. Een beschrijving kent geen afstanden.
