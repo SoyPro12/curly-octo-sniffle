@@ -8,7 +8,8 @@
     "obsidian@obsidian-skills": true,
     "planning-with-files@planning-with-files": true,
     "claude-obsidian@agricidaniel-claude-obsidian": true,
-    "unreal-engine-skills-for-claude-code@claude-plugins-official": true
+    "unreal-engine-skills-for-claude-code@claude-plugins-official": true,
+    "context7@context7-marketplace": true
   },
   "extraKnownMarketplaces": {
     "addy-agent-skills": {
@@ -45,6 +46,12 @@
       "source": {
         "source": "github",
         "repo": "AgriciDaniel/claude-obsidian"
+      }
+    },
+    "context7-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "upstash/context7"
       }
     }
   },
@@ -96,5 +103,10 @@
         ]
       }
     ]
+  },
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    }
   }
 }
