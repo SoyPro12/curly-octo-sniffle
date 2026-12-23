@@ -13,10 +13,13 @@ public class RobotRoguelite : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"MotionWarping",
+			"PoseSearch",
+			"AnimationWarpingRuntime",
 			"UMG"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
+			"AIModule",
 			"Slate",
 			"SlateCore"
 		});

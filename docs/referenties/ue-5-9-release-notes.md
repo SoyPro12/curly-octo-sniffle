@@ -152,6 +152,11 @@ Pluginnamen zoals ze in de engine staan (`Engine\Plugins`). Alles hieronder is e
 
 Niet aangezet: `UAFControlRig`, `UAFMass`, `UAFACLPlugin`, `UAFAnimGen`, `UAFSharedAssets` en `MoverAnimNext` (we gebruiken geen Mass of Mover). De proef van 15 dec 2026 had geen van deze nodig; `UAFControlRig` komt erbij voor de voet-IK in de tweede proef. Unreal Insights MCP is geen editorplugin maar een los programma, `Engine/Binaries/Win64/UnrealInsightsMCP.exe`. Het staat nog niet in `.mcp.json`; dat komt bij de performancecheck van fase 6.
 
+In de engine gevonden op 23 dec 2026, niet uit de release notes (verslag: [`../specs/animatieplugins-proef.md`](../specs/animatieplugins-proef.md)):
+
+- AnimGen, experimenteel (`Experimental/Animation/AnimGen`, met `UAFAnimGen` voor UAF): een netwerk dat je traint op eigen animaties en dat tijdens het spelen elk frame de houding van het personage bepaalt. Niet hetzelfde als Guided Animation. In een apart project getest: de plugin laadt en trainen werkt vanuit Python. Niet aangezet in het Game-project.
+- IK Retargeter: `IKRetargetBatchOperation.auto_generate_retarget_assets` (experimenteel) zet vanuit Python de IK Rigs en de retargeter tussen twee meshes op, zoals de knop Auto Generate Retargeter. De op Root Motion maakt root motion uit het bekken, voor animaties zonder root-bot.
+
 Nagekeken op 16 dec 2026 (zie [`../audit-2026-12-16.md`](../audit-2026-12-16.md)): elke plugin uit deze tabel staat in de engine, wordt gemount, laadt zijn module en staat in `PluginToolset.ListEnabledPlugins` van de draaiende editor. `StateTree`, `GameplayStateTree`, `PoseSearch` en `Chooser` staan niet in het `.uproject` maar laden mee met de UAF-plugins. `GameplayAbilities` en `CommonUI` laden alleen in de editor, via `AllToolsets`.
 
 Build geslaagd en 13 van 13 Automation Tests groen met deze plugins aan. De testrun laadt alle plugins zonder fouten. Sinds de UAF-proef zijn het 23 tests.

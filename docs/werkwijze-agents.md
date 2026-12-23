@@ -137,3 +137,29 @@ Wat de rondes lieten zien:
 - **Een wijziging aan een bestaande Animation Blueprint vraagt een vergelijking voor en na.** De DSL-toolset herbouwt soms het hele graph. Een losse eigenschap zet je met `SetProperties` en `SetPinValue`.
 - **De builder veranderde een instelling van Jonas' editor** om Play in Editor te kunnen meten ("Use Less CPU when in Background") en kon ze eerst niet terugzetten. Wie een instelling buiten het project verandert, zet ze in dezelfde beurt terug en meldt het.
 - **De gebruikslimiet onderbrak het werk één keer.** Omdat de stand en de volgende stap in `progress.md` stonden en elke afgeronde taak gecommit was, ging er niets verloren. Een builder of reviewer verbruikt per beurt ruwweg 0,2 tot 0,35 miljoen tokens, de Blueprint-builder met al zijn editorwerk meer.
+
+## Fase 4: zeven taken, zonder iemand aan de editor
+
+Op 22 en 23 dec 2026 is roadmapfase 4 zo gebouwd ([`specs/fase-4-vijanden.md`](specs/fase-4-vijanden.md)). De spec kwam uit een cloudsessie; de bouw liep op de laptop.
+
+| Taak | Wie | Uitkomst van de review | Wat de review opleverde |
+|---|---|---|---|
+| 1, teams en treffers | `ue-cpp-builder` | Akkoord na kleine punten | Een aanval uit de buffer na een treffer negeerde de stick; op UAF opent een venster niet opnieuw als dezelfde montage meteen herstart |
+| 2, aanvalsmanager | `ue-cpp-builder` | Akkoord na kleine punten | Een struct zonder export, en namen in testbestanden die bij een unity-build botsen |
+| 3, vijand en brein | `ue-cpp-builder` | Akkoord na kleine punten | De vijand trok de camera naar voren, twee vijanden vielen tegenover elkaar stil, en het hoogteverschil telde niet mee |
+| 4, counter | `ue-cpp-builder` | Akkoord na kleine punten | De buffer tijdens de counter was niet vastgepind |
+| 5, assets | Hoofdsessie, met een script | Niet akkoord | Twee bestaande tests waren rood door de nieuwe nederlaagmontages op de speler |
+| Na taak 6: het countervenster tot de treffer | `ue-cpp-builder` | Akkoord na kleine punten | De ronde kwam zelf uit een review: de reviewer zag in de metingen van taak 6 dat de waarschuwing een halve seconde voor de treffer verdween. De nieuwe test van de builder vond daarna dat een gecounterde vijand doorschoof |
+| 6 en 7, tests op de echte assets en vroeg draaien | `ue-cpp-builder`, de montages door de hoofdsessie | Akkoord na kleine punten | De counter was nooit gemeten met de vijand achter de rug, en de test van het vroeg draaien kon slagen zonder iets te meten. De reviewer rekende de draai ook zelf na; het script doet dat nu bij elke run |
+
+Wat de rondes lieten zien:
+
+- **De reviewer vond in elke ronde iets wat de builder miste.** Bij taak 5 vond hij iets wat geen van beide runs alleen kon tonen: de tests van taak 4 waren groen voor de assets bestonden, en rood erna. Wie een asset wijzigt waar een testscène op steunt, draait daarna alle tests opnieuw.
+- **`ue-blueprint-builder` was niet nodig.** Alle assets kwamen uit `fase4_assets.py`, zonder editorvenster. Ook de widget: UE 5.9 heeft daarvoor `WidgetBlueprintEditorSubsystem`. De keerzijde is dat niemand het resultaat in beeld ziet. Daarom kwam er aan het einde `fase4_kijken.py`: het start de editor, speelt het level zonder speler en bewaart schermafdrukken. In 55 s was te zien dat de widget boven het juiste hoofd staat, dat de vijanden rood zijn en op de vloer staan, en dat een vijand het beeld kan vullen als hij voor de camera loopt.
+- **Eerst verkennen spaart editorrondes.** Eén run zonder venster las wat het assetscript moest weten (toetsen, materialen, het level, wat Python van de nieuwe klassen ziet). Daaruit bleek dat het testlevel niet vlak is en dat de spec dat fout aannam. Het echte script liep daarna in één keer.
+- **Mutanten achter een schakelaar.** De builders zetten tientallen tijdelijke mutaties achter een omgevingsvariabele, bouwden één keer en draaiden elke mutant apart. Dat spaart builds van minuten. De reviewer keek telkens na dat er niets van achterbleef.
+- **Reviewpunten en de volgende taak niet mengen.** De punten gingen terug naar dezelfde builder en werden gecommit voor de volgende taak begon. Eén uitzondering: de test van taak 7 is in dezelfde beurt geschreven als de tests van taak 6, omdat beide alleen testcode op de echte assets zijn.
+- **De laptop viel drie uur in slaap**, midden in de langste bouwronde. Omdat elke goedgekeurde taak gecommit en gepusht was, ging er niets verloren. De hoofdsessie vraagt sindsdien bij de start om de slaapstand tegen te houden (`request_keep_awake`).
+- **De editorplek is de flessenhals.** Een build, een testrun en een script zonder venster kunnen niet tegelijk. De hoofdsessie gebruikte de wachttijd voor de vault, de spec en de documentatie, en draaide de scripts tussen twee builders in.
+- **Verbruik.** Een beurt van de C++-builder kostte 0,13 tot 0,38 miljoen tokens, een review 0,11 tot 0,29 miljoen.
+

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-/** Een druk op een combatknop die de buffer kan onthouden. Fase 4 en 5 voegen counter en ontwijken toe. */
+/** Een druk op een combatknop die de buffer kan onthouden. Fase 5 voegt ontwijken toe. Een counter staat hier niet: die wordt nooit onthouden. */
 enum class ERRCombatInput : uint8
 {
 	None,

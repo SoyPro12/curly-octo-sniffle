@@ -173,3 +173,85 @@
 - Tegengekomen: de builder haalde clang-format over twee Python-scripts (hersteld, regel in CLAUDE.md); een line trace in de editorwereld raakt niets zonder venster; het level heeft een trede van 10 cm bij de start. De sessie startte buiten de repo en had daardoor de subagents, hooks en unreal-mcp van de repo niet.
 - Jonas' combat-principes (17 dec 2026) in de spec verwerkt: geen idle tussen aanvallen geldt voor de openingsaanval; het hoofd dat vooraf draait is genoteerd voor fase 4.
 - Vault: niet op de desktop. Update staat in `vault-updates/2026-12-17-fase-3-doelselectie.md`.
+
+## 22 dec 2026 – roadmapfase 4 (Vijanden), start
+
+- PR 30 (onderzoek doelwissel) en PR 31 (ontwerp gunslinger) staan in `main` (`8f3673b`). Branch `claude/project-thread-syb6p4` vertrekt daar.
+- Spec geschreven in een cloudsessie: [`docs/specs/fase-4-vijanden.md`](docs/specs/fase-4-vijanden.md). Fab-catalogus en UE 5.9-notes nagekeken: er komt geen pack bij, alle animaties staan al in het project.
+- Keuzes in de spec: het brein van de vijand is C++ en geen StateTree; de counter speelt aan elke kant een losse montage tot de gepaarde counter via Motion Matched Interactions kan (na de merge van `claude/lv01-tripo-speler`); van het doelwisselonderzoek zit alleen stap 1 (vroeg draaien) in deze fase.
+- Volgende stap: taak 1 op de laptop (`ue-cpp-builder`), dan review.
+
+## 22 dec 2026 – fase 4 op de laptop: nulmeting
+
+- Werkmap schoon, geen editor open. Branch `claude/project-thread-xk9rhf` aangemaakt vanaf `origin/claude/project-thread-syb6p4` (`cdcac16`): de sessie op de laptop mag alleen naar die branch pushen. De cloudthread is verwittigd.
+- Nulmeting met `Tools\build-and-test.ps1 -TimeoutMinutes 30`: build geslaagd, `Geslaagd: 103, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21,62 s`.
+- **Hervatten na een onderbreking:** kijk naar `git status --short Source`. Staat er ongecommitte C++, dan liep een builder of wacht een review; draai `Tools\build-and-test.ps1` en start `ue-qa-reviewer` voor de taak die in `task_plan.md` als eerste open staat.
+
+## 22 dec 2026 – fase 4, taak 1: teams, treffers en de speler als doelwit
+
+- Gebouwd door `ue-cpp-builder`: `RRCombatTeams` (de teamregel, in het component bij doelkeuze en sweep), `RRHitReaction::ChooseMontage`, de toestanden `Countering`, `Staggered` en `Defeated` met `HandleIncomingHit`, `Revive`, `OnCombatStateChanged` en `OnHitReceived`, en `ARRPlayerCharacter` als doelwit met levenspunten en `RecoverDelay`. 123 tests groen.
+- Review door `ue-qa-reviewer`: akkoord na kleine punten, eigen run 123 groen, geen achtergebleven mutaties. Belangrijkste punt: een aanval uit de buffer na `Staggered` negeerde de stick, omdat `DoMove` dan niets doorgaf.
+- Terug naar dezelfde builder: `DoMove` geeft de stickrichting altijd door (`SetStickDirection`), de `StaggerTimer` wordt overal gewist, en `Revive` is gedocumenteerd als enige weg uit `Defeated`. 127 tests groen.
+- Gemeten op vraag van de reviewer: op UAF opent een notify-venster niet opnieuw als dezelfde montage meteen herstart (0 van 66 frames). Oorzaak in de engine (`FindSpan` in `UAFNotifyDispatcherComponent.cpp`). In `docs/specs/uaf-proef.md` gezet; de test `HitSameMontageBackToBack` bewaakt de Animation Blueprint en meet op UAF.
+- Spec bijgewerkt: springen alleen in `Free` (de zin in taak 1 was fout), vier rijen erbij in "De speler wordt geraakt", en extra tests voor taak 3 en 4.
+
+## 22 dec 2026 – fase 4, taak 2: de aanvalsmanager
+
+- Gebouwd door `ue-cpp-builder`: `FRRAttackTokenPool` (rekenwerk zonder wereld), `URRAttackTokenSubsystem` (één pot per spelwereld, houders als `TObjectKey<AActor>` met een eigen nummer) en `AttackTokens` op `ARRGameMode`. 15 nieuwe tests, 26 mutaties.
+- Review: akkoord na kleine punten, eigen run 142 groen. Vijf kleine punten verwerkt door dezelfde builder (`ROBOTROGUELITE_API` op de struct, voorvoegsels voor namen in de testbestanden, `HasToken` van een vernietigde houder, de cooldown in `ReusedObjectId`, de null-veilige `GetSubsystem`).
+- Uit de review: de modules blijven onder de 32 bestanden en bouwen dus niet als unity; namen in anonieme namespaces krijgen een voorvoegsel per bestand. Het brein moet zijn token in `EndPlay` teruggeven.
+
+## 22 en 23 dec 2026 – fase 4, taak 3: de vijand, zijn brein, het countervenster en de waarschuwing
+
+- Gebouwd door `ue-cpp-builder`: `RREnemyBrain` (rekenwerk zonder wereld), `URREnemyBrainComponent` (de toestandsmachine, tikt), `ARREnemyCharacter` (team `Enemy`, AI-controller, widgetcomponent) en het countervenster op `URRCombatComponent`. 40 nieuwe tests, 64 mutaties. 182 groen.
+- **De laptop viel in slaap** van ongeveer 20:15 tot 23:39, midden in deze taak. Er ging niets verloren; de builder werkte daarna verder. Sindsdien houdt de sessie de laptop wakker (`request_keep_awake`).
+- Review: akkoord na kleine punten, eigen run 182 groen, de bron stond samenhangend na de slaap. Acht punten verwerkt door dezelfde builder: de vijand negeert het camerakanaal, vijanden die elkaar op de ring tegemoet lopen keren om (`ShouldReverseOrbit`), het zaadje is vastgepind met een scenario, een te groot hoogteverschil houdt de aankondiging tegen, het brein tikt niet meer in `Defeated`, twee commentaren en een naam in een testbestand. 189 groen.
+- Verkenning voor taak 5, zonder editorvenster: het testlevel is niet vlak (de startplek ligt op een verhoog van 2 m), de mannequin heeft de vectorparameter `Paint Tint`, en UE 5.9 heeft een widget-API voor scripts (`WidgetBlueprintEditorSubsystem`). `fase4_assets.py` staat klaar, nog niet gedraaid.
+- **Hervatten na een onderbreking:** taak 4 (de counter) bij `ue-cpp-builder`; daarna `fase4_assets.py` draaien (taak 5).
+
+## 23 dec 2026 – fase 4, taak 4 en 5: de counter en de assets
+
+- Taak 4 door `ue-cpp-builder`: `TryCounter`, `HandleCountered`, vijf instellingen en `DoCounter` op de speler. Een counter is een slag zoals een aanval (`BeginStrike`, `AbortStrike`). 24 nieuwe tests, 39 mutanten. 213 groen.
+- Taak 5 door de hoofdsessie: `Tools/EditorScripts/fase4_assets.py` draaide zonder editorvenster, in één keer. Nieuw: `IA_Counter`, `AM_Counter_01`, `DA_Moveset_Enemy_Basic`, twee rode materiaalinstanties, `WBP_AttackWarning` (met de widget-API voor scripts van UE 5.9, dus zonder `ue-blueprint-builder`), `BP_Enemy_Basic` en drie vijanden in het level. Een tweede en een derde run wijzigden niets.
+- Review van beide samen: taak 4 akkoord na kleine punten, taak 5 niet akkoord. Met de nieuwe nederlaagmontages op de speler waren twee scenario's rood (`Enemy.WithoutTargetIdles`): de testscène maakte alleen de reactiemontages leeg. De builder herstelde de scène en voegde twee scenario's toe (een te oude druk tijdens de counter vervalt; een omstaander in de baan van de counterslag wordt geraakt). 217 groen met de assets erbij.
+- Kleine punten in het script verwerkt: de materiaalinstantie wordt in dezelfde run teruggelezen, het levelpakket staat alleen bij "bewaard" als het vuil was, en de counter wordt gemeten tegen de capsule van de vijand.
+- Niet gedaan: de widget, de rode tint en de vijanden bekijken in de editor. Dat vraagt een open editor met beeld.
+- **Hervatten na een onderbreking:** taak 6 (tests op de echte assets) bij `ue-cpp-builder`.
+
+## 23 dec 2026 – fase 4, taak 6 en 7: tests op de echte assets en vroeg draaien
+
+- Taak 7, script en montages, door de hoofdsessie: `warp_rotation` in `fase2_assets.py` geeft elke rechte slag en de counter een `WarpRotationTimeMultiplier` en een `WarpMaxRotationRate`, zodat de draai naar het doelwit klaar is als het eerste raakvenster opent. De eerste versie (`53fde4c`) rekende zonder de wisselwerking tussen de twee.
+- Taak 6 en de test van taak 7 door `ue-cpp-builder`, in één beurt: 16 nieuwe tests op de echte assets. De test van taak 7 was rood (slag 3 op 180 graden: 12,6 graden naast het doelwit, grens 7,0). De constanten zijn bijgesteld (1 procent rest, 75 procent van de aanloop), de montages opnieuw gemaakt: 233 groen, slag 3 op 5,0 graden.
+- Review: beide akkoord na kleine punten, eigen run 233 groen. Verwerkt: een derde countergeval met de vijand achter de rug (raakt na 0,450 s, 3,1 graden naast de vijand als het raakvenster opent), het commentaar bij de grenzen, en de eis dat elke vervolgstap een rechte slag meet. In het script: de narekening van de draai (`predicted_remaining`), een bovengrens van 1000 graden per seconde, en `AddRotationEasingFunc` op `Linear` gezet en gecontroleerd.
+- `fase2_assets.py` en `fase4_assets.py` opnieuw gedraaid na die wijzigingen: niets gewijzigd, niets bewaard. Eigen run daarna: 233 groen.
+- Uit de review, voor na de commit: het countervenster sluit als het raakvenster opent, bijna een halve seconde voor de vuist aankomt. Dat wordt een eigen ronde (venster open tot de treffer).
+
+## 23 dec 2026 – fase 4, na de review: het countervenster tot de treffer
+
+- Door `ue-cpp-builder`: het countervenster sluit niet meer als het raakvenster opent, maar bij de eerste treffer of als het raakvenster sluit zonder treffer. De waarschuwing staat van op de ring nu 1,350 s (was 0,883 s) en verdwijnt in het frame van de treffer.
+- De nieuwe test `RealCounterDuringLunge` was eerst rood: een vijand die midden in zijn uitval gecounterd werd, schoof nog 15,7 cm door en de speler bleef op 93,4 cm steken. `HandleCountered` zet zijn snelheid nu op nul. 237 groen.
+- Review: akkoord na kleine punten, eigen run 237 groen. Verwerkt: twee commentaren over de capsule (de speler heeft in de Blueprint een straal van 35 cm, de vijand 42) en een waarschuwing bij de grens van de test.
+
+## 23 dec 2026 – fase 4 afgerond
+
+- `Tools/EditorScripts/fase4_kijken.py`: start de editor, speelt het level in Play in Editor, laat een aanval landen, countert de volgende en bewaart schermafdrukken. Twee runs van 55 s. Te zien: de waarschuwing boven het juiste hoofd, rode vijanden op de vloer, een treffer (100 naar 90) en een counter (vijand van 100 naar 70). Opgevallen: een vijand die voor de camera loopt, vult het beeld, en de editor zit op de laptop boven zijn videogeheugen. Vier schermafdrukken staan in `docs/specs/`.
+- Eindrun zonder filter: build geslaagd, `Geslaagd: 237, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 29,30 s`.
+- Architectuurdiagram opnieuw gebouwd met archify (`docs/diagrammen/architectuur.json` en `.html`): alle controles geslaagd, acht kruisende lijnen.
+- Vault bijgewerkt: logboek, vijf beslissingen, `Fase 04 - Vijanden` (status klaar, met drie schermafdrukken), vijf nieuwe open vragen, Combatlogica, Architectuur, het canvas, Unreal-tooling, Subagents, UAF-proef en de hub. De tien bestanden in `vault-updates/` waren al verwerkt en zijn uit de repo gehaald. Een kopie van de vaultmap van voor 22 dec staat in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-22`.
+- Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en spelen. Hoe het beweegt, heeft niemand gezien.
+- **Hierna:** Jonas speelt het in de editor. Open: de vijf vragen in de spec, en de branch `claude/lv01-tripo-speler`.
+
+## 23 dec 2026 – antwoorden van Jonas op de open vragen van fase 4
+
+- Jonas beantwoordde de vijf open vragen van fase 4 in de thread. Het brein van de vijand blijft C++ tot fase 8. Er valt één vijand tegelijk aan tot de multi-counter er is. Blind counteren blijft straffeloos tot fase 5, en een van de straffen wordt dan dat de speler gegarandeerd geraakt wordt. De basisvijand blijft voorlopig de rode mannequin. Een levensbalk komt er waarschijnlijk niet: de HUD blijft minimaal en dynamisch, en de speler kiest in de instellingen welke informatie hij ziet.
+- Verwerkt in `docs/projectomschrijving.md` (open vragen, een nieuw stuk HUD na Besturing, de regels over tokens en counters, de roadmaprij van fase 5 en de rij van fase 4 bij de hulpmiddelen), in `docs/specs/fase-4-vijanden.md` (open vragen en vier ontwerpkeuzes) en in één regel van `docs/hulpmiddelen.md`. Geen code gewijzigd, dus geen build en geen testrun.
+- Nieuwe open vraag: hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen?
+- Vault bijgewerkt: beslissingen, logboek, de vijf vraagnotities (nu beslist), de nieuwe vraagnotitie `Levenspunten aflezen zonder levensbalk`, Besturing (een stuk over de HUD), Freeflow combat, Vijanden en moeilijkheid, Basisvijand, Hulpmiddelen, de fasenotities 4, 5 en 8 en de hub. De gewijzigde notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23`.
+
+## 23 dec 2026 – alles op GitHub voor de overstap naar de desktop
+
+- Jonas vroeg om alles van de laptop te pushen, omdat hij op de desktop verder werkt. Er lag niets: de werkmap was schoon, geen enkele lokale commit of branch ontbrak op GitHub, en `git lfs push --all origin` meldde alle 537 LFS-objecten op de server. Twee losse commits van 15 dec (een stash en een tussenstap) bevatten alleen wat later gewoon gecommit is.
+- De laptop staat nu op `main` van na PR 33 en PR 34 (`83619ec`), op de branch `claude/project-thread-7atigo`.
+- In `vault-updates/` op `main` stonden nog drie updates van de desktop (level 1-model, GASP met Motion Matching, Tripo-basismodel). Ze kwamen mee met PR 34 en waren niet bij de tien die op 23 dec verwerkt zijn. Nu verwerkt in de vault: logboek (vier ingangen), beslissingen (Motion Matched Interactions), Animatie (twee nieuwe stukken), Robotmens, Hulpmiddelen, de fasenotities 4, 5 en 7, de hub en de nieuwe vraagnotitie `Pivot glijdt bij Motion Matching`. 846 wikilinks nagekeken, geen dode. De notities van voor deze ronde staan in `C:\Users\jonas\Obsidian Vault\Game-backup-2026-12-23c`.
+- De drie bestanden zijn uit de repo gehaald. Geen code gewijzigd, dus geen build en geen testrun.
+- **Hierna:** op de desktop `git pull` op `main`. De vault staat alleen op de laptop; wat de desktop voor de vault schrijft, komt opnieuw in `vault-updates/`.

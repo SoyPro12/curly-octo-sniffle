@@ -1,9 +1,12 @@
 #include "Combat/RRCombatComponent.h"
 
+#include "Algo/Copy.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/RRCombatTarget.h"
 #include "Combat/RRCombatTargeting.h"
+#include "Combat/RRCombatTeams.h"
+#include "Combat/RRHealthComponent.h"
 #include "Combat/RRMoveset.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/OverlapResult.h"
@@ -13,7 +16,15 @@
 #include "GameFramework/Pawn.h"
 #include "MotionWarpingComponent.h"
 #include "RobotRoguelite.h"
+#include "TimerManager.h"
 #include "VisualLogger/VisualLogger.h"
+
+namespace
+{
+	// Het vangnet voor het einde van een reactie of counter komt zo lang (s) na de volle duur van de montage, dus altijd na haar
+	// eigen melding.
+	constexpr float MontageTimeoutMargin = 0.1f;
+}
 
 URRCombatComponent::URRCombatComponent()
 {
@@ -37,6 +48,12 @@ void URRCombatComponent::BeginPlay()
 		UE_LOG(LogRobotRoguelite, Warning, TEXT("%s heeft geen MotionWarpingComponent: aanvallen spelen zonder warp."), *GetNameSafe(GetOwner()));
 	}
 
+	Health = OwnerCharacter->FindComponentByClass<URRHealthComponent>();
+	if (Health)
+	{
+		Health->OnDefeated.AddUniqueDynamic(this, &URRCombatComponent::HandleHealthDefeated);
+	}
+
 	WarnAboutMovesetProblems();
 
 	// Wie in de lucht drukt, slaat bij de landing. LandedDelegate komt te vroeg: ProcessLanded roept Landed aan voor
@@ -51,9 +68,17 @@ void URRCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		OwnerCharacter->MovementModeChangedDelegate.RemoveDynamic(this, &URRCombatComponent::HandleMovementModeChanged);
 	}
 
+	if (Health)
+	{
+		Health->OnDefeated.RemoveDynamic(this, &URRCombatComponent::HandleHealthDefeated);
+	}
+	ClearStaggerTimer();
+	ClearCounterTimer();
+
 	// Het component kan verdwijnen terwijl het personage blijft: de mesh krijgt dan haar eigen instelling terug.
 	CloseAllHitWindows(TEXT("het component stopt"));
 	RestoreBoneRefresh();
+	CloseCounterWindow();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -66,18 +91,18 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
-	const USkeletalMeshComponent* Mesh = OwnerCharacter->GetMesh();
-	UAnimInstance* AnimInstance = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	UAnimInstance* AnimInstance = GetAnimInstance();
 	if (!AnimInstance)
 	{
 		return false;
 	}
 
-	// Wisselt de mesh of de Animation Blueprint midden in een aanval, dan verdwijnt de montage zonder melding.
-	// Zonder deze controle zou het personage voorgoed in de aanval blijven hangen.
-	if (CombatState == ERRCombatState::Attacking && !IsAttackMontagePlaying(*AnimInstance))
+	FinishLostAttack();
+
+	// Wie geraakt of verslagen is, of een counter uitvoert, valt niet aan.
+	if (CombatState != ERRCombatState::Free && CombatState != ERRCombatState::Attacking)
 	{
-		FinishAttack();
+		return false;
 	}
 
 	// Tijdens een aanval kan alleen een vervolgslag starten, en alleen in het combovenster.
@@ -142,32 +167,377 @@ bool URRCombatComponent::TryAttack()
 		OwnerCharacter->SetActorRotation(FRotator(Rotation.Pitch, Direction.Rotation().Yaw, Rotation.Roll));
 	}
 
-	// De instantie onderscheidt deze slag van een vorige met dezelfde montage, die misschien nog uitfaadt.
-	const FAnimMontageInstance* MontageInstance = AnimInstance->GetActiveInstanceForMontage(Montage);
-	AttackMontageInstanceID = MontageInstance ? MontageInstance->GetInstanceID() : INDEX_NONE;
-	CurrentAttackMontage = Montage;
-	CurrentAttackDamage = Attack->Damage;
-	CurrentTarget = Target;
 	ComboStep = Step;
+	BeginStrike(*AnimInstance, *Montage, Attack->Damage, Target, Attack->StandOffDistance > 0.f ? Attack->StandOffDistance : AttackStandOffDistance);
+
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Aanval stap %d%s: %s, doelwit %s, hoek %.0f graden%s"), Step, bFollowUp ? TEXT(" (vervolgslag)") : TEXT(""), *GetNameSafe(Montage), *GetNameSafe(Target), Context.TargetAngle, bTurnToStick ? TEXT(", draait naar de stick") : TEXT(""));
+	UE_VLOG_WORLDTEXT(GetOwner(), LogRRCombat, Log, OwnerCharacter->GetActorLocation() + FVector(0.0, 0.0, 120.0), FColor::Orange, TEXT("Stap %d"), Step);
+	SetCombatState(ERRCombatState::Attacking);
+	return true;
+}
+
+void URRCombatComponent::BeginStrike(UAnimInstance& AnimInstance, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance)
+{
+	// De instantie onderscheidt deze slag van een vorige met dezelfde montage, die misschien nog uitfaadt.
+	const FAnimMontageInstance* MontageInstance = AnimInstance.GetActiveInstanceForMontage(&Montage);
+	AttackMontageInstanceID = MontageInstance ? MontageInstance->GetInstanceID() : INDEX_NONE;
+	CurrentAttackMontage = &Montage;
+	CurrentAttackDamage = Damage;
+	CurrentTarget = Target;
 	bComboWindowOpen = false;
-	CombatState = ERRCombatState::Attacking;
 	InputBuffer.Clear();
-	UpdateWarpTarget(Target, Attack->StandOffDistance > 0.f ? Attack->StandOffDistance : AttackStandOffDistance);
+	UpdateWarpTarget(Target, StandOffDistance);
 
 	// Elke slag begint met een lege lijst geraakte doelwitten. Een raakvenster van de vorige slag telt niet meer.
 	CloseAllHitWindows(TEXT("een nieuwe slag begint"));
 	HitActors.Reset();
 	ForceBoneRefresh();
 
-	// De aanval is voorbij zodra de montage begint uit te faden. De eindmelding dient als vangnet.
+	// De slag is voorbij zodra de montage begint uit te faden. De eindmelding dient als vangnet.
 	FOnMontageBlendingOutStarted BlendingOut = FOnMontageBlendingOutStarted::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial);
-	AnimInstance->Montage_SetBlendingOutDelegate(BlendingOut, Montage);
+	AnimInstance.Montage_SetBlendingOutDelegate(BlendingOut, &Montage);
 	FOnMontageEnded Ended = FOnMontageEnded::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial);
-	AnimInstance->Montage_SetEndDelegate(Ended, Montage);
+	AnimInstance.Montage_SetEndDelegate(Ended, &Montage);
+}
 
-	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Aanval stap %d%s: %s, doelwit %s, hoek %.0f graden%s"), Step, bFollowUp ? TEXT(" (vervolgslag)") : TEXT(""), *GetNameSafe(Montage), *GetNameSafe(Target), Context.TargetAngle, bTurnToStick ? TEXT(", draait naar de stick") : TEXT(""));
-	UE_VLOG_WORLDTEXT(GetOwner(), LogRRCombat, Log, OwnerCharacter->GetActorLocation() + FVector(0.0, 0.0, 120.0), FColor::Orange, TEXT("Stap %d"), Step);
+void URRCombatComponent::AbortStrike()
+{
+	// Het volgnummer gaat vooraf omhoog: de melding van de montage die hier stopt, maakt het personage niet vrij.
+	++AttackSerial;
+	UAnimMontage* Montage = CurrentAttackMontage;
+	EndAttack();
+	StopMontage(Montage);
+}
+
+bool URRCombatComponent::TryCounter()
+{
+	if (!OwnerCharacter)
+	{
+		return false;
+	}
+
+	FinishLostAttack();
+
+	// Een counter mag op elk moment van een eigen aanval. Zoals een aanval is het een beweging over de grond.
+	const UCharacterMovementComponent* Movement = OwnerCharacter->GetCharacterMovement();
+	if ((CombatState != ERRCombatState::Free && CombatState != ERRCombatState::Attacking) || !Movement || !Movement->IsMovingOnGround())
+	{
+		return false;
+	}
+
+	// Een luisteraar kan onderweg een aanvaller vernietigen.
+	TArray<TWeakObjectPtr<AActor>> Attackers;
+	Algo::Copy(FindCounterTargets(), Attackers);
+	if (Attackers.IsEmpty())
+	{
+		return false;
+	}
+
+	AActor* Nearest = Attackers[0].Get();
+	if (CombatState == ERRCombatState::Attacking)
+	{
+		AbortStrike();
+	}
+	InputBuffer.Clear();
+	CloseCounterWindow();
+
+	// Een counter staat buiten de combo: de aanval erna begint bij stap 0.
+	ComboStep = INDEX_NONE;
+
+	// Eerst de eigen toestand: tijdens de counter komt geen slag meer aan, wat het afbreken van de aanvallers ook in gang zet.
+	const bool bStrikes = StartCounterStrike(*Nearest);
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Counter op %s, %d aanvallers afgebroken%s"), *GetNameSafe(Nearest), Attackers.Num(), bStrikes ? TEXT("") : TEXT(", zonder montage"));
+	SetCombatState(bStrikes ? ERRCombatState::Countering : ERRCombatState::Free);
+
+	for (int32 Index = 0; Index < Attackers.Num(); ++Index)
+	{
+		// De dichtste krijgt zijn schade van het raakvenster van de montage.
+		const bool bHitNow = !bStrikes || Index > 0;
+		AActor* Attacker = Attackers[Index].Get();
+		if (IRRCombatTarget* CombatTarget = bHitNow ? Cast<IRRCombatTarget>(Attacker) : nullptr)
+		{
+			// Komt de vuist van de counter ook langs hem, dan telt dat niet als een tweede treffer.
+			HitActors.Add(Attacker);
+			FRRHitInfo HitInfo = MakeHitInfo(*CombatTarget, CounterDamage);
+			HitInfo.HitLocation = CombatTarget->GetCombatTargetLocation();
+			CombatTarget->ReceiveHit(HitInfo);
+		}
+
+		// Na de schade: anders verving de reactie op de treffer meteen de montage van een gecounterde aanvaller.
+		if (URRCombatComponent* AttackerCombat = Attackers[Index].IsValid() ? Attacker->FindComponentByClass<URRCombatComponent>() : nullptr)
+		{
+			AttackerCombat->HandleCountered(OwnerCharacter);
+		}
+	}
 	return true;
+}
+
+bool URRCombatComponent::StartCounterStrike(AActor& Target)
+{
+	UAnimInstance* AnimInstance = GetAnimInstance();
+	if (!AnimInstance || !CounterMontage)
+	{
+		return false;
+	}
+
+	++AttackSerial;
+	const float Duration = AnimInstance->Montage_Play(CounterMontage, 1.f, EMontagePlayReturnType::Duration);
+	if (Duration <= 0.f)
+	{
+		return false;
+	}
+	BeginStrike(*AnimInstance, *CounterMontage, CounterDamage, &Target, CounterStandOffDistance);
+
+	// Verdwijnt de montage zonder melding, of faadt ze nooit uit, dan maakt de timer het personage vrij. Tijdens een counter komt
+	// geen slag aan, dus blijven hangen zou ook onkwetsbaar zijn. Een montage met snelheid nul duurt oneindig lang.
+	if (const UWorld* World = GetWorld())
+	{
+		const float Timeout = (FMath::IsFinite(Duration) ? Duration : CounterMontage->GetPlayLength()) + MontageTimeoutMargin;
+		World->GetTimerManager().SetTimer(CounterTimer, this, &URRCombatComponent::HandleCounterTimeout, Timeout, false);
+	}
+	return true;
+}
+
+void URRCombatComponent::HandleCounterTimeout()
+{
+	if (CombatState != ERRCombatState::Countering)
+	{
+		return;
+	}
+
+	AbortStrike();
+	SetCombatState(ERRCombatState::Free);
+	TryBufferedAttack(TEXT("het einde van de counter"));
+}
+
+void URRCombatComponent::ClearCounterTimer()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(CounterTimer);
+	}
+}
+
+void URRCombatComponent::HandleCountered(AActor* CounteredBy)
+{
+	if (!OwnerCharacter || CombatState == ERRCombatState::Defeated)
+	{
+		return;
+	}
+
+	// De uitval laat het personage met de snelheid van zijn root motion achter. Zonder deze stop schuift het nog door, terwijl wie
+	// countert warpt naar waar het bij de druk stond en dan tegen zijn capsule vastloopt.
+	if (UCharacterMovementComponent* Movement = OwnerCharacter->GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+	}
+
+	EnterStaggered(CounteredMontage ? CounteredMontage.Get() : ChooseReaction(FVector::ZeroVector));
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Gecounterd door %s: %s"), *GetNameSafe(CounteredBy), CurrentReactionMontage ? *CurrentReactionMontage->GetName() : TEXT("(geen montage)"));
+}
+
+bool URRCombatComponent::HandleIncomingHit(const FRRHitInfo& Hit)
+{
+	if (!OwnerCharacter || CombatState == ERRCombatState::Countering || CombatState == ERRCombatState::Defeated)
+	{
+		return false;
+	}
+
+	AActor* Instigator = Hit.Instigator.Get();
+	if (Health)
+	{
+		// HandleHealthDefeated kent de slag niet: de nederlaag volgt hieronder, met de kant waar de slag binnenkomt.
+		const TGuardValue<bool> ApplyingHit(bApplyingHit, true);
+		Health->ApplyHealthChange(Instigator, -Hit.Damage);
+	}
+
+	const bool bDefeated = Health && Health->IsDefeated();
+	if (bDefeated)
+	{
+		EnterDefeated(Hit.StrikeDirection);
+	}
+	else
+	{
+		EnterStaggered(ChooseReaction(Hit.StrikeDirection));
+	}
+
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Geraakt door %s: schade %.1f, levenspunten %.0f, kant %s, %s %s"),
+		*GetNameSafe(Instigator), Hit.Damage, Health ? Health->GetHealth() : 0.f,
+		*UEnum::GetValueAsString(RRHitReaction::ClassifyHitDirection(OwnerCharacter->GetActorForwardVector(), Hit.StrikeDirection)),
+		bDefeated ? TEXT("nederlaag") : TEXT("reactie"), CurrentReactionMontage ? *CurrentReactionMontage->GetName() : TEXT("(geen montage)"));
+	OnHitReceived.Broadcast(this, Instigator, Hit.Damage, bDefeated);
+	return true;
+}
+
+void URRCombatComponent::InterruptForHit()
+{
+	InputBuffer.Clear();
+
+	if (IsStriking())
+	{
+		AbortStrike();
+	}
+
+	// Het volgnummer gaat vooraf omhoog: de melding van de reactie die hier stopt, maakt het personage niet vrij.
+	++ReactionSerial;
+	StopMontage(CurrentReactionMontage);
+	CurrentReactionMontage = nullptr;
+
+	// Een treffer breekt de combo: de volgende aanval begint bij stap 0.
+	ComboStep = INDEX_NONE;
+
+	// Ook tijdens de aankondiging, als er nog geen aanval loopt.
+	CloseCounterWindow();
+}
+
+UAnimMontage* URRCombatComponent::ChooseReaction(const FVector& StrikeDirection) const
+{
+	return RRHitReaction::ChooseMontage(HitReactionMontages, OwnerCharacter->GetActorForwardVector(), StrikeDirection);
+}
+
+void URRCombatComponent::EnterStaggered(UAnimMontage* Reaction)
+{
+	InterruptForHit();
+
+	UAnimInstance* AnimInstance = GetAnimInstance();
+	const float MontageDuration = AnimInstance && Reaction ? AnimInstance->Montage_Play(Reaction, 1.f, EMontagePlayReturnType::Duration) : 0.f;
+
+	float Timeout = StaggerDuration;
+	if (MontageDuration > 0.f)
+	{
+		CurrentReactionMontage = Reaction;
+
+		// De reactie is voorbij zodra de montage begint uit te faden, zoals bij een aanval.
+		FOnMontageBlendingOutStarted BlendingOut = FOnMontageBlendingOutStarted::CreateUObject(this, &URRCombatComponent::HandleReactionMontageFinished, ReactionSerial);
+		AnimInstance->Montage_SetBlendingOutDelegate(BlendingOut, Reaction);
+		FOnMontageEnded Ended = FOnMontageEnded::CreateUObject(this, &URRCombatComponent::HandleReactionMontageFinished, ReactionSerial);
+		AnimInstance->Montage_SetEndDelegate(Ended, Reaction);
+
+		// Een montage met snelheid nul duurt oneindig lang; dan telt StaggerDuration.
+		if (FMath::IsFinite(MontageDuration))
+		{
+			Timeout = MontageDuration + MontageTimeoutMargin;
+		}
+	}
+
+	// Wisselt de mesh of de Animation Blueprint midden in de reactie, dan verdwijnt de montage zonder melding. De timer maakt
+	// het personage dan vrij. Een duur van nul zou geen timer zetten.
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(StaggerTimer, this, &URRCombatComponent::FinishStagger, FMath::Max(Timeout, UE_KINDA_SMALL_NUMBER), false);
+	}
+	SetCombatState(ERRCombatState::Staggered);
+}
+
+void URRCombatComponent::EnterDefeated(const FVector& StrikeDirection)
+{
+	if (CombatState == ERRCombatState::Defeated)
+	{
+		return;
+	}
+
+	InterruptForHit();
+	ClearStaggerTimer();
+
+	UAnimInstance* AnimInstance = GetAnimInstance();
+	UAnimMontage* Montage = RRHitReaction::ChooseMontage(DefeatMontages, OwnerCharacter->GetActorForwardVector(), StrikeDirection);
+	if (AnimInstance && Montage && AnimInstance->Montage_Play(Montage) > 0.f)
+	{
+		CurrentReactionMontage = Montage;
+	}
+	SetCombatState(ERRCombatState::Defeated);
+}
+
+void URRCombatComponent::FinishStagger()
+{
+	if (CombatState != ERRCombatState::Staggered)
+	{
+		return;
+	}
+	ClearStaggerTimer();
+
+	// Komt het einde van de timer, dan kan de montage nog spelen. Haar melding telt niet meer.
+	++ReactionSerial;
+	StopMontage(CurrentReactionMontage);
+	CurrentReactionMontage = nullptr;
+
+	SetCombatState(ERRCombatState::Free);
+	TryBufferedAttack(TEXT("het einde van de reactie"));
+}
+
+void URRCombatComponent::ClearStaggerTimer()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StaggerTimer);
+	}
+}
+
+void URRCombatComponent::HandleReactionMontageFinished(UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
+{
+	if (Serial == ReactionSerial)
+	{
+		FinishStagger();
+	}
+}
+
+void URRCombatComponent::HandleHealthDefeated(URRHealthComponent* HealthComponent, AActor* DefeatedBy)
+{
+	if (!bApplyingHit)
+	{
+		// Zonder slag is er geen kant: de nederlaag van voor speelt.
+		EnterDefeated(FVector::ZeroVector);
+	}
+}
+
+void URRCombatComponent::Revive()
+{
+	if (CombatState != ERRCombatState::Defeated)
+	{
+		return;
+	}
+
+	ClearStaggerTimer();
+
+	// De nederlaagmontage houdt haar laatste houding vast; ze stopt pas hier, met haar eigen uitfaden.
+	StopMontage(CurrentReactionMontage);
+	CurrentReactionMontage = nullptr;
+
+	// Een druk van tijdens de nederlaag start geen aanval bij het rechtstaan.
+	InputBuffer.Clear();
+	if (Health)
+	{
+		Health->ResetHealth();
+	}
+	SetCombatState(ERRCombatState::Free);
+}
+
+void URRCombatComponent::SetCombatState(ERRCombatState NewState)
+{
+	if (NewState == CombatState)
+	{
+		return;
+	}
+
+	const ERRCombatState OldState = CombatState;
+	CombatState = NewState;
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Toestand: %s naar %s"), *UEnum::GetValueAsString(OldState), *UEnum::GetValueAsString(NewState));
+	OnCombatStateChanged.Broadcast(this, NewState, OldState);
+}
+
+UAnimInstance* URRCombatComponent::GetAnimInstance() const
+{
+	const USkeletalMeshComponent* Mesh = OwnerCharacter ? OwnerCharacter->GetMesh() : nullptr;
+	return Mesh ? Mesh->GetAnimInstance() : nullptr;
+}
+
+void URRCombatComponent::StopMontage(UAnimMontage* Montage) const
+{
+	UAnimInstance* AnimInstance = GetAnimInstance();
+	if (AnimInstance && Montage && AnimInstance->Montage_IsActive(Montage))
+	{
+		AnimInstance->Montage_StopWithBlendOut(Montage->GetBlendOutArgs(), Montage);
+	}
 }
 
 bool URRCombatComponent::RequestAttack()
@@ -226,8 +596,8 @@ void URRCombatComponent::CloseComboWindow(int32 MontageInstanceID)
 
 void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName, float Radius)
 {
-	// Een venster van een oudere montage-instantie, die nog uitfaadt, telt niet.
-	if (CombatState != ERRCombatState::Attacking || MontageInstanceID == INDEX_NONE || MontageInstanceID != AttackMontageInstanceID)
+	// Een venster van een oudere montage-instantie, die nog uitfaadt, telt niet: ook niet dat van een aanval die een counter afbrak.
+	if (!IsStriking() || MontageInstanceID == INDEX_NONE || MontageInstanceID != AttackMontageInstanceID)
 	{
 		return;
 	}
@@ -278,6 +648,13 @@ void URRCombatComponent::CloseHitWindow(int32 MontageInstanceID, FName SocketNam
 	if (Removed > 0)
 	{
 		UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Raakvenster dicht (stap %d): %s"), ComboStep, *SocketName.ToString());
+
+		// Geen enkel bot kan nu nog raken: de slag miste, dus er valt niets meer te counteren. Een aanval met twee raakvensters na
+		// elkaar verliest haar waarschuwing zo al in de pauze ertussen, als het eerste venster niets raakte.
+		if (HitWindows.IsEmpty())
+		{
+			CloseCounterWindow();
+		}
 	}
 }
 
@@ -303,15 +680,13 @@ void URRCombatComponent::SweepHitWindow(FHitWindow& Window)
 	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RRHitWindowSweep), false, OwnerCharacter);
 	World->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Radius), QueryParams);
 
-	// De richting van de slag is de lijn van de aanvaller naar het doelwit, niet de beweging van de vuist.
-	const FVector AttackerLocation = OwnerCharacter->GetActorLocation();
 	const uint32 Serial = AttackSerial;
 	bool bHitSomething = false;
 	for (const FHitResult& Hit : Hits)
 	{
 		AActor* Actor = Hit.GetActor();
 		IRRCombatTarget* CombatTarget = Cast<IRRCombatTarget>(Actor);
-		if (!CombatTarget || HitActors.Contains(Actor) || !CombatTarget->CanBeTargetedBy(*OwnerCharacter))
+		if (!CombatTarget || HitActors.Contains(Actor) || !CanAttack(*CombatTarget))
 		{
 			continue;
 		}
@@ -320,14 +695,10 @@ void URRCombatComponent::SweepHitWindow(FHitWindow& Window)
 		HitActors.Add(Actor);
 		bHitSomething = true;
 
-		FRRHitInfo HitInfo;
-		HitInfo.Instigator = OwnerCharacter.Get();
-		HitInfo.Damage = CurrentAttackDamage;
-		HitInfo.StrikeDirection = (CombatTarget->GetCombatTargetLocation() - AttackerLocation).GetSafeNormal2D();
-		if (HitInfo.StrikeDirection.IsZero())
-		{
-			HitInfo.StrikeDirection = OwnerCharacter->GetActorForwardVector().GetSafeNormal2D();
-		}
+		// De slag is er: te laat om nog te counteren, ook als het doelwit hem tegenhoudt.
+		CloseCounterWindow();
+
+		FRRHitInfo HitInfo = MakeHitInfo(*CombatTarget, CurrentAttackDamage);
 		// Ook bij een doelwit dat al in de bol stond, zet de engine een raakpunt (ConvertOverlappedShapeToImpactHit).
 		HitInfo.HitLocation = Hit.ImpactPoint;
 
@@ -335,8 +706,8 @@ void URRCombatComponent::SweepHitWindow(FHitWindow& Window)
 		UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Treffer (stap %d): %s met %s, schade %.1f%s"), ComboStep, *GetNameSafe(Actor), *SocketName.ToString(), CurrentAttackDamage, bLanded ? TEXT("") : TEXT(", kwam niet aan"));
 		UE_VLOG_WORLDTEXT(GetOwner(), LogRRCombat, Log, HitInfo.HitLocation, bLanded ? FColor::Red : FColor::Silver, TEXT("-%.0f"), bLanded ? CurrentAttackDamage : 0.f);
 
-		// Een treffer kan de aanval afbreken, bijvoorbeeld als het doelwit later een counter inzet. Dan stopt deze sweep.
-		if (Serial != AttackSerial || CombatState != ERRCombatState::Attacking || HitWindows.IsEmpty())
+		// Een treffer kan de slag afbreken, bijvoorbeeld als een luisteraar het personage raakt. Dan stopt deze sweep.
+		if (Serial != AttackSerial || !IsStriking() || HitWindows.IsEmpty())
 		{
 			break;
 		}
@@ -344,6 +715,20 @@ void URRCombatComponent::SweepHitWindow(FHitWindow& Window)
 
 	UE_VLOG_SEGMENT_THICK(GetOwner(), LogRRCombat, Log, Start, End, bHitSomething ? FColor::Red : FColor::Green, 2, TEXT(""));
 	UE_VLOG_WIRESPHERE(GetOwner(), LogRRCombat, Log, End, Radius, bHitSomething ? FColor::Red : FColor::Green, TEXT(""));
+}
+
+FRRHitInfo URRCombatComponent::MakeHitInfo(const IRRCombatTarget& Target, float Damage) const
+{
+	// De richting van de slag is de lijn van de aanvaller naar het doelwit, niet de beweging van de vuist.
+	FRRHitInfo HitInfo;
+	HitInfo.Instigator = OwnerCharacter.Get();
+	HitInfo.Damage = Damage;
+	HitInfo.StrikeDirection = (Target.GetCombatTargetLocation() - OwnerCharacter->GetActorLocation()).GetSafeNormal2D();
+	if (HitInfo.StrikeDirection.IsZero())
+	{
+		HitInfo.StrikeDirection = OwnerCharacter->GetActorForwardVector().GetSafeNormal2D();
+	}
+	return HitInfo;
 }
 
 void URRCombatComponent::CloseAllHitWindows(const TCHAR* Reason)
@@ -384,6 +769,12 @@ void URRCombatComponent::RestoreBoneRefresh()
 	}
 }
 
+void URRCombatComponent::SetStickDirection(const FVector& Direction)
+{
+	StickDirection = Direction;
+	StickFrame = GFrameCounter;
+}
+
 FVector URRCombatComponent::GetAttackDirection() const
 {
 	if (!OwnerCharacter)
@@ -398,28 +789,31 @@ FVector URRCombatComponent::GetAttackDirection() const
 	{
 		Input = OwnerCharacter->GetLastMovementInputVector();
 	}
+
+	// Zolang het personage niet mag bewegen, heeft de pawn geen invoer. Een richting die ouder is dan de vorige frame telt niet:
+	// dan is de stick los.
+	if (RRCombatTargeting::IsNeutralDirection(Input) && GFrameCounter - StickFrame <= 1)
+	{
+		Input = StickDirection;
+	}
 	return FVector(Input.X, Input.Y, 0.0);
 }
 
-AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
+TArray<AActor*> URRCombatComponent::FindAttackableActors(float Radius) const
 {
+	TArray<AActor*> Actors;
 	const UWorld* World = GetWorld();
 	if (!World || !OwnerCharacter)
 	{
-		return nullptr;
+		return Actors;
 	}
 
-	const FVector Origin = OwnerCharacter->GetActorLocation();
-
-	// Doelwitten botsen als pawn: de dummy nu, vijanden en klonen later.
-	// De bol is een ruwe voorselectie; SelectTargetInDirection past daarna de echte grenzen toe.
+	// Doelwitten botsen als pawn: de dummy, vijanden, en klonen later.
 	TArray<FOverlapResult> Overlaps;
-	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RRFindAttackTarget), false, OwnerCharacter);
-	World->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(MaxWarpDistance), QueryParams);
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RRFindAttackableActors), false, OwnerCharacter);
+	World->OverlapMultiByObjectType(Overlaps, OwnerCharacter->GetActorLocation(), FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Radius), QueryParams);
 
-	TArray<AActor*, TInlineAllocator<8>> Candidates;
-	TArray<FVector, TInlineAllocator<8>> CandidateLocations;
-	// Een actor met meer dan één pawn-component komt meer dan eens voor; hij wordt één keer bekeken en getraceerd.
+	// Een actor met meer dan één pawn-component komt meer dan eens voor; hij wordt één keer bekeken.
 	TArray<const AActor*, TInlineAllocator<8>> Seen;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
@@ -431,13 +825,41 @@ AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
 		Seen.Add(Actor);
 
 		const IRRCombatTarget* CombatTarget = Cast<IRRCombatTarget>(Actor);
-		if (!CombatTarget || !CombatTarget->CanBeTargetedBy(*OwnerCharacter))
+		if (CombatTarget && CanAttack(*CombatTarget))
 		{
-			continue;
+			Actors.Add(Actor);
 		}
+	}
+	return Actors;
+}
 
+TArray<AActor*> URRCombatComponent::FindCounterTargets() const
+{
+	TArray<AActor*> Attackers = FindAttackableActors(MaxCounterDistance);
+	const auto GetDistance = [this](const AActor& Actor) { return FVector::Dist2D(OwnerCharacter->GetActorLocation(), CastChecked<IRRCombatTarget>(&Actor)->GetCombatTargetLocation()); };
+	Attackers.RemoveAll([this, &GetDistance](const AActor* Actor) {
+		const URRCombatComponent* ActorCombat = Actor->FindComponentByClass<URRCombatComponent>();
+		return !ActorCombat || !ActorCombat->IsCounterWindowOpen() || GetDistance(*Actor) > MaxCounterDistance;
+	});
+	Attackers.Sort([&GetDistance](const AActor& A, const AActor& B) { return GetDistance(A) < GetDistance(B); });
+	return Attackers;
+}
+
+AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
+{
+	if (!OwnerCharacter)
+	{
+		return nullptr;
+	}
+
+	// Een ruwe voorselectie; SelectTargetInDirection past daarna de echte grenzen toe.
+	const FVector Origin = OwnerCharacter->GetActorLocation();
+	TArray<AActor*, TInlineAllocator<8>> Candidates;
+	TArray<FVector, TInlineAllocator<8>> CandidateLocations;
+	for (AActor* Actor : FindAttackableActors(MaxWarpDistance))
+	{
 		// Een doelwit achter een muur is geen kandidaat.
-		const FVector TargetLocation = CombatTarget->GetCombatTargetLocation();
+		const FVector TargetLocation = CastChecked<IRRCombatTarget>(Actor)->GetCombatTargetLocation();
 		if (!HasLineOfSight(TargetLocation))
 		{
 			UE_VLOG_SEGMENT(GetOwner(), LogRRCombat, Verbose, Origin, TargetLocation, FColor::Silver, TEXT("Geen zicht: %s"), *GetNameSafe(Actor));
@@ -501,6 +923,11 @@ AActor* URRCombatComponent::FindAttackTarget(const FVector& Direction) const
 #endif
 
 	return Candidates.IsValidIndex(BestIndex) ? Candidates[BestIndex] : nullptr;
+}
+
+bool URRCombatComponent::CanAttack(const IRRCombatTarget& Target) const
+{
+	return OwnerCharacter && RRCombatTeams::CanTarget(RRCombatTeams::GetTeamOf(*OwnerCharacter), Target.GetCombatTeam()) && Target.CanBeTargetedBy(*OwnerCharacter);
 }
 
 bool URRCombatComponent::HasLineOfSight(const FVector& TargetLocation) const
@@ -570,14 +997,15 @@ bool URRCombatComponent::IsAttackMontagePlaying(const UAnimInstance& AnimInstanc
 
 void URRCombatComponent::HandleAttackMontageFinished(UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
 {
-	if (Serial != AttackSerial || CombatState != ERRCombatState::Attacking)
+	if (Serial != AttackSerial || !IsStriking())
 	{
 		return;
 	}
 
+	const TCHAR* Moment = CombatState == ERRCombatState::Countering ? TEXT("het einde van de counter") : TEXT("het einde van de aanval");
 	FinishAttack();
 
-	// Een onderbreking (later een treffer of een ontwijking) gaat voor: een oude druk mag haar niet overschrijven.
+	// Een onderbreking van buitenaf (later een ontwijking) gaat voor: een oude druk mag haar niet overschrijven.
 	if (bInterrupted)
 	{
 		if (!InputBuffer.IsEmpty())
@@ -588,14 +1016,57 @@ void URRCombatComponent::HandleAttackMontageFinished(UAnimMontage* Montage, bool
 		return;
 	}
 
-	TryBufferedAttack(TEXT("het einde van de aanval"));
+	TryBufferedAttack(Moment);
 }
 
 void URRCombatComponent::FinishAttack()
 {
+	EndAttack();
+	SetCombatState(ERRCombatState::Free);
+}
+
+void URRCombatComponent::FinishLostAttack()
+{
+	if (!IsStriking())
+	{
+		return;
+	}
+
+	const UAnimInstance* AnimInstance = GetAnimInstance();
+	if (!AnimInstance || !IsAttackMontagePlaying(*AnimInstance))
+	{
+		FinishAttack();
+	}
+}
+
+void URRCombatComponent::OpenCounterWindow()
+{
+	if (bCounterWindowOpen || CombatState != ERRCombatState::Free)
+	{
+		return;
+	}
+
+	bCounterWindowOpen = true;
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Countervenster open"));
+	OnCounterWindowChanged.Broadcast(this, true);
+}
+
+void URRCombatComponent::CloseCounterWindow()
+{
+	if (!bCounterWindowOpen)
+	{
+		return;
+	}
+
+	bCounterWindowOpen = false;
+	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Countervenster dicht"));
+	OnCounterWindowChanged.Broadcast(this, false);
+}
+
+void URRCombatComponent::EndAttack()
+{
 	UpdateWarpTarget(nullptr, AttackStandOffDistance);
 	CurrentTarget = nullptr;
-	CombatState = ERRCombatState::Free;
 	CurrentAttackMontage = nullptr;
 	AttackMontageInstanceID = INDEX_NONE;
 	LastAttackEndTime = GetTimeSeconds();
@@ -608,6 +1079,8 @@ void URRCombatComponent::FinishAttack()
 
 	CloseAllHitWindows(TEXT("de aanval is voorbij"));
 	RestoreBoneRefresh();
+	CloseCounterWindow();
+	ClearCounterTimer();
 }
 
 void URRCombatComponent::TryBufferedAttack(const TCHAR* Moment)

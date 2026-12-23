@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/RRCombatTeams.h"
 #include "UObject/Interface.h"
 #include "RRCombatTarget.generated.h"
 
@@ -27,7 +28,7 @@ class URRCombatTarget : public UInterface
 };
 
 /**
- * Alles wat een aanval als doelwit kan kiezen: de trainingsdummy nu, vijanden en klonen later.
+ * Alles wat een aanval als doelwit kan kiezen: de trainingsdummy en de speler nu, vijanden en klonen later.
  * Het combat-component zoekt actors met deze interface en weet verder niets over hun klasse.
  */
 class ROBOTROGUELITE_API IRRCombatTarget
@@ -37,6 +38,12 @@ class ROBOTROGUELITE_API IRRCombatTarget
 public:
 	/** Plek van het doelwit in de wereld. Aanvallers warpen tot op hun aanvalsafstand van dit punt. */
 	virtual FVector GetCombatTargetLocation() const = 0;
+
+	/**
+	 * De kant waarvoor dit doelwit vecht. Het combat-component van een aanvaller past er de teamregel (RRCombatTeams::CanTarget)
+	 * op toe, bij de doelkeuze en bij elke treffer.
+	 */
+	virtual ERRCombatTeam GetCombatTeam() const { return ERRCombatTeam::None; }
 
 	/**
 	 * False als Attacker dit doelwit niet mag kiezen, bijvoorbeeld omdat het uitgeschakeld is of aan dezelfde kant vecht.
