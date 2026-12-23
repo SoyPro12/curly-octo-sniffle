@@ -252,5 +252,5 @@ Plugins die Jonas wilde toevoegen maar die niet in zijn bibliotheek staan. Versl
 
 | Pack | Soort | UE | Prijs | Stand |
 |---|---|---|---|---|
-| [Cascadeur LiveLink](https://www.fab.com/listings/0a9ede1f-a442-49b8-9e29-fddc6992c803) | Plugin | 5.5 tot 5.8 | Gratis | Stuurt een animatie uit Cascadeur live naar Unreal. Nog geen build voor 5.9, en Live Link vraagt in Cascadeur zelf het betaalde Indie-plan. Jonas wacht op de 5.9-versie (23 dec 2026) |
+| [Cascadeur LiveLink](https://www.fab.com/listings/0a9ede1f-a442-49b8-9e29-fddc6992c803) | Plugin | 5.5 tot 5.8 | Gratis | Stuurt een animatie uit Cascadeur live naar Unreal. Nog geen build voor 5.9, en Live Link vraagt in Cascadeur zelf het betaalde Indie-plan. Jonas wacht voorlopig met Cascadeur (23 dec 2026) |
 | [Root Motion Normalizer](https://www.fab.com/listings/aa6bc0ee-f7b1-4d94-9520-7c7bed1b9305) | Plugin | 5.8 | Gratis | Geeft animaties zonder root-bot (Mixamo) echte root motion. In België niet beschikbaar, valt af. De IK Retargeter van 5.9 en een Blender-script doen hetzelfde, getest op 23 dec 2026 |

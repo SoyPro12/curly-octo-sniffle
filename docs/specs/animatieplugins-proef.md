@@ -2,7 +2,7 @@
 
 Jonas vroeg op 23 dec 2026 om drie plugins uit Fab toe te voegen en ze los van de game te testen: [Cascadeur LiveLink](https://www.fab.com/listings/0a9ede1f-a442-49b8-9e29-fddc6992c803), [AnimGen Example](https://www.fab.com/listings/df37eb46-09bf-4604-9307-cdc39c769790) en [Root Motion Normalizer](https://www.fab.com/listings/aa6bc0ee-f7b1-4d94-9520-7c7bed1b9305). De vraag was vooral of ze op UE 5.9 werken.
 
-> Stand op 23 dec 2026: geen van de drie is vandaag op 5.9 te installeren. Jonas wacht op de 5.9-versie van Cascadeur LiveLink en installeert geen UE 5.8. Root Motion Normalizer is in België niet beschikbaar en valt af. Wat de plugins moesten opleveren, is wel getest met wat er al is: de AnimGen-plugin van de engine, de IK Retargeter, Blender en FBX.
+> Stand op 23 dec 2026: geen van de drie is vandaag op 5.9 te installeren. Jonas wacht voorlopig met Cascadeur: geen UE 5.8 voor de LiveLink-plugin en nu geen betaald plan. Root Motion Normalizer is in België niet beschikbaar en valt af. Wat de plugins moesten opleveren, is wel getest met wat er al is: de AnimGen-plugin van de engine, de IK Retargeter, Blender en FBX.
 
 ## Kort
 
@@ -101,6 +101,6 @@ Alles staat buiten de game, in `C:\Users\Gebruiker\Claude projects\animatie-plug
 
 ## Open
 
-- Neemt Jonas Cascadeur Indie? Zonder dat plan heeft wachten op de LiveLink-plugin geen zin.
+- Neemt Jonas Cascadeur Indie? Zonder dat plan heeft de LiveLink-plugin geen zin. Jonas wacht er voorlopig mee (23 dec 2026).
 - Opnieuw kijken zodra Fab een 5.9-build heeft van Cascadeur LiveLink of AnimGen Example.
 - Als Mixamo-achtige packs in beeld komen: het Blender-script of de retargeter uit deze proef naar `Tools/` van het Game-project halen.

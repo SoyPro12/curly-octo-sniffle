@@ -15,12 +15,12 @@ Geschreven op de desktop, waar de vault niet staat. De eerstvolgende sessie op d
 
 ## Beslissingen.md (nieuwe ingangen)
 
-- **23 dec 2026: wachten op de 5.9-versie van Cascadeur LiveLink.** Jonas installeert geen UE 5.8 om de plugin nu al te proberen.
+- **23 dec 2026: wachten met Cascadeur.** Jonas installeert geen UE 5.8 om de LiveLink-plugin nu al te proberen en neemt voorlopig geen betaald plan. De vraag komt terug als we Cascadeur nodig hebben.
 - **23 dec 2026: Root Motion Normalizer valt af.** Het is in België niet te krijgen, en de IK Retargeter van 5.9 of een Blender-script doet hetzelfde.
 
 ## Open vragen (nieuwe notitie)
 
-**Neemt Jonas een betaald plan van Cascadeur?** Het gratis plan exporteert alleen `.casc`, heeft geen Live Link met Unreal en mag niet commercieel gebruikt worden. Indie kost 19 dollar per maand, of 8 per maand bij jaarbetaling (gelezen op 23 dec 2026), en geeft FBX-export, Live Link en commercieel gebruik tot 100.000 dollar omzet per jaar. Zonder Indie komt er niets uit Cascadeur in de game, ook niet als de plugin er voor 5.9 is.
+**Neemt Jonas een betaald plan van Cascadeur?** Het gratis plan exporteert alleen `.casc`, heeft geen Live Link met Unreal en mag niet commercieel gebruikt worden. Indie kost 19 dollar per maand, of 8 per maand bij jaarbetaling (gelezen op 23 dec 2026), en geeft FBX-export, Live Link en commercieel gebruik tot 100.000 dollar omzet per jaar. Zonder Indie komt er niets uit Cascadeur in de game, ook niet als de plugin er voor 5.9 is. Stand: Jonas wacht ermee (23 dec 2026).
 
 ## Techniek/Fab-catalogus (kopie bijwerken)
 
