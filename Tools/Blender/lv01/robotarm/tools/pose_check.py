@@ -70,6 +70,10 @@ POSES = {
     "hand_greep": krom(40, 50, 30, (5, 8, 8)),
     "hand_vuist": krom(60, 80, 55, (8, 11, 11)),
     "duim_alleen": krom(0, 0, 0, (60, 60, 60)),
+    # de stand van het handbeeld in tools/keur_beelden.py: ongelijk hangende vingers, de duim eronder
+    "hand_hangend": {**krom(38, 56, 36, (8, 20, 20)), "hand_r": rot("Z", 18),
+                     **{f"index_{s}_r": rot("Z", k) for s, k in zip(("01", "02", "03"), (18, 38, 24))},
+                     **{f"middle_{s}_r": rot("Z", k) for s, k in zip(("01", "02", "03"), (28, 48, 30))}},
 }
 # standen boven de schone grens: alleen ter informatie
 INFO = {
@@ -239,27 +243,51 @@ if not kies:
     print("=== boven de schone grens (ter informatie) ===")
     for naam, pose in INFO.items():
         check(naam, pose, per)
-if os.environ.get("POLS_RASTER"):
-    # De pols als kantelen (hoek t in richting f: 0 = buigen naar de palm, 90 = +Y) en daarna rollen om de handas.
-    # Zo komt elke oriëntatie van de hand één keer voor. Alleen onderarm, hand en vingers doen mee.
+
+def raster(bot, per_deel, hoeken, rollen, kop):
+    """Kantelen (hoek t om een as in richting f: 0 = om Z, 90 = om Y) en daarna draaien om de lengteas van het bot.
+    Zo komt elke oriëntatie één keer voor. Geeft het aantal cellen waarin botten door elkaar gaan."""
     import contextlib
     import io
-    klein = {b: o for b, o in per.items() if b not in ("clavicle_r", "upperarm_r")}
-    print("=== polsraster: kantelen t in richting f, dan rol r; per cel het aantal botparen door elkaar ===")
-    rollen = [int(x) for x in os.environ.get("ROLLEN", "-60,-30,0,30,60").split(",")]
-    hoeken = [int(x) for x in os.environ.get("KANTELEN", "20,30,40,50").split(",")]
+    print(kop)
+    fout = 0
     for r in rollen:
         for f in range(0, 360, 30):
             as_ = Vector((0.0, math.sin(math.radians(f)), math.cos(math.radians(f))))
             rij = []
             for t in hoeken:
-                pose = {"hand_r": Matrix.Rotation(math.radians(t), 4, as_) @ rot("X", r)}
+                pose = {bot: Matrix.Rotation(math.radians(t), 4, as_) @ rot("X", r)}
                 with contextlib.redirect_stdout(io.StringIO()) as buf:
-                    n, _ = check("raster", pose, klein)
+                    n, _ = check("raster", pose, per_deel)
                 wie = ""
                 if n:
+                    fout += 1
                     m = re.search(r": ([^:]*? x [^ ]*) \(", buf.getvalue().splitlines()[0].split("o.a. bij")[-1])
                     wie = " " + (m.group(1) if m else "?")
                 rij.append(f"{t}:{'schoon' if not n else 'BOTST' + wie}")
-            print(f"[pose] raster rol {r:+d} richting {f:3d}: " + "  ".join(rij))
-print(f"[pose] totaal: {totaal} botparen door elkaar in {len(vuil)} standen" + (": " + ", ".join(vuil) if vuil else ""))
+            print(f"[pose] raster {bot} draai {r:+d} richting {f:3d}: " + "  ".join(rij))
+    return fout
+
+
+def getallen(naam, standaard):
+    return [int(x) for x in os.environ.get(naam, standaard).split(",")]
+
+
+# Wat parts.json belooft, hoort in de standaardrun (keuring van de bouw, bevinding 4): de pols 55 graden kantelen in
+# elke richting bij rol -60, 0 en +60, en de schouder 60 graden zwaaien in elke richting met draai -60, 0 en +60.
+# RASTERS=0 slaat ze over; POLS_RASTER=1 draait het fijne polsraster (KANTELEN, ROLLEN).
+cellen = 0
+if not kies and os.environ.get("RASTERS", "1") != "0":
+    pols = {b: o for b, o in per.items() if b not in ("clavicle_r", "upperarm_r")}
+    cellen += raster("hand_r", pols, [55], [-60, 0, 60],
+                     "=== polsraster (standaard): 55 graden kantelen in twaalf richtingen, rol -60, 0, +60 ===")
+    schouder = {b: o for b, o in per.items() if b in ("clavicle_r", "upperarm_r")}
+    cellen += raster("upperarm_r", schouder, [30, 60], [-60, 0, 60],
+                     "=== schouderraster (standaard): 30 en 60 graden zwaaien in twaalf richtingen, draai -60, 0, +60 ===")
+    print(f"[pose] rasters: {cellen} cellen met botten door elkaar")
+if os.environ.get("POLS_RASTER"):
+    pols = {b: o for b, o in per.items() if b not in ("clavicle_r", "upperarm_r")}
+    raster("hand_r", pols, getallen("KANTELEN", "20,30,40,50"), getallen("ROLLEN", "-60,-30,0,30,60"),
+           "=== polsraster (fijn): kantelen t in richting f, dan rol r; per cel het aantal botparen door elkaar ===")
+print(f"[pose] totaal: {totaal} botparen door elkaar in {len(vuil)} standen" + (": " + ", ".join(vuil) if vuil else "") +
+      (f"; {cellen} rastercellen" if cellen else ""))

@@ -1294,20 +1294,20 @@
       0.06,
       0.236
      ],
-     "r": 0.012,
+     "r": 0.009,
      "as_yz": [
-      -0.0045,
-      -0.012
+      -0.0075,
+      -0.006
      ],
      "huls": {
       "x": [
        0.072,
        0.094
       ],
-      "r": 0.0138,
+      "r": 0.0106,
       "randen": 2
      },
-     "note": "De dikste van de bundel, buiten-voor: grijs staal met lasnaad, putjes en een schuurplek. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.0165, gelijk met het brugblok."
+     "note": "Buiten, vooraan in de bundel: grijs staal met lasnaad, putjes en een schuurplek. Even dik als buis B, niet meer de dikke buis van v4 waar de andere twee achter verdwenen. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.0165, gelijk met het brugblok."
     },
     {
      "id": "buis_B",
@@ -1316,19 +1316,19 @@
       0.06,
       0.236
      ],
-     "r": 0.009,
+     "r": 0.008,
      "as_yz": [
-      0.0125,
-      0.0062
+      0.014,
+      -0.004
      ],
      "messing_huls": {
       "x": [
        0.132,
        0.16
       ],
-      "r": 0.0108
+      "r": 0.0096
      },
-     "note": "Achter, iets naar binnen: roestige buis met een messing huls. 3.9 mm lucht tot buis A (2.1 mm bij de messing huls), 6.3 mm tot buis C."
+     "note": "Buiten, achteraan: roestige buis met een messing huls, naast buis A. Van buiten gezien (langs Z) blijft tussen A en B een spleet van 4.5 mm waar je door de arm kijkt: buis C staat daar niet achter. 4.6 mm lucht tot buis A, 3 mm bij een huls. Achterste punt Y 0.022, gelijk met het brugblok."
     },
     {
      "id": "buis_C",
@@ -1337,10 +1337,10 @@
       0.06,
       0.236
      ],
-     "r": 0.0075,
+     "r": 0.007,
      "as_yz": [
-      -0.0085,
-      0.015
+      -0.0065,
+      0.0155
      ],
      "stap_op_x": 0.152,
      "r_na_de_stap": 0.0048,
@@ -1349,9 +1349,9 @@
        0.146,
        0.156
       ],
-      "r": 0.009
+      "r": 0.0085
      },
-     "note": "Voor-binnen: een cilinder tot X 0.152 en daarna een dunnere, doffe stang tot in het brugblok, met een messing wartel op de overgang. 7.8 mm lucht tot buis A. Tussen de drie buizen blijft het midden van de bundel open: je kijkt erdoor."
+     "note": "Binnen, achter buis A: een cilinder tot X 0.152 en daarna een dunnere, doffe stang tot in het brugblok, met een messing wartel op de overgang. Van voren gezien (langs Y) staat C naast A met 5 mm lucht; van buiten gezien verdwijnt hij achter A en blijft de spleet tussen A en B open."
     },
     {
      "id": "dunne_stangen",
@@ -1475,14 +1475,14 @@
       }
      },
      "bus_B_en_C": "twee kabelbussen r 0.005, 0.008 lang: B naar boven (-X) op het bovenvlak, op [0.196, 0.044, 0.006]; C naar beneden (+X) op het ondervlak, op [0.222, 0.040, 0.0]",
-     "note": "Een band om de bundel: buis A en de stang van buis C liggen tegen de boring (r 0.029 om het middelpunt; A 0.3 mm in de wand), buis B staat vrij en wordt door de zadelplaat gehouden. De dunne stangen landen op het bovenvlak van de wand. Voorste punt op Y -0.028: mag volgens de buigkantregel op a = 0.0557 tot 0.0290, marge 1 mm. De lip met klembout zit achter. Maten, plaats en klinknagels ongewijzigd sinds v3: de marge bij 125 graden buiging hangt eraan.",
+     "note": "Een band om de bundel: de drie buizen staan vrij in de boring (r 0.029 om het middelpunt) en worden door de zadelplaat gehouden. De dunne stangen landen op het bovenvlak van de wand. Voorste punt op Y -0.028: mag volgens de buigkantregel op a = 0.0557 tot 0.0290, marge 1 mm. De lip met klembout zit achter. Maten, plaats en klinknagels ongewijzigd sinds v3: de marge bij 125 graden buiging hangt eraan.",
      "zadelplaat": {
       "x": [
        0.204,
        0.21
       ],
       "vorm": "plaat in de boring met drie gaten voor de buizen, 0.006 dik",
-      "note": "houdt buis B, die vrij in de boring staat"
+      "note": "houdt de drie buizen, die vrij in de boring staan"
      }
     },
     {

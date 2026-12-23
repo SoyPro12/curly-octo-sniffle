@@ -1,4 +1,4 @@
-"""50_kabels: schouderlus A, bovenarmhoepel B, elleboogslang C, onderarmdraden D en polsdraden E.
+"""50_kabels: schouderlus A, bovenarmhoepel B, elleboogslang C, onderarmdraden D, polsdraden E en losse kabel F.
 
 Elke kabel is een eigen buis (zwaai): een lijn door de punten uit parts.json, met recht begin en einde in de bus,
 wat onregelmaat, een knik en deuken. kit.pipe kan maar een straal aan en geeft een gave buis, vandaar zwaai().
@@ -168,7 +168,11 @@ class Lijn:
         return self.vol[j], _raak(self.vol, j)
 
     def stuk(self, s0, s1):
-        return [p for p, s in zip(self.vol, self.s) if s0 - 1e-6 <= s <= s1 + 1e-6]
+        """Precies van s0 tot s1 (ook tussen twee punten in: anders begint een kabel tot een halve millimeter te laat)."""
+        def op(s):
+            j = min(max(next((k for k, x in enumerate(self.s) if x >= s), len(self.s) - 1), 1), len(self.s) - 1)
+            return self.vol[j - 1].lerp(self.vol[j], min(max((s - self.s[j - 1]) / (self.s[j] - self.s[j - 1]), 0.0), 1.0))
+        return [op(s0)] + [p for p, s in zip(self.vol, self.s) if s0 + 1e-4 < s < s1 - 1e-4] + [op(s1)]
 
     def kabel(self):
         return self.stuk(self.in_bus, self.L - self.in_bus)
@@ -372,6 +376,23 @@ def beugel(naam, col, stang_p, r_stang, kabel_p, r_kabel, breed, fase, dik=0.000
     return zet(d, stand(stang_p, (1, 0, 0), v), naam)
 
 
+def zadel(naam, col, p, r_band, kabel_p, r_kabel, breed, dik=0.0008):
+    """Klemmetje op een klemband: een voetje plaat met een schroef op de band, een strook omhoog en een lus om de draad."""
+    pl = _mat("roest_staal")
+    v = kabel_p - p
+    v.x = 0.0
+    afst = v.length
+    d = [kit.bevel(_doos(naam + "_voet", (breed, dik, 0.0066), (0, r_band + dik * 0.25, 0.0026), col, pl, -0.09), 0.0002, 2),
+         kit.bevel(_doos(naam + "_strook", (breed * 0.92, afst - r_kabel - r_band + dik * 0.6, dik), (0, (r_band + afst - r_kabel) / 2, 0), col, pl), 0.0002, 2)]
+    lus = kit.bevel(kit.ring(naam + "_lus", -breed / 2, breed / 2, r_kabel - 0.0002, r_kabel + dik, col, pl, seg=32), 0.0002, 1)
+    lus.location = (0, afst, 0)
+    d.append(lus)
+    for o in schroef(naam + "_s", col, _mat("staal_grijs"), 0.0016, 0.0011, 0.0022, 0.8):
+        o.matrix_basis = Matrix.Translation((0, r_band + dik * 0.6, 0.0036)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ o.matrix_basis
+        d.append(o)
+    return zet(d, stand(p, (1, 0, 0), v), naam)
+
+
 # ---------- meten ----------
 def meet(naam, lijn, r, doel):
     pts = lijn.stuk(0.008, lijn.L - 0.008)
@@ -426,9 +447,9 @@ def build(ctx):
     alles.append(armkit.tag(knelhuls("B_knelhuls", col, huls, b["r"], 0.0055, stand(p, t, (0, 1, 0))), "upperarm_r"))
     p, t = B.punt(B.L - 0.0086)
     alles.append(armkit.tag(knelhuls("B_knelhuls_eind", col, huls, b["r"], 0.0045, stand(p, -t, (1, 0, 0))), "upperarm_r"))
-    # ijzerdraad van de zijstang (hoek 135) naar de hoepel: hij houdt hem in de boog
-    zs = next(i for i in ctx.P["parts"]["20_bovenarm"]["items"] if i["id"] == "zijstangen")
-    st = kit.polar(0.1765, zs["as_op"][1]["r"], 135)
+    # ijzerdraad van buis B van de bundel naar de hoepel: hij houdt hem in de boog (v3: vanaf de zijstang, die is weg)
+    zs = next(i for i in ctx.P["parts"]["20_bovenarm"]["items"] if i["id"] == "buis_B")
+    st = V((0.1765, *zs["as_yz"]))
     j = B.bij_x(0.1740)
     kp, kt = B.vol[j], _raak(B.vol, j)
     dw = 0.0006
@@ -450,7 +471,7 @@ def build(ctx):
     m0 = q0.lerp(q1, 0.72)
     delen.append(zwaai("bd4", _herdeel([m0, m0 + e1 * 0.0018 + v * 0.0004, m0 + e1 * 0.0036 + v * 0.0020, m0 + e1 * 0.0042 + v * 0.0042], 0.0004), rond(dw, 0.1), col, draad_m, 8))
     alles.append(armkit.tag(kit.join(delen, "B_ijzerdraad"), "upperarm_r"))
-    print(f"[part] 50 B ijzerdraad: zijstang naar hoepel, {LL:.4f} tussen de wanden")
+    print(f"[part] 50 B ijzerdraad: buis B naar hoepel, {LL:.4f} tussen de wanden")
     meet("B", B, b["r"], b["lengte"])
 
     # ---- C: elleboogslang ----
@@ -472,13 +493,13 @@ def build(ctx):
     print(f"[part] 50 C: halve breedte van de boog {w:.4f}")
     meet("C", C, c["r"], c["lengte"])
 
-    # ---- D: twee onderarmdraden ----
+    # ---- D: twee onderarmdraden; D200 hangt los, D340 zit met een klemmetje op klem 3 ----
     d = it["D"]
-    zo = next(i for i in ctx.P["parts"]["30_onderarm"]["items"] if i["id"] == "zijstangen")
-    hb = next(i for i in ctx.P["parts"]["30_onderarm"]["items"] if i["id"] == "hoofdbuis")
-    for n, (h, via, klem) in enumerate((
-            (200, [(0.389, 0.0348, 3.5), (0.420, 0.0371, 0), (0.4535, 0.0325, -4.0)], 0.4538),
-            (340, [(0.4035, 0.0345, -4.0), (0.420, 0.0378, 0), (0.446, 0.0355, 5.5)], 0.4035))):
+    k3 = next(i for i in ctx.P["parts"]["30_onderarm"]["items"] if i["id"] == "klem_3")
+    k3x = sum(k3["x"]) / 2
+    for n, (h, via) in enumerate((
+            (200, [(0.3830, 0.0440, 1.0), (0.4200, 0.0580, -5.0), (0.4560, 0.0460, -3.0)]),
+            (340, [(0.4035, 0.0360, -4.0), (0.4200, 0.0380, 0), (0.4460, 0.0355, 5.5)]))):
         t0 = math.radians(h)
         van = V((0.363, 0.008 + 0.034 * math.sin(t0), 0.034 * math.cos(t0)))
         naar = kit.polar(0.476, 0.031, h)
@@ -486,22 +507,39 @@ def build(ctx):
                  golf=golf(kit.polar(0, 1, h + 90), kit.polar(0, 1, h), 0.0005, 1.0 + n))
         alles.append(armkit.tag(zwaai(f"D_draad_{h}", D.kabel(), rond(d["r"], 0.07, n + 1.0), col, zwaar, 18,
             deuken=[(0.030 + 0.02 * n, kit.polar(0, 1, h), 0.0005, 0.0025)]), d["bone"]))
-        dp = D.vol[D.bij_x(klem)]
         if n == 0:
-            alles.append(armkit.tag(beugel("D_klemmetje_200", col, V((dp.x, 0, 0)), hb["r"], dp, d["r"], 0.0046, 0.4), d["bone"]))
-            alles.append(armkit.tag(wikkel("D_ijzerdraad_200", D, 0.040, 0.050, d["r"], 0.00045, col, draad_m, fase=0.4, staart=0.0), d["bone"]))
+            alles.append(armkit.tag(wikkel("D_ijzerdraad_200", D, 0.040, 0.050, d["r"], 0.00045, col, draad_m, fase=0.4, staart=0.003), d["bone"]))
         else:
-            alles.append(armkit.tag(beugel("D_klemmetje_340", col, kit.polar(dp.x, zo["as_op"][0]["r"], 45), zo["r"], dp, d["r"], 0.0052, 1.3), d["bone"]))
+            dp = D.vol[D.bij_x(k3x)]
+            alles.append(armkit.tag(zadel("D_klemmetje_340", col, V((dp.x, 0, 0)), k3["r"][1], dp, d["r"], 0.0052), d["bone"]))
         meet(f"D{h}", D, d["r"], d["lengte"])
 
-    # ---- E: twee polsdraden ----
+    # ---- E: twee polsdraden, met een lus: bij 55 graden kantelen en rol 60 liggen de busmonden 0.066 uit elkaar ----
     e = it["E"]
     achter = -(armkit.seg("hand_r").to_3x3() @ V((1, 0, 0)))
     for n, (h, naar) in enumerate(((270, (0.5728, -0.0190, 0.0)), (134, (0.5721, 0.0143, -0.0136)))):
-        E = Lijn(kit.polar(0.5135, 0.0292, h), (1, 0, 0), [kit.polar(0.552, 0.034, h)], naar, achter, 0.0004, uit=0.0066, in_bus=0.003,
-                 golf=golf(kit.polar(0, 1, h + 90), kit.polar(0, 1, h), 0.0005, 0.5 + 2 * n))
+        lo, hi = 0.034, 0.070
+        for _ in range(18):                               # hoogte van de lus zo dat er 0.0715 vrij tussen de monden hangt
+            w = (lo + hi) / 2
+            E = Lijn(kit.polar(0.5135, 0.0292, h), (1, 0, 0), [kit.polar(0.5270, 0.029 + (w - 0.029) * 0.62, h + 3), kit.polar(0.5440, w, h + 6), kit.polar(0.5620, 0.022 + (w - 0.022) * 0.60, h + 4)],
+                     naar, achter, 0.0004, uit=0.0066, in_bus=0.003, golf=golf(kit.polar(0, 1, h + 90), kit.polar(0, 1, h), 0.0005, 0.5 + 2 * n))
+            lo, hi = (w, hi) if E.L < 0.0835 else (lo, w)
         alles.append(armkit.flex(zwaai(f"E_polsdraad_{h}", E.kabel(), rond(e["r"], 0.07, n + 4.0), col, zwaar, 18), e["bones"]))
-        meet(f"E{h}", E, e["r"], e["lengte"])
+        print(f"[part] 50 E{h}: vrij tussen de busmonden {E.L - 0.012:.4f}, top van de lus op r {w:.4f}")
+        meet(f"E{h}", E, e["r"], "0.068 + 0.0155 (inspectie)")
+
+    # ---- F: losse zwarte kabel, een handbreedte van de onderarm ----
+    f = it["F"]
+    F = Lijn(f["van"], (1, 0, 0), f["via"], f["naar"], (-1, 0, 0), 0.0006,
+             golf=golf((0, 0.5, 1), (0, 1, -0.5), 0.0007, 1.6), knikken=[(0.66, (0.1, -0.75, 0.6), 0.0040, 0.0065)])
+    kf = F.knik_s[0] - F.in_bus
+    alles.append(armkit.tag(zwaai("F_losse_kabel", F.kabel(), rond(f["r"], 0.05, 3.1), col, rubber, 24,
+        deuken=[(0.030, (0, 1, -0.5), 0.0006, 0.0030)], knikken=[(kf, (0.1, -0.75, 0.6), 0.42)]), f["bone"]))
+    alles.append(armkit.tag(zwaai("F_tape", F.stuk(0.050, 0.063),
+        lambda s, th: 0.00330 + 0.00028 * ((s / 0.0040 + th / math.tau) % 1.0) + 0.00008 * math.sin(3 * th + s * 900), col, rubber, 24), f["bone"]))
+    for naam, (p, t), op in (("F_knelhuls", F.punt(0.0086), 1), ("F_knelhuls_eind", F.punt(F.L - 0.0086), -1)):
+        alles.append(armkit.tag(knelhuls(naam, col, huls, f["r"], 0.0050, stand(p, t * op, (0, 0, 1))), f["bone"]))
+    meet("F", F, f["r"], f["lengte"])
 
     kit.adopt(alles)
     ctx.kit.report(ctx.part)

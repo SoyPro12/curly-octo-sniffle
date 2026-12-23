@@ -586,8 +586,10 @@ def M_LEER_DRAAD(kit):
 
 
 def krasstaal(kit, mat):
-    """Gesleten kogelstaal: haarkrassen in twee richtingen en zes diepe krassen (grootcirkels) in kleur en bump."""
-    m0 = mat("staal_grijs", 6.0, naam="10_kogelbasis", hoek=0.004, roest=0.4, put=0.12, base="#57534d", rough=0.34, tint="#3a2a1e", tint_amount=0.5)
+    """Kogelstaal (v4): donker, vettig en dof, met roest in en langs de groeven, een grijs sleetspoor waar de pan loopt en
+    wat krassen. De ruwheid komt nergens onder 0.5. Deel 70 laat dit materiaal zoals het hier is."""
+    m0 = mat("staal_grijs", 6.0, naam="10_kogelbasis", hoek=0.004, roest=0.30, kleur="#5a2c10", put=0.25, base="#3b352e", rough=0.62, metallic=0.85,
+             wear="#6e655a", wear_amount=0.3, tint="#1a120c", tint_amount=0.7)
     m = m0.copy()
     m.name = "10_kogelstaal"
     tree, bsdf, _ = kit._bsdf(m)
@@ -630,11 +632,42 @@ def krasstaal(kit, mat):
         L.new(mp.outputs["Vector"], n.inputs["Vector"])
         h = w("MULTIPLY", w("SUBTRACT", next(o for o in n.outputs if o.name in ("Fac", "Factor")), 0.64, klem=True), 5.0, klem=True)
         haar = h if haar is None else w("MAXIMUM", haar, h)
-    f = w("MAXIMUM", w("MULTIPLY", haar, 0.14), w("MULTIPLY", kras, 0.55))
+    def korrel(s, detail=6.0):
+        n = N.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = s, detail
+        L.new(tc.outputs["Object"], n.inputs["Vector"])
+        return next(o for o in n.outputs if o.name in ("Fac", "Factor"))
+
+    def tint(fac, kleur):
+        n = N.new("ShaderNodeMixRGB")
+        L.new(fac, n.inputs["Fac"])
+        L.new(bsdf.inputs["Base Color"].links[0].from_socket, n.inputs["Color1"])
+        n.inputs["Color2"].default_value = kit.srgb(kleur)
+        L.new(n.outputs["Color"], bsdf.inputs["Base Color"])
+    # sleetspoor: de rand van de kogelpan (39 graden van +X) schuurt bij het bewegen over een brede band
+    spoor = w("SUBTRACT", 1.0, w("DIVIDE", w("ABSOLUTE", w("SUBTRACT", dot((1, 0, 0)), 0.0235)), 0.0085), klem=True)
+    spoor = w("MULTIPLY", w("MULTIPLY", spoor, 1.4, klem=True), w("MULTIPLY", w("SUBTRACT", korrel(160.0), 0.38, klem=True), 3.2, klem=True), klem=True)
+    tint(w("MULTIPLY", spoor, 0.55), "#5d564d")
+    # roest in en langs de vijf groeven (graden van c, zie `groeven` in build), uitgelopen en onderbroken
+    naad = None
+    for g in (52, 55, 90, 126, 128.5):
+        d = w("DIVIDE", w("ABSOLUTE", w("SUBTRACT", dot(armkit.as_c()), 0.034 * math.cos(rad(g)))), 0.034 * math.sin(rad(g)) * rad(4.5))
+        k = w("SUBTRACT", 1.0, d, klem=True)
+        naad = k if naad is None else w("MAXIMUM", naad, k)
+    vlek = w("MULTIPLY", w("SUBTRACT", korrel(190.0, 9.0), 0.44, klem=True), 4.5, klem=True)
+    roest = w("MULTIPLY", w("MULTIPLY", naad, 2.2, klem=True), vlek, klem=True)
+    tint(w("MULTIPLY", roest, 0.85), "#4a2410")
+    tint(w("MULTIPLY", w("SUBTRACT", naad, 0.87, klem=True), 9.0, klem=True), "#0e0a07")
+    # vet: donkere vegen
+    tint(w("MULTIPLY", w("MULTIPLY", w("SUBTRACT", korrel(48.0, 3.0), 0.50, klem=True), 7.0, klem=True), 0.6), "#120e0a")
+    f = w("MAXIMUM", w("MULTIPLY", haar, 0.05), w("MULTIPLY", kras, 0.28))
+    ruw = w("SUBTRACT", w("ADD", bsdf.inputs["Roughness"].links[0].from_socket, w("MULTIPLY", roest, 0.2)), w("MULTIPLY", spoor, 0.12))
+    L.new(w("MINIMUM", w("MAXIMUM", ruw, 0.50), 0.92), bsdf.inputs["Roughness"])
+    L.new(w("MULTIPLY", bsdf.inputs["Metallic"].links[0].from_socket, w("SUBTRACT", 1.0, w("MULTIPLY", roest, 0.8))), bsdf.inputs["Metallic"])
     mx = N.new("ShaderNodeMixRGB")
     L.new(f, mx.inputs["Fac"])
     L.new(bsdf.inputs["Base Color"].links[0].from_socket, mx.inputs["Color1"])
-    mx.inputs["Color2"].default_value = kit.srgb("#b5aea2")
+    mx.inputs["Color2"].default_value = kit.srgb("#7d756a")
     L.new(mx.outputs["Color"], bsdf.inputs["Base Color"])
     b = N.new("ShaderNodeBump")
     b.invert = True

@@ -3,10 +3,11 @@
   python tools/bl.py --log logs/keur.log --extra tools/keur_beelden.py -- --parts 06,10,20,30,40,50,70 --views none
 
 Schrijft naar previews/keur/<naam>.png: schouder, hand, arm_zij en arm_voor, elk in de verhouding van de uitsnede uit
-de sheet in views/. De arm hangt zoals op de sheet: de elleboog licht gebogen, de vingers ontspannen gekromd. De stand,
-de camera, de belichting en de kleur van de achtergrond verschillen van een gewone preview; de lampen en de
-materialen zijn die van de bouw.
-BEELDEN="hand,schouder" beperkt de run; RES=1280 zet de langste zijde.
+de sheet in views/. Ernaast komt masker_<naam>.png voor tools/sheet_meting.py (MASKER=0 slaat het over). De arm hangt zoals op de sheet: de elleboog licht gebogen, de vingers ontspannen gekromd. De stand,
+de camera, de lampen (LAMPEN, vast aan de camera) en de achtergrond verschillen van een gewone preview; de materialen zijn
+die van de bouw.
+BEELDEN="hand,schouder" beperkt de run; RES=1280 zet de langste zijde; SAMPLES=64; UIT=previews/keur kiest de map;
+LICHT=1.0 schaalt alle lampen samen.
 """
 import math
 import os
@@ -30,9 +31,11 @@ def rot(axis, deg):
 
 
 def stand(elleboog, pols, k, duim):
+    """k = (k1, k2, k3) voor alle vingers, of {"index": (..), "middle": (..), "ring": (..)} voor een eigen kromming per vinger."""
     p = {"lowerarm_r": rot("Z", -elleboog), "hand_r": rot("Z", pols)}
     for f in VINGERS:
-        for s, h in zip(("01", "02", "03"), k):
+        kf = k.get(f, k.get("ring")) if isinstance(k, dict) else k
+        for s, h in zip(("01", "02", "03"), kf):
             p[f"{f}_{s}_r"] = rot("Z", h)
     for s, h in zip(("01", "02", "03"), duim):
         p[f"thumb_{s}_r"] = rot("Z", h)
@@ -83,17 +86,111 @@ def camera(scene, naam, focus, van, op, span, bx, by, rol=0.0):
     scene.render.resolution_x, scene.render.resolution_y = bx, by
 
 
-HANG = stand(12, 12, (22, 30, 20), (4, 6, 6))
+HANG = stand(12, 12, {"index": (14, 24, 16), "middle": (22, 32, 20), "ring": (30, 40, 26)}, (4, 6, 6))
+HANDKIJK = tuple(float(x) for x in os.environ.get("HANDKIJK", "0.12,-0.60,0.75").split(","))
+HANDROL = float(os.environ.get("HANDROL", "18"))
 # naam: (stand, doel, camera vanuit, boven in beeld, beeldhoogte in m, verhouding breed:hoog, rol)
 BEELDEN = {
     "schouder": (stand(20, 0, (0, 0, 0), (0, 0, 0)), (0.105, -0.005, 0.0), (0.05, -0.80, -0.60), (-1, 0, 0), 0.31, 1263 / 855, -42),
-    # de hand in profiel: de camera kijkt langs de scharnieras van de middelvinger, de handrug boven ("vinger" hieronder)
-    "hand": (stand(0, 10, (25, 40, 30), (5, 8, 8)), (0.605, -0.012, 0.02), "vinger", None, 0.24, 1263 / 690, 50),
+    # de hand zoals op het handdetail van de sheet: schuin van boven op de handrug, de vingers hangen ongelijk en naast
+    # elkaar in beeld, de duim ligt eronder. ("vinger", (x, y, z)) = kijkrichting in de ruimte van de middelvinger:
+    # x naar de top, -y de handrug, z de scharnieras. In ronde 1 stond de camera recht op de scharnieras: de vingers
+    # lagen achter elkaar en vinger en duim lazen samen als een gesloten haak.
+    "hand": (stand(0, 18, {"index": (18, 38, 24), "middle": (28, 48, 30), "ring": (38, 56, 36)}, (8, 20, 20)),
+             (0.625, -0.020, 0.0), ("vinger", HANDKIJK), None, 0.19, 1263 / 690, HANDROL),
     "arm_zij": (HANG, (0.37, -0.02, 0.0), (0, -0.12, -1), (-1, 0, 0), 0.80, 540 / 1470, 0),
     "arm_voor": (HANG, (0.37, -0.02, 0.0), (0, -1, -0.12), (-1, 0, 0), 0.80, 480 / 1440, 0),
 }
-BELICHTING = -0.9      # deel 70 zet -1.3 voor de gewone previews; naast de sheet is dat te donker
-ACHTERGROND = (0.30, 0.235, 0.17)      # het warme bruin van de sheet in plaats van het koele grijs van de kit
+# Het licht hangt aan de camera, niet aan de wereld: zo is elk beeld even helder, vanuit welke hoek de arm ook in beeld
+# komt (in ronde 1 stond het vast en waren drie van de vier beelden te donker). Maten in beeldhoogten: rechts, op, naar
+# de camera toe vanaf het doel; dan breedte, hoogte, vermogen en kleur. Afgelezen van de sheet: zacht hoofdlicht van
+# links boven, een smalle strook van rechts achter die de randen tekent, weinig vulling van onder.
+LAMPEN = {
+    "hoofd": ((-1.3, 1.5, 1.7), 1.6, 1.9, 74.0, (1.0, 0.92, 0.82)),
+    "strook": ((1.7, 0.7, 0.2), 0.35, 1.8, 34.0, (1.0, 0.90, 0.78)),
+    "rand": ((-1.3, 0.6, -1.2), 0.5, 1.6, 26.0, (1.0, 0.88, 0.74)),
+    "vul": ((0.9, -0.9, 2.2), 1.6, 1.2, 26.0, (1.0, 0.93, 0.86)),
+    "boven": ((0.0, 1.7, 0.9), 2.6, 0.35, 34.0, (1.0, 0.93, 0.85)),     # een glimlijn over liggende buizen, zoals op het handdetail
+}
+BELICHTING = 0.70     # de lens gloeit op een vaste sterkte: liever weinig licht en een langere belichting dan andersom
+LICHT = 1.0                             # alles samen (omgeving getint zoals de muur op de sheet)
+OMGEVING = (0.110, 0.092, 0.078)
+ACHTERGROND = (0.113, 0.081, 0.058)     # alleen wat de camera achter de arm ziet: de muur van de sheet, (118, 98, 80) in beeld
+
+
+def licht(scene, cam, focus, span):
+    """Vier vlakke lampen rond het doel, in de assen van de camera. Geeft de objecten terug om ze weer op te ruimen."""
+    M = cam.matrix_world.to_3x3()
+    doel = kit.root().matrix_world @ Vector(focus)
+    f = float(os.environ.get("LICHT", LICHT))
+    uit = []
+    for naam, (plek, b, h, sterk, kleur) in LAMPEN.items():
+        li = bpy.data.lights.new("keur_" + naam, "AREA")
+        li.shape, li.size, li.size_y = "RECTANGLE", b * span, h * span
+        li.energy, li.color = sterk * span * span * f, kleur
+        ob = bpy.data.objects.new("keur_" + naam, li)
+        ob.location = doel + M @ Vector(plek) * span
+        ob.rotation_euler = (doel - ob.location).to_track_quat("-Z", "Y").to_euler()
+        ob.visible_camera = False
+        scene.collection.objects.link(ob)
+        uit.append(ob)
+    return uit
+
+
+def wereld(scene):
+    """De omgeving verlicht zwak en warm; de camera ziet de muur."""
+    nt = scene.world.node_tree
+    nt.nodes.clear()
+    mix, pad, uit = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeLightPath"), nt.nodes.new("ShaderNodeOutputWorld")
+    for i, kleur in ((1, OMGEVING), (2, ACHTERGROND)):
+        bg = nt.nodes.new("ShaderNodeBackground")
+        bg.inputs["Color"].default_value = (*kleur, 1)
+        nt.links.new(bg.outputs[0], mix.inputs[i])
+    nt.links.new(pad.outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(mix.outputs[0], uit.inputs["Surface"])
+
+
+def romp_donker():
+    """Manny's romp is omgeving. Bleek als hij is, trekt hij meer aandacht dan de arm; de sheet heeft daar een vuil hemd."""
+    for m in bpy.data.materials:
+        if not m.name.startswith("06_romp") or not m.node_tree:
+            continue
+        nt = m.node_tree
+        b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+        n = nt.nodes.new("ShaderNodeMixRGB")
+        n.blend_type = "MULTIPLY"
+        n.inputs["Fac"].default_value, n.inputs["Color2"].default_value = 1.0, (0.42, 0.42, 0.42, 1)
+        if b.links:
+            nt.links.new(b.links[0].from_socket, n.inputs["Color1"])
+        nt.links.new(n.outputs["Color"], b)
+
+
+def masker(scene, naam, uit):
+    """masker_<naam>.png: alfa 1 waar metaal van de arm in beeld is. De romp, de lamp, rubber en leer worden een gat.
+    tools/sheet_meting.py meet daarbinnen."""
+    af = bpy.data.materials
+    terug = []
+    for m in af:
+        if not m.node_tree or not m.users:
+            continue
+        nt = m.node_tree
+        o = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+        if o is None:
+            continue
+        oud = o.inputs["Surface"].links[0].from_socket if o.inputs["Surface"].links else None
+        n = nt.nodes.new("ShaderNodeEmission" if m.get("afgewerkt") not in (None, "rubber") else "ShaderNodeHoldout")
+        nt.links.new(n.outputs[0], o.inputs["Surface"])
+        terug.append((nt, o, oud, n))
+    r, c = scene.render, scene.cycles
+    bewaar = (c.samples, c.use_denoising, r.film_transparent, r.image_settings.color_mode)
+    c.samples, c.use_denoising, r.film_transparent, r.image_settings.color_mode = 4, False, True, "RGBA"
+    r.filepath = os.path.join(uit, f"masker_{naam}.png")
+    bpy.ops.render.render(write_still=True)
+    c.samples, c.use_denoising, r.film_transparent, r.image_settings.color_mode = bewaar
+    for nt, o, oud, n in terug:
+        if oud is not None:
+            nt.links.new(oud, o.inputs["Surface"])
+        nt.nodes.remove(n)
 
 
 def main():
@@ -103,27 +200,35 @@ def main():
         kit.studio(scene)
     scene.cycles.samples = int(os.environ.get("SAMPLES", "64"))
     scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = float(os.environ.get("BELICHTING", BELICHTING))
-    bg = next((n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND"), None)
-    if bg:
-        bg.inputs["Color"].default_value = (*ACHTERGROND, 1)
+    wereld(scene)
+    romp_donker()
+    for o in [o for o in bpy.data.objects if o.name.startswith("preview_") and o.type == "LIGHT"]:
+        bpy.data.objects.remove(o)
     lang = int(os.environ.get("RES", "1280"))
     kies = [x for x in os.environ.get("BEELDEN", "").split(",") if x]
-    uit = os.path.join(HERE, "previews", "keur")
+    uit = os.path.join(HERE, os.environ.get("UIT", "previews/keur"))
     os.makedirs(uit, exist_ok=True)
     for naam, (pose, focus, van, op, span, verh, rol) in BEELDEN.items():
         if kies and naam not in kies:
             continue
         D = delta(pose)
         oud = zet(D)
-        if van == "vinger":
+        if van[0] == "vinger":
             R = D["hand_r"].to_3x3() @ armkit.seg("middle_01_r").to_3x3()      # de as van de vinger in rust, meegedraaid met de hand
-            van, op = R @ Vector((0, 0, 1)), R @ Vector((0, -1, 0))
+            van, op = R @ Vector(van[1]), R @ Vector((0, -1, 0))
         bx, by = (lang, round(lang / verh)) if verh >= 1 else (round(lang * verh), lang)
         camera(scene, naam, focus, van, op, span, bx, by, rol)
+        lampen = licht(scene, scene.camera, focus, span)
         scene.render.filepath = os.path.join(uit, naam + ".png")
         bpy.ops.render.render(write_still=True)
-        print(f"[preview] keur {naam}: {bx}x{by} -> previews/keur/{naam}.png")
+        print(f"[preview] keur {naam}: {bx}x{by} -> {os.path.relpath(scene.render.filepath, HERE)}")
+        if os.environ.get("MASKER", "1") != "0":
+            masker(scene, naam, uit)
+        for o in lampen:
+            bpy.data.objects.remove(o)
         for n, m in oud.items():
             bpy.data.objects[n].matrix_world = m
 

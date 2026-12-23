@@ -1,13 +1,12 @@
-"""Meet per materiaal de gemiddelde basiskleur, metaalwaarde en ruwheid, zoals de camera ze ziet. Draait na build.py,
-ZONDER deel 70 (anders meet je de al bijgestelde waarden):
+"""Meet per materiaal de gemiddelde basiskleur, metaalwaarde en ruwheid, zoals de camera ze ziet. Hulpmiddel: sinds v4
+rekent deel 70 er niet meer mee. Met deel 70 erbij meet je het resultaat, zonder deel 70 wat de bouwers maakten:
 
-  python tools/bl.py --log logs/kleur.log --extra tools/kleur_meting.py -- --parts 10,20,30,40,50 --views none
+  python tools/bl.py --log logs/kleur.log --extra tools/kleur_meting.py -- --parts 10,20,30,40,50,70 --views none
 
 Elke bouwer maakte eigen varianten van de materialen (10_roest_staal, 40_roest_staal, ...). Dit script zet elk materiaal
 tijdelijk op "alleen deze ene waarde, zonder licht" en daarna op een egale herkenningskleur, rendert beide vanuit vier
-kanten en telt per materiaal het gemiddelde. Uitvoer: regels `[check] meting <materiaal>: ...` en het bestand
-`afwerking_meting.json` in de projectmap. `parts/70_afwerking.py` leest dat bestand en trekt de delen naar één doel per
-materiaalsoort. Draai dit opnieuw als een bouwer zijn materialen wijzigt.
+kanten en telt per materiaal het gemiddelde. Uitvoer: regels `[check] meting <materiaal>: ...` en out/kleur_meting.json.
+Het doel van de afwerking (de sheet) meet tools/sheet_meting.py.
 """
 import json
 import os
@@ -113,6 +112,6 @@ for naam in sorted(tel):
     ru = float(som["Roughness"][naam][0] / tel[naam])
     meting[naam] = {"kleur": [round(float(x), 4) for x in c], "metaal": round(me, 3), "ruwheid": round(ru, 3), "pixels": tel[naam]}
     print(f"[check] meting {naam}: kleur {c[0]:.3f} {c[1]:.3f} {c[2]:.3f} (lineair), metaal {me:.2f}, ruwheid {ru:.2f}, {tel[naam]} pixels")
-with open(os.path.join(HERE, "afwerking_meting.json"), "w", encoding="utf-8") as f:
+with open(os.path.join(HERE, "out", "kleur_meting.json"), "w", encoding="utf-8") as f:
     json.dump(meting, f, indent=1)
-print(f"[check] meting: {len(meting)} materialen naar afwerking_meting.json")
+print(f"[check] meting: {len(meting)} materialen naar out/kleur_meting.json")
