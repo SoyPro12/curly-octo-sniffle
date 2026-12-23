@@ -1,0 +1,14 @@
+# Robotarm LV 01, blinde keuring ronde 1: jurylid 1
+
+23 dec 2026. Vier bladen (hele arm van voren, hele arm van opzij, hand, schouder), A is de karaktersheet en B onze render; het jurylid wist dat niet. Regel: `../SCORE.md`, controle B.
+
+1. Eerste indruk: A oogt als het duurdere werk, **een stap verschil, en een grote**. Op de twee bladen met de hele arm is het bijna "niet in de buurt": A is een dichte bundel van buizen, ringen en kabels, B leest daar als één dikke pijp met vier kragen. Van dichtbij (hand, schouder) komt B dichter.
+2. Algemeen: A **8**, B **5**.
+3. A is van de vakman, 85 procent zeker. Twijfel: A is niet in elk beeld dezelfde arm (schouderhuis, aantal ringen en aantal vingers wisselen), en B is mechanisch leesbaarder.
+4. Wat B verraadt:
+   1. Geen buizenbundel maar één pijp (boven- en onderarm). Elk armdeel is een gesloten cilinder, bijna zo breed als de kragen, met dunne stangen er strak tegenaan, van schouder tot pols even breed. De kern 40 tot 50 procent dunner of weg; 4 tot 6 buizen en stangen van ongelijke dikte eromheen, met licht ertussen; de arm naar de pols een derde smaller; in plaats van vier gelijke, haakse kragen op gelijke afstand 6 tot 8 klemringen van ongelijke breedte, 3 tot 8 graden scheef, op onregelmatige afstand en breder dan de bundel; 2 of 3 kabels die een handbreedte los van de arm hangen.
+   2. De hand is een haak, geen knokige hand. Vierkante blokjes, even dik als de polsbuis, gekruld tot een gesloten lus; vingers zijn niet te tellen en er is geen overgang van pols naar vingers. Vingers en duim elk apart leesbaar; kootjes als dunne stangen, een derde van de huidige dikte; ronde scharnierknokkels die 1,5 tot 2 keer breder zijn dan het kootje, met een zichtbare pen; uitwaaieren vanuit een polsring, met een trekdraad per vinger; een opener pose.
+   3. De roest is één vlakke laag en de vormen zijn fabriekswerk. Overal dezelfde zalmroze poederlaag, naast schone zilveren cilinderstukken en schone gele banden. Holtes en scharnieren 30 tot 40 procent donkerder (vet, vuil), randen en schuurplekken blank gesleten, de roest naar donkerder bruinoranje met vlekken en putjes, gedeukte kragen. Elleboog: een strakke symmetrische vork met een gedraaide trommel; uit het midden zetten, met een doorgestoken bout, tandwieltanden en een opgelaste herstelplaat. Schouder: de kooi is een dichtgebonden bol met een grote felle koepel erop; een open kooi van spijlen over de schouder met het mechaniek erin zichtbaar, het lampje half zo groot en zwakker, binnenin.
+5. Criteria (A / B): detail 8 / 6, materialen 8 / 5, bouw 6 / 6, karakter 7 / 5, silhouet 8 / 4.
+
+Opmerkingen van het jurylid over A: het schouderstuk is eerder een geklonken huis dan een open kooi, de klinknagels zitten te regelmatig en het geheel oogt meer als decoratieve steampunk dan als schroot uit een arme werkplaats.

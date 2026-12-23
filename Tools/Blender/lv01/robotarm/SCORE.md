@@ -19,7 +19,7 @@ Bron van waarheid: `parts.json`. Uitgevoerd door `tools/assembly_check.py`, `too
 | # | Toets | Geslaagd als |
 |---|---|---|
 | A1 | Elk deel binnen zijn envelope | `[part] ... envelope OK` voor alle vijf |
-| A2 | Aantallen uit `parts.json` (stroken van de kooi 6, zijstangen 2 en 2, bouten van kraag en flens 8, kootjes 12, polsstangen 4) | exact |
+| A2 | Aantallen uit `parts.json` (v4: stroken van de kooi 5, buizen van de bovenarm 3, dunne stangen 2 en 3, zijstangen van de onderarm 2, bouten van kraag en flens 8, kootjes 12, polsstangen 4; in v3 waren het 6 stroken en 2 en 2 zijstangen) | exact |
 | A3 | Samenbouw | geen open bevestiging, geen zwevend object, geen overlap tussen delen die niet aan elkaar vastzitten |
 | A4 | Botten | `[bot]`: 0 fouten; elk object aan één bot, alleen kabels aan twee |
 | A5 | Bewegende delen | `[pose]`: elke stand onder de schone grens is schoon (elleboog tot 125 graden, schouder, pols, hand open, greep en vuist) |
