@@ -33,7 +33,7 @@ Deze versie is de basis voor de volgende upgrade van het personage:
 
 De volgende upgrade na Robotbeen B: ook het rechterbeen is nu een robotbeen, zodat beide benen mechanisch zijn (allebei level 1). Armen, torso en kleding blijven zoals bij Robotbeen B.
 
-Wat deze upgrade vrijspeelt: **snelheid, dodge en kick**. Ter vergelijking: de armupgrades verhoogden vooral de schade.
+Wat deze upgrade oplevert: **snelheid, een betere dodge en kick**. Ontwijken kan vanaf het begin; de dodge wordt beter met elk robotbeen en elke beenupgrade. Ter vergelijking: de armupgrades verhoogden vooral de schade.
 
 ## Bewust weggelaten
 

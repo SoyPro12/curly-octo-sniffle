@@ -1,6 +1,7 @@
-"""Maakt de assets van roadmapfase 2 (combo, hitdetectie, de pop die reageert) en koppelt ze.
+"""Maakt de assets van roadmapfase 2 (combo, hitdetectie, de pop die reageert) en koppelt ze. Sinds fase 3 ook de
+openingsaanval van ver en een moveset met meer dan één aanval per stap (docs/specs/fase-3-doelselectie.md).
 
-Draai dit in de Unreal Editor nadat fase1_assets.py gedraaid heeft. Het script is herhaalbaar: wat al bestaat, wordt
+Draai dit in de Unreal Editor nadat fase1_assets.py en opener_aanval.py gedraaid hebben. Het script is herhaalbaar: wat al bestaat, wordt
 bijgewerkt in plaats van opnieuw gemaakt. Een fout stopt het script met een melding.
 
 Het script vergelijkt per asset eerst wat er staat met wat er moet staan, en wijzigt en bewaart een pakket alleen als
@@ -33,10 +34,12 @@ blijft hij zoals hij is, anders stopt het script. De voet-IK in ABP_Unarmed blij
 
 Wat het doet:
   1. Root motion aan op de nederlaaganimaties, zodat de pop op haar plek valt (de pop past geen root motion toe).
-  2. De aanvalsmontages uit ATTACKS (de combo: AM_Attack_01, de slag in SECOND_STRIKE, AM_Attack_03) en SPARE_ATTACKS
-     (de andere kandidaat voor slag 2, klaar om terug te zetten): warp-venster voor "AttackTarget", raakvenster (bot,
-     straal), combovenster en de curve DisableFootIK. Het script meet per raakvenster of de bol de capsule van de pop
-     raakt, voor startafstanden van dichtbij tot MaxWarpDistance, en stopt als een afstand geen treffer geeft, een
+  2. De aanvalsmontages uit ATTACKS (elke aanval uit COMBO: AM_Attack_Opener_01, AM_Attack_01, de slag in
+     SECOND_STRIKE, AM_Attack_03) en SPARE_ATTACKS (de andere kandidaat voor slag 2, klaar om terug te zetten):
+     warp-venster voor "AttackTarget" (met vroeg draaien, zie EARLY_TURN_REMAINING), raakvenster (bot, straal),
+     combovenster en de curve DisableFootIK. Het script
+     meet per raakvenster of de bol de capsule van de pop raakt, voor startafstanden van dichtbij tot MaxWarpDistance
+     (binnen het bereik van de aanval, met haar eigen eindafstand), en stopt als een afstand geen treffer geeft, een
      treffer die minder dan HIT_MARGIN voor het einde van zijn raakvenster valt, of een bot dat niet minstens
      REACH_MARGIN binnen de straal van zijn raakvenster komt. Het stopt ook bij de drie regels die RealMovesetIsComplete
      oplegt: root motion uit op de animatie, minder dan één capsulestraal van de speler eigen afstand in het
@@ -45,7 +48,8 @@ Wat het doet:
      BP_ThirdPersonCharacter en BP_TrainingDummy.
   3. De voet-IK in ABP_Unarmed volgt de curve DisableFootIK, zodat een trap niet naar de vloer getrokken wordt.
   4. Reactiemontages AM_HitReact_Front/_Back en nederlaagmontages AM_Death_Front/_Back/_Left/_Right.
-  5. DA_Moveset_Unarmed: drie stappen met elk één aanval zonder voorwaarden, in de volgorde van ATTACKS.
+  5. DA_Moveset_Unarmed: de stappen uit COMBO. Per stap de aanvallen van specifiek naar algemeen, elk met haar
+     afstandsbereik (voorwaarden) en haar eindafstand.
   6. BP_ThirdPersonCharacter: Moveset naar DA_Moveset_Unarmed.
   7. ABP_TrainingDummy: idle door de DefaultSlot naar de uitvoer.
   8. BP_TrainingDummy: ABP_TrainingDummy op de mesh, de reactie- en nederlaagmontages.
@@ -93,6 +97,39 @@ BLEND_OUT_MARGIN = 0.1
 MAX_ATTACK_BLEND_OUT = 0.25
 # Tijden en maten worden op zoveel decimalen vergeleken.
 DECIMALS = 3
+
+# Vroeg draaien (fase 4, taak 7; docs/referenties/doelwissel-in-de-combo.md, stap 1). Skew Warp verdeelt de draai naar
+# het doelwit standaard over het hele warp-venster: bij een doelwissel draait de capsule dan nog terwijl de slag al
+# recht vooruit gaat. Met deze instellingen is de draai klaar aan het einde van de aanloop, het moment waarop het eerste
+# raakvenster opent.
+#   - WarpRotationTimeMultiplier: de engine draait elke frame het deel dt / (resterende venstertijd x multiplier) van
+#     wat nog te draaien is. Zonder grens rest na de aanloop nog ((T - aanloop) / T) ^ (1 / multiplier) van de hoek; de
+#     multiplier volgt uit EARLY_TURN_REMAINING.
+#   - WarpMaxRotationRate (alleen met de methode SlerpWithClampedRate): het vangnet. Zonder grens zou een draai van
+#     180 graden in de eerste frame al tientallen graden doen. De grens laat 180 graden passen in een deel van de aanloop.
+# De twee werken op elkaar in: een grote draai loopt eerst een tijd op de grens en begint pas daarna uit te lopen, dus
+# er rest meer dan EARLY_TURN_REMAINING. De waarden hieronder zijn gemeten met RealEarlyTurnOnTargetSwitch. Met 0,03
+# en 0,85 stond slag 3 (aanloop 0,25 s) op een doelwit op 180 graden nog 12,6 graden naast het doelwit als de slag
+# vertrok; met 0,01 en 0,75 is dat 5 graden, en bij 90 graden minder dan 1. De gemeten rest ligt daarmee op 0,7 tot
+# 2,8 procent van de hoek, niet op 1 procent: EARLY_TURN_REMAINING is een mikpunt, de test en de narekening hieronder
+# zijn de bewaking.
+# Draai-aanvallen (met een hoek- of kantvoorwaarde) houden de standaard: hun draai zit in de animatie, Skew Warp draait
+# hoogstens 22,5 graden bij, en RealTurnAttackPerSector bewaakt hun draaisnelheid.
+EARLY_TURN_REMAINING = 0.01
+# De aanloop is hoogstens dit deel van het warp-venster: daarna moet er venster overblijven om de multiplier uit te rekenen.
+EARLY_TURN_MAX_WINDOW_FRACTION = 0.8
+# De grens op de draaisnelheid laat 180 graden passen in dit deel van de aanloop.
+EARLY_TURN_RATE_FRACTION = 0.75
+# Bovengrens (graden per seconde) voor die draaisnelheid. Een aanval met een korte aanloop zou anders ongemerkt een heel
+# hoge grens krijgen (0,15 s aanloop geeft 1600 graden per seconde). De hoogste waarde nu is 960 (slag 3).
+EARLY_TURN_MAX_RATE = 1000.0
+# Het script speelt de draai van de engine na (predicted_remaining) en weigert een aanval die na de aanloop nog meer
+# dan dit (graden) naast een doelwit op 180 graden staat. Dezelfde grens als RealEarlyTurnOnTargetSwitch.
+EARLY_TURN_MAX_REMAINING_DEGREES = 7.0
+# De formule hierboven geldt alleen als de engine de draai lineair toevoegt (AddRotationEasingFunc, experimenteel in
+# UE 5.9). Het script zet en controleert die waarde.
+WARP_ROTATION_EASING = "LINEAR"
+DEFAULT_WARP_ROTATION = ("SLERP", 1.0, 0.0)
 
 # De drie slagen. Bot en tijden komen uit een meting van de animaties (per 1/60 s: positie en snelheid van handen en
 # voeten, en hun afstand tot de capsule van de pop, voor verschillende startafstanden):
@@ -146,12 +183,68 @@ ATTACK_03 = {
     "hit_windows": [("foot_r", 0.25, 0.70, 20.0), ("hand_l", 0.70, 1.38, 25.0)],
 }
 
+# De openingsaanval van ver (fase 3): een sprong die landt in een rechtse hoek. opener_aanval.py bakt de animatie uit
+# MM_Dash en MM_Attack_01; het recept en de meting staan daar. 1,333 s lang; de root legt 500 cm af van 0 tot 0,733 s
+# en staat daarna stil, en op 0,733 s reikt de vuist het verst (92 cm voor de root). Skew Warp schaalt de sprong naar
+# de echte afstand, dus de vuist raakt op elke afstand op hetzelfde moment: als het personage aankomt.
+#   stand_off: eigen eindafstand (cm). Op 110 cm komt de vuist 23 cm van de as van de pop, op de borst; op de 90 cm
+#     van de andere slagen zou ze door de pop gaan.
+#   min_distance: de aanval speelt alleen voor een doelwit vanaf deze afstand (cm). Dichterbij wordt de sprong een
+#     hupje met dezelfde hoogte.
+ATTACK_OPENER_01 = {
+    "montage": "AM_Attack_Opener_01",
+    "animation": "/Game/Combat/Animations/AS_Attack_Opener_01",
+    "damage": 10.0,
+    "hit_windows": [("hand_r", 0.60, 0.85, 20.0)],
+    "stand_off": 110.0,
+    "min_distance": 300.0,
+}
+
+# De draai-aanvallen (fase 3, docs/specs/fase-3-draaien.md): een draai op de plek uit de Game Animation Sample die
+# overvloeit in MM_Attack_01. draai_aanval.py bakt de animaties; de slag begint 0,2 s later, dus het raakvenster van
+# ATTACK_01 schuift 0,2 s op. Per hoekvak van 45 graden een variant, zodat Skew Warp hoogstens 22,5 graden bijdraait.
+# Van ver (vanaf de min_distance van de opener) speelt de opener; de draai-aanvallen zijn voor dichtbij.
+#   min_angle, max_angle: hoek (graden) tussen de kijkrichting en het doelwit. side: LEFT, RIGHT of ontbreekt.
+TURN_ATTACKS = [
+    {
+        "montage": f"AM_Attack_Turn_{angle:03d}_{side}",
+        "animation": f"/Game/Combat/Animations/AS_Attack_Turn_{angle:03d}_{side}",
+        "damage": 10.0,
+        "hit_windows": [("hand_r", 0.50, 1.05, 30.0)],
+        "min_angle": low,
+        "max_angle": high,
+        "max_distance": 300.0,
+        **({"side": "LEFT" if side == "L" else "RIGHT"} if angle < 180 else {}),
+    }
+    for angle, side, low, high in (
+        (180, "L", 157.5, 180.0),
+        (135, "L", 112.5, 157.5),
+        (135, "R", 112.5, 157.5),
+        (90, "L", 67.5, 112.5),
+        (90, "R", 67.5, 112.5),
+        (45, "L", 22.5, 67.5),
+        (45, "R", 22.5, 67.5),
+    )
+]
+
 # Slag 2 van de combo. Terug naar de templateslag: zet hier ATTACK_02 in plaats van ATTACK_KIMODO_01. Meer hoeft niet:
 # SPARE_ATTACKS volgt vanzelf, en de montage die niet gekozen is, blijft bestaan en bijgehouden.
 SECOND_STRIKE = ATTACK_KIMODO_01
 
-# De combo, in volgorde: dit komt in DA_Moveset_Unarmed.
-ATTACKS = [ATTACK_01, SECOND_STRIKE, ATTACK_03]
+# De combo: dit komt in DA_Moveset_Unarmed. Per stap de aanvallen van specifiek naar algemeen: de eerste waarvan de
+# voorwaarden (min_distance, max_distance) kloppen, speelt; de algemeenste staat onderaan en heeft geen voorwaarden.
+# Stap 2 houdt van ver zijn eigen trap: AM_Attack_03 heeft zelf een uitval van 216 cm.
+COMBO = [
+    [*TURN_ATTACKS, ATTACK_OPENER_01, ATTACK_01],
+    [ATTACK_OPENER_01, SECOND_STRIKE],
+    [ATTACK_03],
+]
+# Elke aanval uit de combo, één keer.
+ATTACKS = []
+for _step in COMBO:
+    for _attack in _step:
+        if not any(_attack is known for known in ATTACKS):
+            ATTACKS.append(_attack)
 # Aanvalsmontages die het script bijhoudt (vensters, curve, meting) maar die niet in de moveset staan: de tweede slag
 # die niet gekozen is. Zo blijft AM_Attack_02 klaar om terug te zetten.
 SPARE_ATTACKS = [attack for attack in (ATTACK_02, ATTACK_KIMODO_01) if attack is not SECOND_STRIKE]
@@ -431,6 +524,71 @@ def enable_defeat_root_motion():
 # --- Aanvalsmontages ------------------------------------------------------------------------------------------------
 
 
+def warp_rotation(attack, warp_end):
+    """(methode, WarpRotationTimeMultiplier, WarpMaxRotationRate) voor het warp-venster van een aanval: vroeg draaien,
+    behalve voor een draai-aanval. De aanloop eindigt waar het eerste raakvenster opent."""
+    if any(key in attack for key in ("min_angle", "max_angle", "side")):
+        return DEFAULT_WARP_ROTATION
+    run_up = min(min(start for _, start, _, _ in attack["hit_windows"]), EARLY_TURN_MAX_WINDOW_FRACTION * warp_end)
+    if run_up <= 0.0:
+        return DEFAULT_WARP_ROTATION
+    multiplier = r(math.log(1.0 - run_up / warp_end) / math.log(EARLY_TURN_REMAINING))
+    rate = round(min(180.0 / (EARLY_TURN_RATE_FRACTION * run_up), EARLY_TURN_MAX_RATE), 0)
+    remaining = predicted_remaining(180.0, warp_end, run_up, multiplier, rate)
+    if remaining > EARLY_TURN_MAX_REMAINING_DEGREES:
+        raise RuntimeError(
+            f"{attack['montage']}: na een aanloop van {run_up:.2f} s staat de aanvaller volgens de narekening nog "
+            f"{remaining:.1f} graden naast een doelwit op 180 graden (grens {EARLY_TURN_MAX_REMAINING_DEGREES:.0f}), met "
+            f"{rate:.0f} graden per seconde. Laat het eerste raakvenster later openen, of verhoog EARLY_TURN_MAX_RATE"
+        )
+    return ("SLERP_WITH_CLAMPED_RATE", multiplier, rate)
+
+
+def predicted_remaining(angle, warp_end, run_up, multiplier, rate, step=ROOT_MOTION_SAMPLE_STEP):
+    """Hoek (graden) die na de aanloop nog te draaien is, voor een doelwit dat bij de start op `angle` graden staat.
+    Speelt URootMotionModifier_Warp na (RootMotionModifier.cpp, SlerpWithClampedRate met lineaire easing): elke frame
+    het deel step / (resterende venstertijd x multiplier) van de resterende hoek, begrensd op rate x step. Bij 60
+    beelden per seconde; bij minder beelden rest er minder. Een schatting: de test meet 1 tot 2 graden meer."""
+    time = 0.0
+    while time < run_up - 1e-9:
+        alpha = min(1.0, step / ((warp_end - time) * multiplier))
+        angle -= min(angle * alpha, rate * step)
+        time += step
+    return angle
+
+
+def early_turn_prediction(attack, warp_end, rotation):
+    """Voor het rapport: de voorspelde resthoek (graden) na de aanloop, voor een doelwit op 90 en op 180 graden. None
+    voor een draai-aanval."""
+    method, multiplier, rate = rotation
+    if method != "SLERP_WITH_CLAMPED_RATE":
+        return None
+    run_up = min(min(start for _, start, _, _ in attack["hit_windows"]), EARLY_TURN_MAX_WINDOW_FRACTION * warp_end)
+    return {angle: round(predicted_remaining(float(angle), warp_end, run_up, multiplier, rate), 1) for angle in (90, 180)}
+
+
+def desired_warp_state(warp_end, rotation):
+    """Het warp-venster zoals attack_montage_state het beschrijft."""
+    method, multiplier, rate = rotation
+    return [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", WARP_MODIFIER_CLASS, WARP_TARGET_NAME, method, r(multiplier), r(rate), WARP_ROTATION_EASING)]
+
+
+def add_warp_window(montage, warp_end, rotation):
+    """Zet het warp-venster van 0 tot warp_end op een leeg spoor, met de draai-instellingen uit warp_rotation."""
+    method, multiplier, rate = rotation
+    reset_notify_track(montage, WARP_TRACK_NAME)
+    warp = anim_library.add_animation_notify_state_event(
+        montage, WARP_TRACK_NAME, 0.0, warp_end, unreal.AnimNotifyState_MotionWarping
+    )
+    modifier = warp.get_editor_property("root_motion_modifier")
+    modifier.set_editor_property("warp_target_name", WARP_TARGET_NAME)
+    modifier.set_editor_property("rotation_method", getattr(unreal.MotionWarpRotationMethod, method))
+    modifier.set_editor_property("warp_rotation_time_multiplier", multiplier)
+    modifier.set_editor_property("warp_max_rotation_rate", rate)
+    modifier.set_editor_property("add_rotation_easing_func", getattr(unreal.AlphaBlendOption, WARP_ROTATION_EASING))
+    return warp
+
+
 def find_root_motion_end(animation):
     """Tijdstip (s) waarna de animatie het personage niet meer verplaatst."""
     length = anim_library.get_sequence_length(animation)
@@ -472,13 +630,20 @@ def bone_track(animation, bone, start, end):
     return track
 
 
-def window_distances(track, warp_scale, start_distance, sizes):
-    """Per stap: (tijdstip, afstand van het bot tot de capsule van de pop)."""
+def window_distances(track, warp_scale, start_distance, sizes, direction=(0.0, 1.0)):
+    """Per stap: (tijdstip, afstand van het bot tot de capsule van de pop).
+
+    direction: horizontale eenheidsvector (x, y) in de ruimte van de mesh waarlangs de pop staat. De mesh van de
+    mannequin kijkt langs +Y; een draai-aanval verplaatst zich in de nieuwe kijkrichting."""
+    dx, dy = direction
     distances = []
     for time, root, point in track:
-        # De mesh van de mannequin kijkt langs +Y. De root draagt de root motion van de animatie.
-        forward = root.y * warp_scale + (point.y - root.y)
-        distances.append((time, distance_to_dummy_capsule(forward, point.x, point.z, start_distance, sizes)))
+        # De root draagt de root motion van de animatie; de warp schaalt die langs direction.
+        root_forward = root.x * dx + root.y * dy
+        root_side = root.x * dy - root.y * dx
+        forward = root_forward * warp_scale + (point.x * dx + point.y * dy - root_forward)
+        side = root_side * warp_scale + (point.x * dy - point.y * dx - root_side)
+        distances.append((time, distance_to_dummy_capsule(forward, side, point.z, start_distance, sizes)))
     return distances
 
 
@@ -486,10 +651,13 @@ def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, t
     """De eerste treffer als dict (time, bone, end, radius, closest), of None. closest is de dichtste afstand (cm) van
     het bot dat raakt tot de capsule, over zijn hele raakvenster.
 
-    De pop staat recht voor de aanvaller, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
+    De pop staat in de richting waarin de aanval zich verplaatst, start_distance van hem. Het warp-venster schaalt de root motion zo dat de
     aanvaller op AttackStandOffDistance van de pop eindigt (Skew Warp, benaderd als een rechte lijn). tracks: een
     cache van bone_track per raakvenster, want de pose hangt niet af van de startafstand."""
-    total = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation.y
+    # De pop staat in de richting waarin de animatie zich verplaatst (recht vooruit, of na de draai van een draai-aanval).
+    moved = unreal.MotionWarpingUtilities.extract_root_motion_from_animation(animation, 0.0, warp_end).translation
+    total = math.hypot(moved.x, moved.y)
+    direction = (moved.x / total, moved.y / total) if total > 1.0 else (0.0, 1.0)
     warp_scale = (start_distance - sizes["stand_off"]) / total if total > 1.0 else 0.0
     tracks = {} if tracks is None else tracks
     # De raakvensters overlappen niet: het eerste dat raakt, in volgorde van tijd, geeft de eerste treffer.
@@ -497,12 +665,24 @@ def measure_first_hit(animation, hit_windows, warp_end, start_distance, sizes, t
         key = (bone, start, end)
         if key not in tracks:
             tracks[key] = bone_track(animation, bone, start, end)
-        distances = window_distances(tracks[key], warp_scale, start_distance, sizes)
+        distances = window_distances(tracks[key], warp_scale, start_distance, sizes, direction)
         hit = next((time for time, distance in distances if distance < radius), None)
         if hit is not None:
             closest = min(distance for _, distance in distances)
             return {"time": hit, "bone": bone, "end": end, "radius": radius, "closest": closest}
     return None
+
+
+def measure_distances(attack, sizes):
+    """De startafstanden (cm) waarop een aanval gemeten wordt: de vaste reeks en MaxWarpDistance, binnen het bereik van
+    de aanval, plus de grenzen van dat bereik zelf."""
+    low = attack.get("min_distance", 0.0)
+    high = attack.get("max_distance", 0.0) or sizes["max_warp"]
+    distances = [distance for distance in MEASURE_START_DISTANCES + [sizes["max_warp"]] if low <= distance <= high]
+    for edge in (low, high):
+        if edge > 0.0 and edge not in distances:
+            distances.append(edge)
+    return sorted(distances)
 
 
 def attack_montage_state(montage):
@@ -518,6 +698,10 @@ def attack_montage_state(montage):
             state.get_class().get_name() if state else None,
             modifier.get_class().get_name() if modifier else None,
             str(modifier.get_editor_property("warp_target_name")) if modifier else None,
+            modifier.get_editor_property("rotation_method").name if modifier else None,
+            r(modifier.get_editor_property("warp_rotation_time_multiplier")) if modifier else None,
+            r(modifier.get_editor_property("warp_max_rotation_rate")) if modifier else None,
+            modifier.get_editor_property("add_rotation_easing_func").name if modifier else None,
         )
 
     def hit(state):
@@ -592,10 +776,11 @@ def setup_attack_montage(attack, sizes):
 
     # Raakt elk raakvenster de pop, van dichtbij (vervolgslag) tot de grootste warp-afstand, met marge tot het einde
     # van het venster? Alleen lezen, en voor er iets gewijzigd wordt: de meting hangt alleen af van de animatie en
-    # van ATTACKS.
+    # van ATTACKS. Een aanval met een eigen eindafstand of een eigen bereik wordt daarmee gemeten.
+    sizes = dict(sizes, stand_off=attack.get("stand_off", sizes["stand_off"]))
     report = []
     tracks = {}
-    for start_distance in MEASURE_START_DISTANCES + [sizes["max_warp"]]:
+    for start_distance in measure_distances(attack, sizes):
         hit = measure_first_hit(animation, attack["hit_windows"], warp_end, start_distance, sizes, tracks)
         if hit is None:
             raise RuntimeError(
@@ -618,9 +803,14 @@ def setup_attack_montage(attack, sizes):
             f"dichtst {hit['closest']:.1f} cm bij straal {hit['radius']:.0f}"
         )
 
+    rotation = warp_rotation(attack, warp_end)
+    predicted = early_turn_prediction(attack, warp_end, rotation)
     measured_report[attack["montage"]] = {
+        "stand_off": r(sizes["stand_off"]),
         "length": r(length),
         "warp": (0.0, r(warp_end)),
+        "warp_rotation": rotation,
+        "predicted_remaining_degrees": predicted,
         "warp_travel_cm": round(warp_travel, 1),
         "hit_windows": attack["hit_windows"],
         "combo": (r(combo_start), r(blend_out_start)),
@@ -631,7 +821,8 @@ def setup_attack_montage(attack, sizes):
         f"{attack['montage']}: lengte {length:.2f} s, warp 0.00-{warp_end:.2f} s ({warp_travel:.1f} cm), "
         f"uitfaden vanaf {blend_out_start:.2f} s, "
         f"raakvensters {[(b, s, e, rad) for b, s, e, rad in attack['hit_windows']]}, "
-        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s. Eerste treffer per startafstand: {'; '.join(report)}"
+        f"combovenster {combo_start:.2f}-{blend_out_start:.2f} s, draai {rotation}, voorspelde rest {predicted}. "
+        f"Eerste treffer per startafstand: {'; '.join(report)}"
     )
 
     montage, created = make_montage(attack["montage"], animation)
@@ -643,7 +834,7 @@ def setup_attack_montage(attack, sizes):
         )
 
     desired = {
-        "warp": [(0.0, r(warp_end), "AnimNotifyState_MotionWarping", WARP_MODIFIER_CLASS, WARP_TARGET_NAME)],
+        "warp": desired_warp_state(warp_end, rotation),
         "hit": [(r(start), r(end - start), bone, r(radius)) for bone, start, end, radius in attack["hit_windows"]],
         "combo": [(r(combo_start), r(blend_out_start - combo_start), "RRAnimNotifyState_ComboWindow")],
         "blend_out": r(blend_out),
@@ -653,11 +844,7 @@ def setup_attack_montage(attack, sizes):
     }
 
     if report_difference(attack["montage"], attack_montage_state(montage), desired) or created:
-        reset_notify_track(montage, WARP_TRACK_NAME)
-        warp = anim_library.add_animation_notify_state_event(
-            montage, WARP_TRACK_NAME, 0.0, warp_end, unreal.AnimNotifyState_MotionWarping
-        )
-        warp.get_editor_property("root_motion_modifier").set_editor_property("warp_target_name", WARP_TARGET_NAME)
+        add_warp_window(montage, warp_end, rotation)
 
         set_blend_time(montage, "blend_out", blend_out)
         montage.set_editor_property("enable_auto_blend_out", True)
@@ -823,6 +1010,10 @@ def setup_reaction_montages():
 # --- Moveset en speler ----------------------------------------------------------------------------------------------
 
 
+# Sleutels van een aanval die een voorwaarde zetten; de laatste aanval van een stap heeft er geen.
+CONDITION_KEYS = ("min_distance", "max_distance", "min_angle", "max_angle", "side")
+
+
 def moveset_state(steps):
     return [
         [
@@ -830,6 +1021,7 @@ def moveset_state(steps):
                 path_of(attack.get_editor_property("montage")),
                 r(attack.get_editor_property("damage")),
                 attack.get_editor_property("conditions").export_text(),
+                r(attack.get_editor_property("stand_off_distance")),
             )
             for attack in step.get_editor_property("attacks")
         ]
@@ -843,13 +1035,26 @@ def setup_moveset(montages):
     moveset, created = ensure_asset(DATA_DIR, MOVESET_NAME, unreal.RRMoveset, factory)
 
     steps = []
-    for attack, montage in zip(ATTACKS, montages):
-        definition = unreal.RRAttackDefinition()
-        definition.set_editor_property("montage", montage)
-        definition.set_editor_property("damage", attack["damage"])
-        definition.set_editor_property("conditions", unreal.RRAttackConditions())
+    for attacks in COMBO:
+        if any(key in attacks[-1] for key in CONDITION_KEYS):
+            raise RuntimeError(f"De laatste aanval van een stap ({attacks[-1]['montage']}) mag geen voorwaarden hebben")
+        definitions = []
+        for attack in attacks:
+            conditions = unreal.RRAttackConditions()
+            conditions.set_editor_property("min_target_distance", attack.get("min_distance", 0.0))
+            conditions.set_editor_property("max_target_distance", attack.get("max_distance", 0.0))
+            conditions.set_editor_property("min_target_angle", attack.get("min_angle", 0.0))
+            conditions.set_editor_property("max_target_angle", attack.get("max_angle", 0.0))
+            conditions.set_editor_property("target_side", getattr(unreal.RRTargetSide, attack.get("side", "ANY")))
+            definition = unreal.RRAttackDefinition()
+            definition.set_editor_property("montage", montages[attack["montage"]])
+            definition.set_editor_property("damage", attack["damage"])
+            definition.set_editor_property("conditions", conditions)
+            # 0: de eindafstand van het component (AttackStandOffDistance).
+            definition.set_editor_property("stand_off_distance", attack.get("stand_off", 0.0))
+            definitions.append(definition)
         step = unreal.RRComboStep()
-        step.set_editor_property("attacks", [definition])
+        step.set_editor_property("attacks", definitions)
         steps.append(step)
 
     desired = moveset_state(steps)
@@ -1047,15 +1252,12 @@ async def main(call_tool=None, dry_run=False):
         enable_defeat_root_motion()
         sizes = measurements()
         # Ook een proefrun meet elke aanval; ontbreekt een montage, dan stopt ze pas nadat alle aanvallen gemeten zijn.
-        montages, missing = [], []
+        montages, missing = {}, []
         for attack in ATTACKS + SPARE_ATTACKS:
             try:
-                montage = setup_attack_montage(attack, sizes)
+                montages[attack["montage"]] = setup_attack_montage(attack, sizes)
             except DryRunStop as absent:
-                montage = None
                 missing.append(str(absent))
-            if any(attack is chosen for chosen in ATTACKS):
-                montages.append(montage)
         if missing:
             raise DryRunStop(", ".join(missing))
         await setup_player_foot_ik(call_tool)

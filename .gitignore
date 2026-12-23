@@ -35,6 +35,10 @@ compile_commands.json
 # Claude: lokale instellingen
 .claude/settings.local.json
 
+# archify: werkmappen van een diagrambouw (het resultaat staat in docs/diagrammen/)
+.archify/
+*.delivery.json
+
 # Diversen
 .DS_Store
 Thumbs.db
@@ -42,3 +46,6 @@ Thumbs.db
 # Door de editor gegenereerde projectbestanden
 .vsconfig
 *.slnx
+
+# Python-cache van de editorscripts
+__pycache__/

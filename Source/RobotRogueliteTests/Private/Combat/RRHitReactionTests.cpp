@@ -1,5 +1,8 @@
+#include "Animation/AnimMontage.h"
 #include "Combat/RRHitReaction.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,6 +32,38 @@ bool FRRClassifyHitDirectionTest::RunTest(const FString& Parameters)
 	const FVector TurnedForward(0.0, 1.0, 0.0);
 	TestEqual(TEXT("Werkt ook voor een gedraaid slachtoffer"), ClassifyHitDirection(TurnedForward, FVector(0.0, -1.0, 0.0)), ERRHitDirection::Front);
 	TestEqual(TEXT("Linkerkant van een gedraaid slachtoffer"), ClassifyHitDirection(TurnedForward, FVector(-1.0, 0.0, 0.0)), ERRHitDirection::Left);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRChooseMontageTest, "RobotRoguelite.Combat.HitReaction.ChooseMontage", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRRChooseMontageTest::RunTest(const FString& Parameters)
+{
+	using RRHitReaction::ChooseMontage;
+
+	const TStrongObjectPtr<UAnimMontage> Front(NewObject<UAnimMontage>(GetTransientPackage()));
+	const TStrongObjectPtr<UAnimMontage> Back(NewObject<UAnimMontage>(GetTransientPackage()));
+
+	// Het slachtoffer kijkt langs +X. De slag beweegt van de aanvaller naar het slachtoffer.
+	const FVector Forward(1.0, 0.0, 0.0);
+	const FVector FromFront(-1.0, 0.0, 0.0);
+	const FVector FromBehind(1.0, 0.0, 0.0);
+	const FVector FromLeft(0.0, 1.0, 0.0);
+
+	TMap<ERRHitDirection, TObjectPtr<UAnimMontage>> Montages;
+	TestNull(TEXT("Zonder montages is er geen keuze"), ChooseMontage(Montages, Forward, FromFront));
+
+	Montages.Add(ERRHitDirection::Back, Back.Get());
+	TestTrue(TEXT("Een slag van achter kiest de montage van achter"), ChooseMontage(Montages, Forward, FromBehind) == Back.Get());
+	TestNull(TEXT("Zonder montage van voor is er voor een andere kant geen keuze"), ChooseMontage(Montages, Forward, FromLeft));
+
+	Montages.Add(ERRHitDirection::Front, Front.Get());
+	TestTrue(TEXT("Een slag van voor kiest de montage van voor"), ChooseMontage(Montages, Forward, FromFront) == Front.Get());
+	TestTrue(TEXT("Een kant zonder montage kiest die van voor"), ChooseMontage(Montages, Forward, FromLeft) == Front.Get());
+	TestTrue(TEXT("De kant hangt af van de kijkrichting"), ChooseMontage(Montages, -Forward, FromFront) == Back.Get());
+
+	Montages.Add(ERRHitDirection::Left, nullptr);
+	TestTrue(TEXT("Een lege ingang telt als geen montage"), ChooseMontage(Montages, Forward, FromLeft) == Front.Get());
 
 	return true;
 }

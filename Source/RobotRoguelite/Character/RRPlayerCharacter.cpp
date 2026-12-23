@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Combat/RRCombatComponent.h"
+#include "Combat/RRHealthComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -10,6 +11,7 @@
 #include "InputActionValue.h"
 #include "MotionWarpingComponent.h"
 #include "RobotRoguelite.h"
+#include "TimerManager.h"
 
 ARRPlayerCharacter::ARRPlayerCharacter()
 {
@@ -25,8 +27,12 @@ ARRPlayerCharacter::ARRPlayerCharacter()
 	Movement->RotationRate = FRotator(0.0, 500.0, 0.0);
 	Movement->JumpZVelocity = 500.f;
 	Movement->AirControl = 0.35f;
+	// Snelheid, versnelling, remmen en wrijving zijn die van GASP (rennen), zodat de capsule beweegt zoals de
+	// Motion Matching-animaties: MaxAcceleration 800, GroundFriction 5, en zonder input remmen met 2000.
 	Movement->MaxWalkSpeed = 500.f;
 	Movement->MinAnalogWalkSpeed = 20.f;
+	Movement->MaxAcceleration = 800.f;
+	Movement->GroundFriction = 5.f;
 	Movement->BrakingDecelerationWalking = 2000.f;
 	Movement->BrakingDecelerationFalling = 1500.f;
 
@@ -41,6 +47,44 @@ ARRPlayerCharacter::ARRPlayerCharacter()
 
 	MotionWarping = CreateDefaultSubobject<UMotionWarpingComponent>(TEXT("MotionWarping"));
 	Combat = CreateDefaultSubobject<URRCombatComponent>(TEXT("Combat"));
+	Health = CreateDefaultSubobject<URRHealthComponent>(TEXT("Health"));
+}
+
+void ARRPlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Combat->OnCombatStateChanged.AddUniqueDynamic(this, &ARRPlayerCharacter::HandleCombatStateChanged);
+}
+
+void ARRPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(RecoverTimer);
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void ARRPlayerCharacter::HandleCombatStateChanged(URRCombatComponent* CombatComponent, ERRCombatState NewState, ERRCombatState OldState)
+{
+	if (NewState == ERRCombatState::Defeated && RecoverDelay > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(RecoverTimer, Combat.Get(), &URRCombatComponent::Revive, RecoverDelay, false);
+	}
+}
+
+FVector ARRPlayerCharacter::GetCombatTargetLocation() const
+{
+	return GetActorLocation();
+}
+
+bool ARRPlayerCharacter::CanBeTargetedBy(const AActor& Attacker) const
+{
+	return RRCombatTeams::CanTarget(RRCombatTeams::GetTeamOf(Attacker), GetCombatTeam()) && Combat->GetCombatState() != ERRCombatState::Defeated;
+}
+
+bool ARRPlayerCharacter::ReceiveHit(const FRRHitInfo& Hit)
+{
+	return Combat->HandleIncomingHit(Hit);
 }
 
 void ARRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -60,6 +104,7 @@ void ARRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ARRPlayerCharacter::Look);
 	EnhancedInput->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ARRPlayerCharacter::Look);
 	EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &ARRPlayerCharacter::DoAttack);
+	EnhancedInput->BindAction(CounterAction, ETriggerEvent::Started, this, &ARRPlayerCharacter::DoCounter);
 }
 
 bool ARRPlayerCharacter::CanJumpInternal_Implementation() const
@@ -90,9 +135,21 @@ void ARRPlayerCharacter::DoMove(float Right, float Forward)
 	// Vooruit en rechts volgen de kijkrichting van de camera, zonder helling.
 	const FRotator YawRotation(0.0, CurrentController->GetControlRotation().Yaw, 0.0);
 	const FRotationMatrix YawMatrix(YawRotation);
+	const FVector ForwardDirection = YawMatrix.GetUnitAxis(EAxis::X);
+	const FVector RightDirection = YawMatrix.GetUnitAxis(EAxis::Y);
 
-	AddMovementInput(YawMatrix.GetUnitAxis(EAxis::X), Forward);
-	AddMovementInput(YawMatrix.GetUnitAxis(EAxis::Y), Right);
+	// De doelkeuze leest de stick ook als het personage niet mag bewegen: een aanval uit de buffer kan net dan starten.
+	Combat->SetStickDirection(ForwardDirection * Forward + RightDirection * Right);
+
+	// Geraakt, verslagen of in een counter beweegt de stick het personage niet.
+	const ERRCombatState State = Combat->GetCombatState();
+	if (State != ERRCombatState::Free && State != ERRCombatState::Attacking)
+	{
+		return;
+	}
+
+	AddMovementInput(ForwardDirection, Forward);
+	AddMovementInput(RightDirection, Right);
 }
 
 void ARRPlayerCharacter::DoLook(float Yaw, float Pitch)
@@ -117,4 +174,9 @@ void ARRPlayerCharacter::DoJumpEnd()
 void ARRPlayerCharacter::DoAttack()
 {
 	Combat->RequestAttack();
+}
+
+void ARRPlayerCharacter::DoCounter()
+{
+	Combat->TryCounter();
 }

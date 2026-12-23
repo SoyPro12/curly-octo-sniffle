@@ -1,5 +1,7 @@
 #include "Combat/RRHitReaction.h"
 
+#include "Animation/AnimMontage.h"
+
 ERRHitDirection RRHitReaction::ClassifyHitDirection(const FVector& VictimForward, const FVector& StrikeDirection)
 {
 	const FVector Strike = StrikeDirection.GetSafeNormal2D();
@@ -21,4 +23,17 @@ ERRHitDirection RRHitReaction::ClassifyHitDirection(const FVector& VictimForward
 		return AlongForward > 0.0 ? ERRHitDirection::Back : ERRHitDirection::Front;
 	}
 	return AlongRight > 0.0 ? ERRHitDirection::Left : ERRHitDirection::Right;
+}
+
+UAnimMontage* RRHitReaction::ChooseMontage(const TMap<ERRHitDirection, TObjectPtr<UAnimMontage>>& Montages, const FVector& VictimForward, const FVector& StrikeDirection)
+{
+	const ERRHitDirection Direction = ClassifyHitDirection(VictimForward, StrikeDirection);
+	if (const TObjectPtr<UAnimMontage>* Montage = Montages.Find(Direction); Montage && *Montage)
+	{
+		return *Montage;
+	}
+
+	// De algemeenste reactie is die van voor.
+	const TObjectPtr<UAnimMontage>* Front = Montages.Find(ERRHitDirection::Front);
+	return Front ? Front->Get() : nullptr;
 }
