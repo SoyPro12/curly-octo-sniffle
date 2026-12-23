@@ -1,12 +1,12 @@
 #include "Combat/RRCombatComponent.h"
 
 #include "Algo/Copy.h"
-#include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/RRCombatTarget.h"
 #include "Combat/RRCombatTargeting.h"
 #include "Combat/RRCombatTeams.h"
 #include "Combat/RRHealthComponent.h"
+#include "Combat/RRMontagePlayback.h"
 #include "Combat/RRMoveset.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/OverlapResult.h"
@@ -91,8 +91,8 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance)
+	USkeletalMeshComponent* Mesh = GetMontageMesh();
+	if (!RRMontagePlayback::CanPlay(Mesh))
 	{
 		return false;
 	}
@@ -144,20 +144,21 @@ bool URRCombatComponent::TryAttack()
 		return false;
 	}
 
-	// Een nieuwe montage stopt de vorige, en de melding dat die uitfaadt komt dan binnen Montage_Play. Het volgnummer gaat
+	// Een nieuwe montage stopt de vorige, en de melding dat die uitfaadt komt dan binnen het afspelen. Het volgnummer gaat
 	// daarom vooraf omhoog: die melding hoort dan bij de vorige aanval en sluit de vervolgslag niet af.
 	const uint32 PreviousSerial = AttackSerial;
 	++AttackSerial;
-	if (AnimInstance->Montage_Play(Montage) <= 0.f)
+	const FRRMontagePlayback Playback = RRMontagePlayback::Play(Mesh, Montage);
+	if (!Playback.bStarted)
 	{
-		// Meestal stopt Montage_Play niets als de montage niet kan spelen, en loopt de vorige aanval gewoon door.
+		// Meestal stopt het afspelen niets als de montage niet kan spelen, en loopt de vorige aanval gewoon door.
 		// Breekt een handler van de vorige montage de AnimInstance af, dan kan die al gestopt zijn zonder dat haar
 		// melding telde; de controle op IsAttackMontagePlaying bovenaan maakt het personage dan bij de volgende poging vrij.
 		AttackSerial = PreviousSerial;
 		return false;
 	}
 
-	// Zonder doelwit slaat het personage in de lucht, in de richting van de stick. Alleen de yaw draait. Montage_Play
+	// Zonder doelwit slaat het personage in de lucht, in de richting van de stick. Alleen de yaw draait. Het afspelen
 	// verplaatst nog niets: de root motion van de montage loopt pas bij de volgende tick, en dan al in de nieuwe richting.
 	// Zonder stick blijft de kijkrichting.
 	const bool bTurnToStick = !Target && !RRCombatTargeting::IsNeutralDirection(Direction);
@@ -168,7 +169,7 @@ bool URRCombatComponent::TryAttack()
 	}
 
 	ComboStep = Step;
-	BeginStrike(*AnimInstance, *Montage, Attack->Damage, Target, Attack->StandOffDistance > 0.f ? Attack->StandOffDistance : AttackStandOffDistance);
+	BeginStrike(Playback, *Montage, Attack->Damage, Target, Attack->StandOffDistance > 0.f ? Attack->StandOffDistance : AttackStandOffDistance);
 
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Aanval stap %d%s: %s, doelwit %s, hoek %.0f graden%s"), Step, bFollowUp ? TEXT(" (vervolgslag)") : TEXT(""), *GetNameSafe(Montage), *GetNameSafe(Target), Context.TargetAngle, bTurnToStick ? TEXT(", draait naar de stick") : TEXT(""));
 	UE_VLOG_WORLDTEXT(GetOwner(), LogRRCombat, Log, OwnerCharacter->GetActorLocation() + FVector(0.0, 0.0, 120.0), FColor::Orange, TEXT("Stap %d"), Step);
@@ -176,11 +177,10 @@ bool URRCombatComponent::TryAttack()
 	return true;
 }
 
-void URRCombatComponent::BeginStrike(UAnimInstance& AnimInstance, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance)
+void URRCombatComponent::BeginStrike(const FRRMontagePlayback& Playback, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance)
 {
-	// De instantie onderscheidt deze slag van een vorige met dezelfde montage, die misschien nog uitfaadt.
-	const FAnimMontageInstance* MontageInstance = AnimInstance.GetActiveInstanceForMontage(&Montage);
-	AttackMontageInstanceID = MontageInstance ? MontageInstance->GetInstanceID() : INDEX_NONE;
+	// Het nummer van de afspeelbeurt onderscheidt deze slag van een vorige met dezelfde montage, die misschien nog uitfaadt.
+	AttackPlaybackId = Playback.PlaybackId;
 	CurrentAttackMontage = &Montage;
 	CurrentAttackDamage = Damage;
 	CurrentTarget = Target;
@@ -194,10 +194,7 @@ void URRCombatComponent::BeginStrike(UAnimInstance& AnimInstance, UAnimMontage& 
 	ForceBoneRefresh();
 
 	// De slag is voorbij zodra de montage begint uit te faden. De eindmelding dient als vangnet.
-	FOnMontageBlendingOutStarted BlendingOut = FOnMontageBlendingOutStarted::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial);
-	AnimInstance.Montage_SetBlendingOutDelegate(BlendingOut, &Montage);
-	FOnMontageEnded Ended = FOnMontageEnded::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial);
-	AnimInstance.Montage_SetEndDelegate(Ended, &Montage);
+	RRMontagePlayback::NotifyWhenFinished(GetMontageMesh(), &Montage, FRRMontageFinished::CreateUObject(this, &URRCombatComponent::HandleAttackMontageFinished, AttackSerial));
 }
 
 void URRCombatComponent::AbortStrike()
@@ -274,25 +271,25 @@ bool URRCombatComponent::TryCounter()
 
 bool URRCombatComponent::StartCounterStrike(AActor& Target)
 {
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance || !CounterMontage)
+	USkeletalMeshComponent* Mesh = GetMontageMesh();
+	if (!RRMontagePlayback::CanPlay(Mesh) || !CounterMontage)
 	{
 		return false;
 	}
 
 	++AttackSerial;
-	const float Duration = AnimInstance->Montage_Play(CounterMontage, 1.f, EMontagePlayReturnType::Duration);
-	if (Duration <= 0.f)
+	const FRRMontagePlayback Playback = RRMontagePlayback::Play(Mesh, CounterMontage);
+	if (Playback.Duration <= 0.f)
 	{
 		return false;
 	}
-	BeginStrike(*AnimInstance, *CounterMontage, CounterDamage, &Target, CounterStandOffDistance);
+	BeginStrike(Playback, *CounterMontage, CounterDamage, &Target, CounterStandOffDistance);
 
 	// Verdwijnt de montage zonder melding, of faadt ze nooit uit, dan maakt de timer het personage vrij. Tijdens een counter komt
 	// geen slag aan, dus blijven hangen zou ook onkwetsbaar zijn. Een montage met snelheid nul duurt oneindig lang.
 	if (const UWorld* World = GetWorld())
 	{
-		const float Timeout = (FMath::IsFinite(Duration) ? Duration : CounterMontage->GetPlayLength()) + MontageTimeoutMargin;
+		const float Timeout = (FMath::IsFinite(Playback.Duration) ? Playback.Duration : CounterMontage->GetPlayLength()) + MontageTimeoutMargin;
 		World->GetTimerManager().SetTimer(CounterTimer, this, &URRCombatComponent::HandleCounterTimeout, Timeout, false);
 	}
 	return true;
@@ -399,24 +396,21 @@ void URRCombatComponent::EnterStaggered(UAnimMontage* Reaction)
 {
 	InterruptForHit();
 
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	const float MontageDuration = AnimInstance && Reaction ? AnimInstance->Montage_Play(Reaction, 1.f, EMontagePlayReturnType::Duration) : 0.f;
+	USkeletalMeshComponent* Mesh = GetMontageMesh();
+	const FRRMontagePlayback Playback = RRMontagePlayback::Play(Mesh, Reaction);
 
 	float Timeout = StaggerDuration;
-	if (MontageDuration > 0.f)
+	if (Playback.Duration > 0.f)
 	{
 		CurrentReactionMontage = Reaction;
 
 		// De reactie is voorbij zodra de montage begint uit te faden, zoals bij een aanval.
-		FOnMontageBlendingOutStarted BlendingOut = FOnMontageBlendingOutStarted::CreateUObject(this, &URRCombatComponent::HandleReactionMontageFinished, ReactionSerial);
-		AnimInstance->Montage_SetBlendingOutDelegate(BlendingOut, Reaction);
-		FOnMontageEnded Ended = FOnMontageEnded::CreateUObject(this, &URRCombatComponent::HandleReactionMontageFinished, ReactionSerial);
-		AnimInstance->Montage_SetEndDelegate(Ended, Reaction);
+		RRMontagePlayback::NotifyWhenFinished(Mesh, Reaction, FRRMontageFinished::CreateUObject(this, &URRCombatComponent::HandleReactionMontageFinished, ReactionSerial));
 
 		// Een montage met snelheid nul duurt oneindig lang; dan telt StaggerDuration.
-		if (FMath::IsFinite(MontageDuration))
+		if (FMath::IsFinite(Playback.Duration))
 		{
-			Timeout = MontageDuration + MontageTimeoutMargin;
+			Timeout = Playback.Duration + MontageTimeoutMargin;
 		}
 	}
 
@@ -439,9 +433,8 @@ void URRCombatComponent::EnterDefeated(const FVector& StrikeDirection)
 	InterruptForHit();
 	ClearStaggerTimer();
 
-	UAnimInstance* AnimInstance = GetAnimInstance();
 	UAnimMontage* Montage = RRHitReaction::ChooseMontage(DefeatMontages, OwnerCharacter->GetActorForwardVector(), StrikeDirection);
-	if (AnimInstance && Montage && AnimInstance->Montage_Play(Montage) > 0.f)
+	if (RRMontagePlayback::Play(GetMontageMesh(), Montage).bStarted)
 	{
 		CurrentReactionMontage = Montage;
 	}
@@ -525,19 +518,14 @@ void URRCombatComponent::SetCombatState(ERRCombatState NewState)
 	OnCombatStateChanged.Broadcast(this, NewState, OldState);
 }
 
-UAnimInstance* URRCombatComponent::GetAnimInstance() const
+USkeletalMeshComponent* URRCombatComponent::GetMontageMesh() const
 {
-	const USkeletalMeshComponent* Mesh = OwnerCharacter ? OwnerCharacter->GetMesh() : nullptr;
-	return Mesh ? Mesh->GetAnimInstance() : nullptr;
+	return OwnerCharacter ? OwnerCharacter->GetMesh() : nullptr;
 }
 
 void URRCombatComponent::StopMontage(UAnimMontage* Montage) const
 {
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	if (AnimInstance && Montage && AnimInstance->Montage_IsActive(Montage))
-	{
-		AnimInstance->Montage_StopWithBlendOut(Montage->GetBlendOutArgs(), Montage);
-	}
+	RRMontagePlayback::Stop(GetMontageMesh(), Montage);
 }
 
 bool URRCombatComponent::RequestAttack()
@@ -570,10 +558,10 @@ void URRCombatComponent::SetMoveset(URRMoveset* NewMoveset)
 	ComboStep = INDEX_NONE;
 }
 
-void URRCombatComponent::OpenComboWindow(int32 MontageInstanceID)
+void URRCombatComponent::OpenComboWindow(int32 PlaybackId)
 {
 	// Een venster van een oudere montage-instantie, die nog uitfaadt, telt niet.
-	if (CombatState != ERRCombatState::Attacking || MontageInstanceID == INDEX_NONE || MontageInstanceID != AttackMontageInstanceID || bComboWindowOpen)
+	if (CombatState != ERRCombatState::Attacking || PlaybackId == INDEX_NONE || PlaybackId != AttackPlaybackId || bComboWindowOpen)
 	{
 		return;
 	}
@@ -583,9 +571,9 @@ void URRCombatComponent::OpenComboWindow(int32 MontageInstanceID)
 	TryBufferedAttack(TEXT("het combovenster"));
 }
 
-void URRCombatComponent::CloseComboWindow(int32 MontageInstanceID)
+void URRCombatComponent::CloseComboWindow(int32 PlaybackId)
 {
-	if (!bComboWindowOpen || MontageInstanceID == INDEX_NONE || MontageInstanceID != AttackMontageInstanceID)
+	if (!bComboWindowOpen || PlaybackId == INDEX_NONE || PlaybackId != AttackPlaybackId)
 	{
 		return;
 	}
@@ -594,10 +582,10 @@ void URRCombatComponent::CloseComboWindow(int32 MontageInstanceID)
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Combovenster dicht (stap %d)"), ComboStep);
 }
 
-void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName, float Radius)
+void URRCombatComponent::OpenHitWindow(int32 PlaybackId, FName SocketName, float Radius)
 {
 	// Een venster van een oudere montage-instantie, die nog uitfaadt, telt niet: ook niet dat van een aanval die een counter afbrak.
-	if (!IsStriking() || MontageInstanceID == INDEX_NONE || MontageInstanceID != AttackMontageInstanceID)
+	if (!IsStriking() || PlaybackId == INDEX_NONE || PlaybackId != AttackPlaybackId)
 	{
 		return;
 	}
@@ -619,7 +607,7 @@ void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName
 	{
 		Window = &HitWindows.AddDefaulted_GetRef();
 	}
-	Window->MontageInstanceID = MontageInstanceID;
+	Window->PlaybackId = PlaybackId;
 	Window->SocketName = SocketName;
 	Window->Radius = Radius;
 	Window->LastLocation = Mesh->GetSocketLocation(SocketName);
@@ -627,11 +615,11 @@ void URRCombatComponent::OpenHitWindow(int32 MontageInstanceID, FName SocketName
 	UE_VLOG(GetOwner(), LogRRCombat, Log, TEXT("Raakvenster open (stap %d): %s, straal %.0f cm"), ComboStep, *SocketName.ToString(), Radius);
 }
 
-void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketName)
+void URRCombatComponent::UpdateHitWindow(int32 PlaybackId, FName SocketName)
 {
 	// Een venster bestaat alleen voor de montage-instantie van de lopende aanval (zie OpenHitWindow).
-	FHitWindow* Window = HitWindows.FindByPredicate([MontageInstanceID, SocketName](const FHitWindow& Open) {
-		return Open.MontageInstanceID == MontageInstanceID && Open.SocketName == SocketName;
+	FHitWindow* Window = HitWindows.FindByPredicate([PlaybackId, SocketName](const FHitWindow& Open) {
+		return Open.PlaybackId == PlaybackId && Open.SocketName == SocketName;
 	});
 	if (Window)
 	{
@@ -639,11 +627,11 @@ void URRCombatComponent::UpdateHitWindow(int32 MontageInstanceID, FName SocketNa
 	}
 }
 
-void URRCombatComponent::CloseHitWindow(int32 MontageInstanceID, FName SocketName)
+void URRCombatComponent::CloseHitWindow(int32 PlaybackId, FName SocketName)
 {
 	// Het einde van een venster van een oudere montage-instantie sluit het venster van de lopende slag niet.
-	const int32 Removed = HitWindows.RemoveAll([MontageInstanceID, SocketName](const FHitWindow& Open) {
-		return Open.MontageInstanceID == MontageInstanceID && Open.SocketName == SocketName;
+	const int32 Removed = HitWindows.RemoveAll([PlaybackId, SocketName](const FHitWindow& Open) {
+		return Open.PlaybackId == PlaybackId && Open.SocketName == SocketName;
 	});
 	if (Removed > 0)
 	{
@@ -989,10 +977,9 @@ void URRCombatComponent::UpdateWarpTarget(const AActor* Target, float StandOffDi
 	MotionWarping->AddOrUpdateWarpTargetFromLocationAndRotation(AttackWarpTargetName, WarpPoint.Location, WarpPoint.Rotation);
 }
 
-bool URRCombatComponent::IsAttackMontagePlaying(const UAnimInstance& AnimInstance) const
+bool URRCombatComponent::IsAttackMontagePlaying() const
 {
-	const FAnimMontageInstance* MontageInstance = CurrentAttackMontage ? AnimInstance.GetActiveInstanceForMontage(CurrentAttackMontage) : nullptr;
-	return MontageInstance && MontageInstance->GetInstanceID() == AttackMontageInstanceID;
+	return RRMontagePlayback::IsPlaying(GetMontageMesh(), CurrentAttackMontage, AttackPlaybackId);
 }
 
 void URRCombatComponent::HandleAttackMontageFinished(UAnimMontage* Montage, bool bInterrupted, uint32 Serial)
@@ -1032,8 +1019,8 @@ void URRCombatComponent::FinishLostAttack()
 		return;
 	}
 
-	const UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance || !IsAttackMontagePlaying(*AnimInstance))
+	// Zonder animatie-instantie speelt er niets: ook dan is de slag weg.
+	if (!IsAttackMontagePlaying())
 	{
 		FinishAttack();
 	}
@@ -1068,7 +1055,7 @@ void URRCombatComponent::EndAttack()
 	UpdateWarpTarget(nullptr, AttackStandOffDistance);
 	CurrentTarget = nullptr;
 	CurrentAttackMontage = nullptr;
-	AttackMontageInstanceID = INDEX_NONE;
+	AttackPlaybackId = INDEX_NONE;
 	LastAttackEndTime = GetTimeSeconds();
 
 	if (bComboWindowOpen)

@@ -264,3 +264,28 @@
 - Nagekeken: GitHub meldde PR 32 en PR 25 als zonder conflicten, en een proefmerge van beide samen op `main` was schoon. Alleen documentatie, dus geen build en geen testrun.
 - Jonas gaf daarna zijn ja voor de rest: PR 32 en PR 25 staan ook in `main` (`0489867`), en deze ingang komt erbij met PR 37. Er staan geen PR's met alleen documentatie meer open.
 - **Hierna:** in `vault-updates/` wachten vijf bestanden op de laptop: de Kimodo-promptstudie, de proef met MotionBricks, de effectreferentie, de animatieplugins en deze opruimronde.
+
+## 23 dec 2026 – de combatcode naast de zes UAF-regels
+
+- Jonas deelde een rapport dat de combatcode op `83619ec` toetst aan zes regels voor freeflow combat op UAF. Vastgelegd in het Nederlands in `docs/referenties/uaf-regels-combatcode.md`.
+- Nagekeken tegen `main` (dezelfde commit). De cijfers kloppen: 12 montage-aanroepen in het combat-component en 2 in de trainingspop, 91 scenario's voor het gewone personage en 90 voor UAF, 11 montages in de combo. Vijf punten vragen een correctie of nuance; ze staan in het document onder "Nagekeken tegen main". De belangrijkste: de vijand wacht geen 0,6 s tussen aanvallen (dat is de aankondiging; de wachttijd is 1,5 tot 4 s), en bij twee openers na elkaar is de marge voor het warp-venster 0,12 s en geen 0,6 s.
+- Jonas koos op de kaart in de projectchat: de montagehelper en de ontbrekende test nu, de invoer van de beweging in fase 7. Roadmap, CLAUDE.md en het verslag van de proef zijn bijgewerkt.
+- Spec `docs/specs/montage-naad.md`. C++ in de cloud geschreven: `RRMontagePlayback` (namespace met vrije functies), vier tests ervoor, het combat-component, de trainingspop en de notifyklassen erop overgezet, en `RealTurnAttackPerSector` geregistreerd voor het UAF-personage. Niet gecompileerd: de cloud heeft geen engine.
+- **Hierna:** volledige build en testrun op de desktop (de laptop is offline), review, resultaat in de spec, PR.
+
+## 23 dec 2026 – de montagenaad gebouwd en getest op de desktop
+
+- Branch `claude/montage-naad-desktop`, vertrokken van `claude/project-thread-hhnqx8` (`6fea922`). De volledige build slaagde bij de eerste poging: de C++ uit de cloud had geen compileerfout, en clang-format wijzigde niets.
+- Vooraf nagekeken in `AnimInstance.cpp` van UE 5.9: `Montage_Play` met `Duration` geeft precies nul als de montage niet start, en anders de lengte gedeeld door de afspeelsnelheid maal `RateScale`. De helper is niet aangepast.
+- `RobotRoguelite.Combat.MontagePlayback`: 4 van 4 groen. `RobotRoguelite.UAFProef.Attack.RealTurnAttackPerSector`: groen, met dezelfde cijfers als op de Animation Blueprint (21 slagen, elk één treffer, warp hoogstens 20,5 graden, snelste frame 497 graden per seconde). Hele suite: 251 groen, tegen 246 voor de wijziging.
+- Review door `ue-qa-reviewer`: akkoord na kleine punten, geen bevinding in de code, eigen run 251 groen. Verwerkt in de tests: `SameMontageTwice` wacht nu op de blend-in van de nieuwe beurt (daarmee laat de engine de oude uitfaden), `PlaysStopsAndReports` bewijst dat `Stop` laat uitfaden, en `DurationAndFailedStart` test ook een montage zonder geldig slot. Het commentaar bij `Duration` noemt nu `Duration > 0` naast `FMath::IsFinite`.
+- Eindrun na de reviewpunten, volledige build en de hele suite: `Geslaagd: 251, met waarschuwingen: 0, mislukt: 0, niet gedraaid: 0, duur: 21.20 s`.
+- Niet gedaan: een PR openen en mergen (dat doet de cloudthread), en de vault (geen vault op de desktop; `vault-updates/2026-12-23-uaf-regels-en-montagenaad.md` is aangevuld). De wijziging van Jonas in `RobotRoguelite.uproject` staat nog in de werkmap en is niet gecommit.
+- **Hierna:** de cloudthread opent de PR vanaf `claude/montage-naad-desktop`.
+
+## 23 dec 2026 – de montagenaad naar een PR (cloudthread)
+
+- De branch van de desktop (`claude/montage-naad-desktop`, `e316776`) is overgenomen in `claude/project-thread-hhnqx8`, en `main` (`262ac94`) is erin gemerged. Twee conflicten, allebei in documentatie: in de projectomschrijving houdt de UAF-regel de verwijzing naar de referentie en komt de regel over eigen animaties uit `main`; in dit bestand staan de ingangen van beide kanten onder elkaar.
+- `main` kreeg sinds `83619ec` alleen documentatie en een skill: geen bestand in `Source/`, `Content/` of `Config/`. De testrun van de desktop (251 groen) geldt dus ook voor de gemergde branch; er is niet opnieuw gebouwd.
+- De PR vertrekt van `claude/project-thread-hhnqx8`.
+- **Hierna:** Jonas kijkt de PR na en merget. `vault-updates/2026-12-23-uaf-regels-en-montagenaad.md` wacht op de laptop.

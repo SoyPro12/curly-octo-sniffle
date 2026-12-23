@@ -164,3 +164,5 @@ Wat hieruit volgt:
 ## Beslissing
 
 Jonas heeft op 15 dec 2026 beslist: we stappen nu nog niet over, later wel. De combat groeit dus verder op de Animation Blueprint, het proefpersonage en zijn tests lopen mee, en de overstap komt later. Het moment ligt nog niet vast. De tweede proef bij fase 7 is het voorbereidende werk: wat ontbreekt (voet-IK, springen en vallen, overslaan buiten beeld) moet er zijn voor het personage overstapt.
+
+Op 23 dec 2026 legde Jonas de combatcode naast zes regels voor freeflow combat op UAF: [`../referenties/uaf-regels-combatcode.md`](../referenties/uaf-regels-combatcode.md). De code volgt er vijf. Twee aanpassingen zijn die dag gebouwd (montages via één helper en de ontbrekende UAF-test, zie [`montage-naad.md`](montage-naad.md)); de derde, de invoer van de beweging aanleveren vanuit de gamecode, hoort bij de voorbereiding van de tweede proef.

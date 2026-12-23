@@ -1,10 +1,9 @@
 #include "Combat/RRCombatNotifies.h"
 
-#include "Animation/ActiveMontageInstanceScope.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
-#include "Animation/AnimNotifyQueue.h"
 #include "Combat/RRCombatComponent.h"
+#include "Combat/RRMontagePlayback.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
 
@@ -15,16 +14,6 @@ namespace
 	{
 		const AActor* Owner = MeshComp ? MeshComp->GetOwner() : nullptr;
 		return Owner ? Owner->FindComponentByClass<URRCombatComponent>() : nullptr;
-	}
-
-	/**
-	 * De montage-instantie die de notify afvuurt. FAnimMontageInstance::HandleEvents geeft ze als context mee aan elke
-	 * notify uit een montage, zodat twee keer dezelfde montage na elkaar te onderscheiden is. INDEX_NONE buiten een montage.
-	 */
-	int32 GetMontageInstanceID(const FAnimNotifyEventReference& EventReference)
-	{
-		const UE::Anim::FAnimNotifyMontageInstanceContext* Context = EventReference.GetContextData<UE::Anim::FAnimNotifyMontageInstanceContext>();
-		return Context ? Context->MontageInstanceID : INDEX_NONE;
 	}
 }
 
@@ -50,7 +39,7 @@ void URRAnimNotifyState_ComboWindow::NotifyBegin(USkeletalMeshComponent* MeshCom
 
 	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
 	{
-		Combat->OpenComboWindow(GetMontageInstanceID(EventReference));
+		Combat->OpenComboWindow(RRMontagePlayback::GetPlaybackId(EventReference));
 	}
 }
 
@@ -60,16 +49,16 @@ void URRAnimNotifyState_ComboWindow::NotifyEnd(USkeletalMeshComponent* MeshComp,
 
 	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
 	{
-		Combat->CloseComboWindow(GetMontageInstanceID(EventReference));
+		Combat->CloseComboWindow(RRMontagePlayback::GetPlaybackId(EventReference));
 	}
 }
 
 void URRAnimNotifyState_ComboWindow::BranchingPointNotifyBegin(FBranchingPointNotifyPayload& BranchingPointPayload)
 {
-	// Niet via Super: die roept NotifyBegin aan met een lege event reference, zonder montage-instantie.
+	// Niet via Super: die roept NotifyBegin aan met een lege event reference, zonder afspeelbeurt.
 	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
 	{
-		Combat->OpenComboWindow(BranchingPointPayload.MontageInstanceID);
+		Combat->OpenComboWindow(RRMontagePlayback::GetPlaybackId(BranchingPointPayload));
 	}
 }
 
@@ -77,7 +66,7 @@ void URRAnimNotifyState_ComboWindow::BranchingPointNotifyEnd(FBranchingPointNoti
 {
 	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
 	{
-		Combat->CloseComboWindow(BranchingPointPayload.MontageInstanceID);
+		Combat->CloseComboWindow(RRMontagePlayback::GetPlaybackId(BranchingPointPayload));
 	}
 }
 
@@ -109,7 +98,7 @@ void URRAnimNotifyState_HitWindow::NotifyBegin(USkeletalMeshComponent* MeshComp,
 
 	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
 	{
-		Combat->OpenHitWindow(GetMontageInstanceID(EventReference), SocketName, Radius);
+		Combat->OpenHitWindow(RRMontagePlayback::GetPlaybackId(EventReference), SocketName, Radius);
 	}
 }
 
@@ -119,7 +108,7 @@ void URRAnimNotifyState_HitWindow::NotifyTick(USkeletalMeshComponent* MeshComp, 
 
 	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
 	{
-		Combat->UpdateHitWindow(GetMontageInstanceID(EventReference), SocketName);
+		Combat->UpdateHitWindow(RRMontagePlayback::GetPlaybackId(EventReference), SocketName);
 	}
 }
 
@@ -129,16 +118,16 @@ void URRAnimNotifyState_HitWindow::NotifyEnd(USkeletalMeshComponent* MeshComp, U
 
 	if (URRCombatComponent* Combat = FindCombatComponent(MeshComp))
 	{
-		Combat->CloseHitWindow(GetMontageInstanceID(EventReference), SocketName);
+		Combat->CloseHitWindow(RRMontagePlayback::GetPlaybackId(EventReference), SocketName);
 	}
 }
 
 void URRAnimNotifyState_HitWindow::BranchingPointNotifyBegin(FBranchingPointNotifyPayload& BranchingPointPayload)
 {
-	// Niet via Super: die roept NotifyBegin aan met een lege event reference, zonder montage-instantie.
+	// Niet via Super: die roept NotifyBegin aan met een lege event reference, zonder afspeelbeurt.
 	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
 	{
-		Combat->OpenHitWindow(BranchingPointPayload.MontageInstanceID, SocketName, Radius);
+		Combat->OpenHitWindow(RRMontagePlayback::GetPlaybackId(BranchingPointPayload), SocketName, Radius);
 	}
 }
 
@@ -146,7 +135,7 @@ void URRAnimNotifyState_HitWindow::BranchingPointNotifyTick(FBranchingPointNotif
 {
 	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
 	{
-		Combat->UpdateHitWindow(BranchingPointPayload.MontageInstanceID, SocketName);
+		Combat->UpdateHitWindow(RRMontagePlayback::GetPlaybackId(BranchingPointPayload), SocketName);
 	}
 }
 
@@ -154,7 +143,7 @@ void URRAnimNotifyState_HitWindow::BranchingPointNotifyEnd(FBranchingPointNotify
 {
 	if (URRCombatComponent* Combat = FindCombatComponent(BranchingPointPayload.SkelMeshComponent))
 	{
-		Combat->CloseHitWindow(BranchingPointPayload.MontageInstanceID, SocketName);
+		Combat->CloseHitWindow(RRMontagePlayback::GetPlaybackId(BranchingPointPayload), SocketName);
 	}
 }
 

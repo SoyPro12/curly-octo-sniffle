@@ -7,14 +7,15 @@
 #include "RRCombatComponent.generated.h"
 
 class ACharacter;
-class UAnimInstance;
 class UAnimMontage;
 class IRRCombatTarget;
 class UMotionWarpingComponent;
+class USkeletalMeshComponent;
 class URRCombatComponent;
 class URRHealthComponent;
 class URRMoveset;
 struct FRRHitInfo;
+struct FRRMontagePlayback;
 enum class EVisibilityBasedAnimTickOption : uint8;
 
 /** Toestand van een personage in combat. De toestand bepaalt welke acties mogen starten. */
@@ -203,24 +204,24 @@ public:
 	FVector GetAttackDirection() const;
 
 	/**
-	 * Door URRAnimNotifyState_ComboWindow: het combovenster van de montage-instantie MontageInstanceID opent of sluit.
-	 * Telt alleen voor de montage-instantie van de lopende aanval. Bij het openen start een verse druk uit de buffer de volgende stap.
+	 * Door URRAnimNotifyState_ComboWindow: het combovenster van de afspeelbeurt PlaybackId (zie RRMontagePlayback) opent of sluit.
+	 * Telt alleen voor de afspeelbeurt van de lopende aanval. Bij het openen start een verse druk uit de buffer de volgende stap.
 	 */
-	void OpenComboWindow(int32 MontageInstanceID);
-	void CloseComboWindow(int32 MontageInstanceID);
+	void OpenComboWindow(int32 PlaybackId);
+	void CloseComboWindow(int32 PlaybackId);
 
 	/**
-	 * Door URRAnimNotifyState_HitWindow: het raakvenster van de montage-instantie MontageInstanceID voor bot of socket
-	 * SocketName opent, volgt het bot, of sluit. Telt alleen voor de montage-instantie van de lopende aanval of counter.
+	 * Door URRAnimNotifyState_HitWindow: het raakvenster van de afspeelbeurt PlaybackId voor bot of socket
+	 * SocketName opent, volgt het bot, of sluit. Telt alleen voor de afspeelbeurt van de lopende aanval of counter.
 	 * Openen onthoudt de plek van het bot. Elke update sweept een bol van Radius cm van de vorige plek naar de huidige en
 	 * geeft elk doelwit dat ze raakt één treffer per slag, met de schade van die aanval of counter.
 	 * Beperking: per bot is er één venster tegelijk. Twee overlappende raakvensters op hetzelfde bot in één montage delen
 	 * één ingang: het tweede neemt de straal over, en het einde van het eerste sluit ook het tweede. Vensters op
 	 * verschillende botten lopen wel naast elkaar.
 	 */
-	void OpenHitWindow(int32 MontageInstanceID, FName SocketName, float Radius);
-	void UpdateHitWindow(int32 MontageInstanceID, FName SocketName);
-	void CloseHitWindow(int32 MontageInstanceID, FName SocketName);
+	void OpenHitWindow(int32 PlaybackId, FName SocketName, float Radius);
+	void UpdateHitWindow(int32 PlaybackId, FName SocketName);
+	void CloseHitWindow(int32 PlaybackId, FName SocketName);
 
 	/** True als de lopende aanval of counter een open raakvenster heeft. */
 	bool IsHitWindowOpen() const { return !HitWindows.IsEmpty(); }
@@ -318,7 +319,7 @@ private:
 	/** Een open raakvenster: het bot dat het volgt en waar dat bot bij de vorige sweep was. */
 	struct FHitWindow
 	{
-		int32 MontageInstanceID = INDEX_NONE;
+		int32 PlaybackId = INDEX_NONE;
 		FName SocketName;
 		float Radius = 0.f;
 		FVector LastLocation = FVector::ZeroVector;
@@ -328,10 +329,10 @@ private:
 	bool IsStriking() const { return CombatState == ERRCombatState::Attacking || CombatState == ERRCombatState::Countering; }
 
 	/**
-	 * Maakt van Montage, die net begon te spelen, de lopende slag: haar instantie, schade, doelwit, warp en meldingen. De aanroeper
-	 * verhoogde AttackSerial voor hij ze startte, en zet daarna de toestand.
+	 * Maakt van Montage, die net begon te spelen als Playback, de lopende slag: haar afspeelbeurt, schade, doelwit, warp en
+	 * meldingen. De aanroeper verhoogde AttackSerial voor hij ze startte, en zet daarna de toestand.
 	 */
-	void BeginStrike(UAnimInstance& AnimInstance, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance);
+	void BeginStrike(const FRRMontagePlayback& Playback, UAnimMontage& Montage, float Damage, AActor* Target, float StandOffDistance);
 
 	/** Breekt de lopende slag af en laat haar montage uitfaden, zonder de toestand te wijzigen. Haar meldingen tellen niet meer. */
 	void AbortStrike();
@@ -375,8 +376,8 @@ private:
 	/** Zet het warp target voor de slag op StandOffDistance van het doelwit, of haalt het weg als er geen doelwit is. */
 	void UpdateWarpTarget(const AActor* Target, float StandOffDistance);
 
-	/** True als de montage-instantie van de lopende slag nog speelt en niet uitfaadt. */
-	bool IsAttackMontagePlaying(const UAnimInstance& AnimInstance) const;
+	/** True als de afspeelbeurt van de lopende slag nog speelt en niet uitfaadt. */
+	bool IsAttackMontagePlaying() const;
 
 	/**
 	 * Komt binnen wanneer de montage van een aanval of counter begint uit te faden en nog eens wanneer ze helemaal gedaan is.
@@ -417,8 +418,8 @@ private:
 	UFUNCTION()
 	void HandleHealthDefeated(URRHealthComponent* HealthComponent, AActor* DefeatedBy);
 
-	/** De AnimInstance die de montages speelt. Null zolang ze er nog niet is, zoals de eerste frames op UAF. */
-	UAnimInstance* GetAnimInstance() const;
+	/** De mesh waarop de montages spelen, voor RRMontagePlayback. Null zonder eigenaar. */
+	USkeletalMeshComponent* GetMontageMesh() const;
 
 	/** Laat Montage uitfaden als ze nog speelt. */
 	void StopMontage(UAnimMontage* Montage) const;
@@ -476,8 +477,8 @@ private:
 	/** True terwijl HandleIncomingHit de levenspunten verlaagt. */
 	bool bApplyingHit = false;
 
-	/** Montage-instantie van de lopende aanval of counter. Vensters van een andere instantie, ook van dezelfde montage, tellen niet. */
-	int32 AttackMontageInstanceID = INDEX_NONE;
+	/** Afspeelbeurt van de lopende aanval of counter. Vensters van een andere beurt, ook van dezelfde montage, tellen niet. */
+	int32 AttackPlaybackId = INDEX_NONE;
 
 	/** Stap van de lopende of laatste aanval, of INDEX_NONE als er nog geen was. */
 	int32 ComboStep = INDEX_NONE;

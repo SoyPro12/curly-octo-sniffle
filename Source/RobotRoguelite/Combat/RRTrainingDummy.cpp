@@ -1,8 +1,8 @@
 #include "Combat/RRTrainingDummy.h"
 
-#include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/RRHealthComponent.h"
+#include "Combat/RRMontagePlayback.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -112,11 +112,7 @@ void ARRTrainingDummy::Recover()
 	}
 
 	// De nederlaagmontage houdt haar laatste houding vast; ze stopt pas hier, met haar eigen uitfaden.
-	UAnimInstance* AnimInstance = Mesh ? Mesh->GetAnimInstance() : nullptr;
-	if (AnimInstance && PlayingDefeatMontage)
-	{
-		AnimInstance->Montage_StopWithBlendOut(PlayingDefeatMontage->GetBlendOutArgs(), PlayingDefeatMontage);
-	}
+	RRMontagePlayback::Stop(Mesh, PlayingDefeatMontage);
 	PlayingDefeatMontage = nullptr;
 
 	UE_VLOG(this, LogRRCombat, Log, TEXT("Pop staat weer recht: levenspunten %.0f"), Health ? Health->GetHealth() : 0.f);
@@ -124,6 +120,5 @@ void ARRTrainingDummy::Recover()
 
 bool ARRTrainingDummy::PlayMontage(UAnimMontage* Montage)
 {
-	UAnimInstance* AnimInstance = Mesh ? Mesh->GetAnimInstance() : nullptr;
-	return AnimInstance && Montage && AnimInstance->Montage_Play(Montage) > 0.f;
+	return RRMontagePlayback::Play(Mesh, Montage).bStarted;
 }

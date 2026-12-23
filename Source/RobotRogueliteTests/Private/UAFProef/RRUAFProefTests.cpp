@@ -485,6 +485,12 @@ bool FRRUAFProefRealOpenerNotFromCloseTest::RunTest(const FString& Parameters)
 	return RealOpenerNotFromClose(*this, UAFCharacterClassPath);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealTurnAttackPerSectorTest, "RobotRoguelite.UAFProef.Attack.RealTurnAttackPerSector", RRUAFProefTestFlags)
+bool FRRUAFProefRealTurnAttackPerSectorTest::RunTest(const FString& Parameters)
+{
+	return RealTurnAttackPerSector(*this, UAFCharacterClassPath);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRRUAFProefRealStickPicksDummyTest, "RobotRoguelite.UAFProef.Attack.RealStickPicksDummy", RRUAFProefTestFlags)
 bool FRRUAFProefRealStickPicksDummyTest::RunTest(const FString& Parameters)
 {
