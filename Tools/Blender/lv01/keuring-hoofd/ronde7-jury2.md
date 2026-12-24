@@ -1,0 +1,25 @@
+# Hoofd LV 01, ronde 7 (Tripo-hoofd, tweede versie): jurylid 2
+
+Nieuw jurylid, zag geen eerdere ronde. Zelfde bladen als jurylid 1: het model in mat grijs (A) naast het kale portret (B). De buitencontour is per rij uit pixelwaarden bepaald ("gemeten"); de rest is afgelezen op een uitvergroting met maatstreepjes ("op het oog", ongeveer 4 px of 1 mm speling). Millimeters gaan uit van een hoofd van 230 mm hoog.
+
+1. Eerste indruk: **dezelfde man**. Schedel, profiel en plaatsing lees je meteen als hetzelfde hoofd. De ogen trekken wel richting "familie": het model staart met open ogen, het portret loert onder zware wenkbrauwen.
+2. Gelijkenis van de vorm: **7**. De grote vorm haalt een 9: schedelbreedte van voren binnen 0 tot 1,7 procent (485 px tegen 491), van oor tot oor 600 px tegen 603; in profiel voorhoofd en neusrug binnen 1 tot 4 px, achterhoofd binnen 1 tot 3 px, diepte op hoogte 0,853 tegen 0,857 (gemeten). De middelgrote vormen (oogleden, wenkbrauwrand, lippen, oren, hals) halen een 5 à 6.
+3. Grootste verschillen:
+   1. Wenkbrauwrand en oogleden. In profiel steekt het portret in de 6 mm vlak boven het oog 11 tot 13 px (3 tot 3,5 mm) verder naar voren; de onderrand van de boog zit bij het model ongeveer 6 mm te hoog (gemeten). Van voren ligt de plooi onder de wenkbrauw in het portret 4 mm lager en raakt ze de wimperrand; het model toont 14 px kaal bovenooglid. De oogopening links is 32 px tegen 26 (20 procent of 1,7 mm te ver open, gemeten), rechts gelijk. De iris is ongeveer 10 procent te groot. Van opzij is van de oogbol 10 bij 13 px te zien tegen 30 bij 25; het buitenste onderooglid met de traanzak steekt 3 tot 4 mm te ver naar voren. Opdracht: het onderste deel van de wenkbrauwboog 6 mm laten zakken en 3 mm naar voren, het bovenlid links eronder laten verdwijnen, de linkeropening een vijfde kleiner, de iris een tiende kleiner, het buitenste onderooglid 3 tot 4 mm terug.
+   2. Lippen en de overgang van lip naar kin. In profiel houdt de bovenlip 3 mm te vroeg op en ligt ze 3 mm te ver terug; de mondspleet is een inkeping van 20 px hoog tegen 8. Het volste punt van de onderlip ligt in het portret 5 px verder naar voren en 10 px lager. De kinplooi is 1,7 mm dieper en 10 px lager, met een harde trede van 15 px boven de kin. De onderkant van de kin ligt 2 mm hoger en is onderaan 3,5 mm te rond (alles gemeten). Van voren is de mond 184 px breed tegen 207: 11 procent smaller, en de afhangende mondhoeken van het portret ontbreken.
+   3. Hals en schouders. In profiel is de hals 380 px diep tegen 414 (9 procent of 10 mm te dun; bovengrens, het portret draagt daar een kabel en kleding). De keellijn helt achterover waar ze in het portret bijna verticaal staat. Van voren begint de schouderlijn 10 tot 11 mm hoger. De pezen en de holte van een magere oude hals ontbreken.
+   4. Kleiner: de onderkant van het neustussenschot zit 2 mm te hoog (gemeten), bovenrand en lel van het oor liggen in profiel elk 2,5 mm lager, de kruin is van voren 1 procent lager.
+4. Per onderdeel: schedel en voorhoofd 9, wenkbrauwboog 6, ogen en oogkassen 5, neus 7, mond en lippen 6, kaak en kin 7, oren 4, hals 5.
+   - Wenkbrauwboog: piek op de juiste plek, de onderste 6 mm van de overhang ontbreekt; de fronsknoop is een bobbel waar het portret twee verticale plooien met een dwarsplooi heeft.
+   - Kaak en kin: kaakcontour binnen 1 tot 4 procent; kin 2 mm te kort en onderaan te rond.
+   - Oren: plaats, hoogte en helling kloppen. De binnenvorm klopt niet: geen opgerolde rand, geen Y-vormige binnenplooi, de lel vast aan de wang.
+5. Wat aan het model zelf niet klopt:
+   - Oren van voren: het ene een platte plaat met een spitse punt bovenaan en een hap uit de omtrek, het andere een gladde lepel zonder rand. Ze lijken niet op elkaar. Van opzij een snee waar de lel aan de kaak vastzit, de binnenplooi één schuine streep.
+   - Ogen: het onderooglid is een vlakke richel van overal dezelfde dikte; in profiel zit de oogbol achter een spitse wig van lid en traanzak; de ogen staan wijd open onder een fronsende wenkbrauw, wat spieren in een echt gezicht niet tegelijk doen; het traanheuveltje ontbreekt bij één oog.
+   - Neus: geen neusgaten, alleen ondiepe kuiltjes; de vleugels zijn opgeplakte bolletjes met een scherpe ondersnijding.
+   - Mond: onder de onderlip een tweede, sikkelvormige lijn, als een dubbele lip; de onderlip glad en opgeblazen in een gezicht vol plooien; de bovenlip eindigt in een scherp, naar binnen gekruld randje.
+   - Wang (rechts in beeld, van voren): een messcherpe richel als een omgeslagen lap leer over de kaak, met een knik in de kaakomtrek eronder.
+   - Neus-lipplooien: rechte tentlijnen; het vlak tussen neus en mondhoeken is een gespannen driehoek in plaats van een bolling over de tanden.
+   - Onderkant van de kaak in profiel: een harde, ondersneden trede van de kaakhoek tot bij de kin, de rand van een masker.
+   - Plooien: over de wangen een evenwijdig lijnenpatroon dat zich niets aantrekt van de vormen eronder; de voorhoofdsplooien zijn vier à vijf dikke touwen die bij de slapen abrupt ophouden.
+   - Hals: een gladde kolom onder een uitgemergeld gezicht.
