@@ -33,17 +33,20 @@ from mathutils.bvhtree import BVHTree
 # randen. vlek: hoeveel van het vlak roest (staal) of aanslag (messing, koper) draagt, met drie kleuren (rand, midden, kern),
 # de ruwheid en hoeveel metaal er doorheen schijnt. groen: aanslag in naden en rond bussen.
 IJZER = ((0.024, 0.0105, 0.005), (0.094, 0.041, 0.015), (0.230, 0.090, 0.021))
+# Ronde 3 van de keuring: "blank chroom, helgele messing, egaal oranje koper". Gemeten op het schouderbeeld lag ons koper
+# op (114, 57, 20) waar de sheet alles binnen een warm bruin houdt (rood : groen : blauw ongeveer 1 : 0,76 : 0,6). Koper
+# en messing zijn daarom minder verzadigd en ruwer, en staal, messing en koper hebben elk meer vlekken.
 SOORT = {
-    "staal_grijs": dict(donker=(0.042, 0.037, 0.031), licht=(0.185, 0.168, 0.147), metaal=1.0, ruw=0.28, blank=(0.42, 0.385, 0.335), sleet=0.75,
-                        vlek=0.20, vkleur=IJZER, vruw=0.60, vmetaal=0.30, groen=0.0),
+    "staal_grijs": dict(donker=(0.042, 0.037, 0.031), licht=(0.160, 0.140, 0.118), metaal=1.0, ruw=0.36, blank=(0.42, 0.385, 0.335), sleet=0.75,
+                        vlek=0.36, vkleur=IJZER, vruw=0.60, vmetaal=0.30, groen=0.0),
     "roest_staal": dict(donker=(0.032, 0.0225, 0.0145), licht=(0.130, 0.092, 0.060), metaal=0.92, ruw=0.47, blank=(0.40, 0.33, 0.255), sleet=0.85,
                         vlek=0.34, vkleur=IJZER, vruw=0.74, vmetaal=0.25, groen=0.0),
     "roest_zwaar": dict(donker=(0.034, 0.0160, 0.0075), licht=(0.098, 0.047, 0.0195), metaal=0.45, ruw=0.74, blank=(0.33, 0.235, 0.155), sleet=0.55,
                         vlek=0.82, vkleur=((0.030, 0.0135, 0.006), (0.104, 0.048, 0.0175), (0.215, 0.092, 0.026)), vruw=0.86, vmetaal=0.15, groen=0.0),
-    "messing_dof": dict(donker=(0.053, 0.0325, 0.0105), licht=(0.208, 0.127, 0.042), metaal=1.0, ruw=0.35, blank=(0.44, 0.295, 0.125), sleet=0.80,
-                        vlek=0.36, vkleur=((0.021, 0.0165, 0.006), (0.062, 0.045, 0.014), (0.052, 0.044, 0.019)), vruw=0.50, vmetaal=0.75, groen=0.45),
-    "koper_roest": dict(donker=(0.056, 0.0190, 0.0090), licht=(0.205, 0.072, 0.031), metaal=1.0, ruw=0.38, blank=(0.46, 0.205, 0.110), sleet=0.70,
-                        vlek=0.48, vkleur=((0.026, 0.0095, 0.005), (0.070, 0.025, 0.011), (0.036, 0.058, 0.041)), vruw=0.55, vmetaal=0.70, groen=0.70),
+    "messing_dof": dict(donker=(0.053, 0.0325, 0.0105), licht=(0.160, 0.105, 0.045), metaal=1.0, ruw=0.44, blank=(0.33, 0.235, 0.115), sleet=0.80,
+                        vlek=0.50, vkleur=((0.021, 0.0165, 0.006), (0.062, 0.045, 0.014), (0.052, 0.044, 0.019)), vruw=0.50, vmetaal=0.75, groen=0.45),
+    "koper_roest": dict(donker=(0.050, 0.0220, 0.0120), licht=(0.150, 0.068, 0.036), metaal=1.0, ruw=0.46, blank=(0.36, 0.190, 0.115), sleet=0.70,
+                        vlek=0.60, vkleur=((0.026, 0.0095, 0.005), (0.070, 0.025, 0.011), (0.036, 0.058, 0.041)), vruw=0.55, vmetaal=0.70, groen=0.70),
 }
 # Gemiddelde helderheid van het patroon dat de bouwers per soort maken (gemeten in ronde 1). Zet dat patroon rond 1; het telt
 # maar voor een kwart mee in licht en donker, dus een bouwer die ernaast zit verschuift het beeld nauwelijks.

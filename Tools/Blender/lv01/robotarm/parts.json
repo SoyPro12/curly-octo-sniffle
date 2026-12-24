@@ -6,7 +6,7 @@
  "axis": "X",
  "origin_height": 0.6,
  "tolerance": 0.002,
- "version": "v5 (24 dec 2026): na de blinde keuring van ronde 2 (review/keuring-ronde2-uitslag.md: sheet 7,5 en 8, onze 6,5 en 6). Bovenarm: de drie buizen zijn dikker (r 0.011, 0.0105 en 0.0095) zodat de bundel 46 mm breed is en de arm naar de pols versmalt; klem 0 is een grotere tweedelige klem die 8 graden scheef staat; het brugblok is 1 mm naar voren en 8 mm naar achteren gegroeid; een deuk, een opgelaste lap, een kromme stang en een ontbrekende bout. Onderarm: klem 3 is een dunne slangklem met wormschroef, 9 graden scheef; klem 2 is gehamerd; een stang is krom. Hand: een rugplaat met vensters en twee dwarsbanden over de middenhandstangen, een duimkap, dikkere kootjes (schacht r 0.0044) en gesloten vingertoppen. Lamp: emission_strength 1.0 (AgX maakt fel oranje bleek). Niet gewijzigd: alle gewrichten, klem 1 en klem 2 (maat en plaats), de kooi, de pols, de botten. v4 staat in review/parts-v4.json.",
+ "version": "v6 (24 dec 2026): silhouet eerst. Na drie rondes blinde keuring zonder winst (6 tegen 8) is de omtrek van de sheet gemeten (briefs/v6_silhouet.md) en met een grijs model gehaald (parts/90_blockout.py, review/silhouet-v6.md). Bovenarm: de kooi op een bol wordt een kast van dikke balken met een rechthoekig basisraam; de kraag wordt een binnenplaat; klem 0 vervalt; klem 1 wordt band 1, een strip die de bundel volgt; de lamp is groter (lens r 0.010). Onderarm: drie ongelijke buizen die toelopen; klem 2 en klem 3 worden band 2 en band 3 (strips met boutoren); polsklem A en B, polsstangen, polsas, polskegel vervallen en maken plaats voor polsring A. Hand: handblok, rugplaat, dwarsbanden en duimkap vervallen; polsring B met vier eerste vingerleden. Kabels hangen ver door. Niet gewijzigd: schouderkogel en kogelpan, de buizen A, B en C, vork, pen, naafschijf, tong, de kootjes en de duim. v5 staat in review/parts-v5.json.",
  "conventions": {
   "root_space": "De BOUWRUIMTE: Manny's rustpose met alleen de elleboog gestrekt, gezien vanuit de bovenarm. Oorsprong = middelpunt van het schoudergewricht (bot upperarm_r). +X loopt langs de arm naar de hand. Z is de scharnieras van de elleboog. -Y is de voorkant (de buigkant van de elleboog), +Y de achterkant (strekkant). -Z is de buitenkant (weg van het lichaam), +Z de binnenkant (naar de romp).",
   "angles": "kit.polar(a, r, deg): hoek 0 wijst naar +Z (binnen, naar de romp), 90 naar +Y (achter), 180 naar -Z (buiten), 270 naar -Y (voor).",
@@ -33,7 +33,7 @@
    ],
    "uitleg": "Richtingen van het lichaam in de bouwruimte. De romp ligt in de richting c vanaf het schoudergewricht; boven de schouder is 'omhoog'."
   },
-  "symmetry": "Geen: de arm is met opzet scheef en zelfgebouwd. Wat op welke hoek zit: in de bovenarm buis A buiten-voor, buis B achter, buis C voor-binnen en de dunne stangen op 250 en 290 (voor); in de onderarm de zijstangen op 45 en 135 en de dunne stangen op 215, 270 en 325; klemlippen op 90 (achter), het oor van klem 0 op 60; een kabelbus staat waar zijn item het zegt, lampplaat op 180 (buiten), naafschijf van de elleboog op 180 (buiten), moer van de elleboogpen op 0 (binnen). De voorkant (270) blijft bij de elleboog leeg: daar vouwt de arm dicht. Klem 0 en klem 3 staan scheef, in tegengestelde richting.",
+  "symmetry": "Geen: de arm is met opzet scheef en zelfgebouwd. Wat op welke hoek zit (v6): in de bovenarm buis A buiten-voor, buis B achter, buis C voor-binnen, de dunne stang en de koperen stang voor; in de onderarm buis 1 op de as, buis 2 achter-buiten, buis 3 binnen, de kromme stang voor; de boutoren van de banden achter (90) en buiten (180), nooit voor; de lampplaat buiten (180), de naafschijf van de elleboog buiten, de moer van de elleboogpen binnen. De voorkant (270) blijft bij de elleboog leeg: daar vouwt de arm dicht. Band 1, 2 en 3 staan elk een paar graden scheef, niet in dezelfde richting.",
   "botten": "Elk object hangt star aan precies één bot van Manny: zet ob['bone'] = '<botnaam>' (armkit.tag). Alleen een kabel die over een gewricht loopt krijgt ob['bones'] = 'bot_a,bot_b' (armkit.flex). Een object zonder bot is een fout.",
   "segmentruimte": "Voor de hand en de vingers: armkit.seg(bot) is de ruimte van één bot met de oorsprong in het gewricht, +X langs het bot naar het volgende gewricht, Z de scharnieras en +Y de palmkant (daarheen kromt de vinger). Bouw een kootje daarin en zet het met armkit.put(objs, bot) op zijn plaats."
  },
@@ -51,23 +51,22 @@
  },
  "stations": {
   "schouder": 0.0,
-  "kraag_boven": 0.05,
-  "kraag_onder": 0.066,
-  "klem0_boven": 0.1,
-  "klem0_onder": 0.112,
-  "klem1_boven": 0.196,
-  "klem1_onder": 0.222,
+  "kast_boven": -0.01,
+  "binnenplaat_boven": 0.05,
+  "binnenplaat_onder": 0.06,
+  "basisraam_boven": 0.088,
+  "basisraam_onder": 0.104,
+  "band1_boven": 0.202,
+  "band1_onder": 0.222,
   "vork_begin": 0.226,
   "elleboog": 0.2777,
   "onderarmbuis_begin": 0.31,
-  "klem2_boven": 0.333,
-  "klem2_onder": 0.363,
-  "klem3_boven": 0.415,
-  "klem3_onder": 0.427,
-  "polsklem_a_boven": 0.476,
-  "polsklem_a_onder": 0.496,
-  "polsklem_b_boven": 0.512,
-  "polsklem_b_onder": 0.532,
+  "band2_boven": 0.333,
+  "band2_onder": 0.365,
+  "band3_boven": 0.452,
+  "band3_onder": 0.478,
+  "polsring_a_boven": 0.512,
+  "polsring_a_onder": 0.532,
   "pols": 0.5502
  },
  "beweging": {
@@ -83,7 +82,8 @@
     90,
     125
    ],
-   "regel": "Buigkantregel: een punt van de bovenarm op afstand a boven de elleboog, of van de onderarm op afstand b eronder, mag aan de voorkant (-Y) hoogstens 0.52 x a (of b) voor de armas uitsteken (0.52 = tan(27.5 graden), de helft van de hoek die bij 125 graden buiging overblijft). Binnen 0.055 van de elleboog blijft de onderarm tussen Z -0.0215 en +0.0215 (tussen de vorkplaten) en de bovenarm daarbuiten (|Z| >= 0.0235), behalve de drie buizen van de bundel, die op X 0.236 stoppen, en het brugblok tot X 0.240; de onderarm blijft daar binnen 0.038 van de pen (de hoek van de tonghals ligt op 0.0378; nagerekend blijft ze bij 0 tot 125 graden minstens 5.5 mm van het brugblok). Marge bij 125 graden: 1.6 mm tussen de voorranden van klem 1 en klem 2. Daarom: geen klinknagel, bout of ander detail op de voorkant van een klem (hoek 240 tot 300)."
+   "regel": "Buigkantregel: een punt van de bovenarm op afstand a boven de elleboog, of van de onderarm op afstand b eronder, mag aan de voorkant (-Y) hoogstens 0.52 x a (of b) voor de armas uitsteken (0.52 = tan(27.5 graden), de helft van de hoek die bij 125 graden buiging overblijft). Binnen 0.055 van de elleboog blijft de onderarm tussen Z -0.0215 en +0.0215 (tussen de vorkplaten) en de bovenarm daarbuiten (|Z| >= 0.0235), behalve de drie buizen van de bundel, die op X 0.236 stoppen, en het brugblok tot X 0.240; de onderarm blijft daar binnen 0.038 van de pen (de hoek van de tonghals ligt op 0.0378; nagerekend blijft ze bij 0 tot 125 graden minstens 5.5 mm van het brugblok). Marge bij 125 graden: 1.6 mm tussen de voorranden van klem 1 en klem 2. Daarom: geen klinknagel, bout of ander detail op de voorkant van een klem (hoek 240 tot 300).",
+   "marge_v6": "Bij 125 graden: 4.1 mm tussen band 1 en band 2 (grijs model); bij 130 raken ze."
   },
   "schouder": {
    "draaipunt": [
@@ -109,7 +109,8 @@
     -0.6923,
     -0.0215,
     0.7213
-   ]
+   ],
+   "regel_v6": "De kast vervangt de kooi. Haar vorm is die van MATEN['kast'] in parts/90_blockout.py; daarop is tools/pose_check.py schoon (schouderraster 30 en 60 graden met draai -60, 0, 60). Krapste marges: 2.3 mm tot de kogel, 1.2 mm tot het grote tandwiel van de romp. De schillen uit 'regel' gelden nog voor de kogelpan en voor 10_schouderbasis; voor de kast beslist pose_check."
   },
   "pols": {
    "draaipunt": [
@@ -126,7 +127,8 @@
     "kantelen": 55,
     "rol": 60,
     "uitleg": "Kantelen is buigen, strekken of zijwaarts, in elke richting, gemeten in het handsegment; rol is draaien om de handas. Elke combinatie binnen die twee getallen is schoon."
-   }
+   },
+   "regel_v6": "Polsring A eindigt op X 0.532 (r 0.022), de kom op X 0.5465 (r 0.0155). Polsring B begint 0.012 voorbij het gewricht (r 0.022, midden y -0.004, z -0.002 in het handsegment). Op het grijze model: tools/pols_ruimte.py DOEL=55 PASS met 57.2 graden; 3.8 mm tussen de ringen en 2.2 mm tussen ring A en de duim bij 55 graden kantelen."
   },
   "vingers": {
    "krommen": "om +Z van de segmentruimte, naar +Y (de palmkant)",
@@ -1108,7 +1110,7 @@
    ]
   },
   "20_bovenarm": {
-   "what": "Wat aan de bovenarm vastzit (bot upperarm_r): de kogelpan, de kraag, de open kooi over de schouder met de lampplaat en het oranje lampje, een tandwiel binnen de kooi, een bundel van drie ongelijke buizen en twee dunne stangen, klem 0 en klem 1, en de vork van de elleboog met pen en naafschijf.",
+   "what": "Wat aan de bovenarm vastzit (bot upperarm_r): de kogelpan, de binnenplaat, de schouderkast van dikke balken met het basisraam, de lampplaat en het lampje, mechaniek binnen de kast, de bundel van drie ongelijke buizen met een dunne en een koperen stang, band 1, en de vork van de elleboog met pen en naafschijf.",
    "bone": "upperarm_r",
    "envelope": {
     "min": [
@@ -1141,158 +1143,129 @@
      "note": "Houdt de arm op de kogel. Blijft binnen r 0.055 van het gewricht. De kraag staat op de bodem van de pan (X 0.050)."
     },
     {
-     "id": "kraag",
-     "vorm": "dikke schijf om X, zonder middengat",
+     "id": "binnenplaat",
+     "vorm": "schijf om X, uit het midden",
      "x": [
       0.05,
-      0.066
+      0.06
      ],
-     "r": [
-      0.0,
-      0.043
+     "middelpunt_yz": [
+      0.006,
+      0.002
      ],
-     "bouten": {
-      "count": 7,
-      "op_r": 0.035,
-      "hoeken": "22.5 + 45k",
-      "vlak": "het ondervlak (X 0.066)",
-      "kop_r": 0.0035,
-      "kop_hoog": 0.003,
-      "ontbreekt": "de bout op hoek 247.5: een leeg gat r 0.0022 met een roeststreep naar beneden"
-     },
-     "note": "De zware band onder de kooi waar de bundel uit komt. v4: 16 mm dik in plaats van 12, en dicht in het midden. De stroken van de kooi staan op de buitenrand van het bovenvlak, de dunne stangen op het ondervlak.",
-     "gaten": "drie, voor buis A, B en C (maten bij die items); de buizen steken er 0.006 in, elk met een lasrups rond de voet (hoogstens 0.0015 hoog). Buis B komt tot 0.8 mm van de boutkoppen.",
-     "rand": "klinknagels op het cilindervlak (koppen tot r 0.0445), een las en een deuk; niet glad gedraaid"
+     "r": 0.03,
+     "gaten": "drie, voor buis A, B en C; de buizen steken er 0.005 in, elk met een lasrups rond de voet",
+     "stroken": "twee platte stroken (0.010 breed, 0.004 dik) van de rand van de plaat naar het basisraam, met een bout aan elk eind",
+     "note": "v6, was de kraag (r 0.043). Staat op de bodem van de kogelpan en draagt de buizen. Ze zit binnen de kast en hoort niet in het silhouet te lezen."
     },
     {
-     "id": "kooi",
-     "vorm": "open kooi van platte, geklonken stroken op een bol om het gewricht",
-     "r": [
-      0.062,
-      0.069
+     "id": "basisraam",
+     "vorm": "rechthoekig raam met afgeronde hoeken om de bundel",
+     "x": [
+      0.088,
+      0.104
      ],
-     "klinknagels_tot_r": 0.071,
-     "kap": {
-      "as_k": [
-       0.6923,
-       0.0215,
-       -0.7213
-      ],
-      "halve_hoek": 72
+     "y": [
+      -0.031,
+      0.04
+     ],
+     "z": [
+      -0.031,
+      0.0315
+     ],
+     "dik": 0.0045,
+     "opbouw": "vier platte balken (16 breed langs X, 4.5 dik) die op de hoeken over elkaar liggen, elk hoekpunt met een bout met ring; één hoek is hersteld met een hoekplaatje en twee klinknagels. Binnen het raam drie zadels of wiggen tegen buis A, B en C, zodat de bundel zichtbaar geklemd zit. Eén balk is iets langer en steekt 0.004 voorbij de hoek.",
+     "bus_B_eind": "zie het item bus_B_eind",
+     "note": "v6, nieuw: het onderste raam van de kast, waar de buizen doorheen steken. Vervangt klem 0 en het silhouet van de kraag. Het raam is hoekig; rond is fout."
+    },
+    {
+     "id": "kast",
+     "vorm": "open kast van dikke, geklonken balken over de buitenkant van de schouder",
+     "balk": {
+      "breed": 0.014,
+      "dik": 0.004,
+      "randen": "ongelijk: gehamerd, een hap eruit, een hoek omgeslagen"
      },
-     "stroken": {
-      "count": 5,
-      "breed": [
-       0.018,
-       0.012,
-       0.016,
-       0.012,
-       0.015
-      ],
-      "dik": 0.005,
-      "beginnen_op_de_kraag_bij_hoeken": [
-       92,
-       134,
-       180,
-       222,
-       268
-      ],
-      "voet": "op de buitenrand van het bovenvlak van de kraag (X 0.050), asstraal 0.036 tot 0.043, met een omgezette lip en een bout; de voet van strook 92 blijft binnen hoek 80 tot 103 (bus_B_eind staat op 104.7 tot 115.3)",
-      "einde": "onder de lampplaat, 0.004 binnen haar rand, met een klinknagel door plaat en strook; een vulplaatje of een omgebogen eind sluit de 1 tot 2 mm tussen strook en plaat",
-      "knik": "de stroken 92 en 268 knikken naar buiten via een tussenpunt rond [0.001, +0.0555, -0.035] en [0.001, -0.0555, -0.035]; de stroken 134 en 222 mogen tot 0.010 smal"
-     },
-     "banden": {
-      "count": 1,
-      "breed": 0.01,
-      "schil_r": [
-       0.063,
-       0.069
-      ],
-      "op_graden_van_de_plaatas": 36,
-      "loopt": "van de eerste tot de laatste strook, aan de kant van de kraag, niet verder",
-      "klinknagel": "op elke kruising, tot r 0.071"
-     },
-     "openingen": "de buitenste openingen (92 tot 134 en 222 tot 268) zijn halverwege minstens 0.016, de binnenste minstens 0.009; daar kijk je op de kogel, de tandwielen van de romp en het kooimechaniek",
-     "note": "v4: groter en opener dan v3 (schil r 0.054 tot 0.060, zes stroken, twee banden). Vijf stroken van ongelijke breedte staan op de buitenrand van de kraag (r 0.062 tot 0.066 van het gewricht), lopen over de buitenkant van de schouder en eindigen onder de lampplaat. Eén dwarsband. Geen metaal van de kooi buiten 72 graden van k: de kant van de romp en de bovenkant bij de hals blijven vrij. Een strook mag een deuk, een las of een vervangen stuk hebben; geen twee gelijk."
+     "zijvlakken_y": [
+      -0.0405,
+      0.0405
+     ],
+     "bovenrand_x": -0.01,
+     "bovenste_0.028_versmald_tot": 0.009,
+     "balken": "Vanaf elke hoek van het basisraam een staander naar boven (naar -X) tot X -0.010, de twee buitenste (Z min) recht, de twee binnenste (Z plus) schuin: van het raam naar een knik op X 0.048, Z 0.019, en terug naar de buitenrand op X 0.024, Z -0.030. Boven X 0.045 komt niets van de kast verder naar binnen (Z plus) dan die knik. Twee dwarsbalken aan voor- en achterkant (één op X 0.018), en een bovenbalk over de kogel. Waar twee balken kruisen: de ene over de andere, met een bout of klinknagel met ring. Maten en punten: MATEN['kast'] in parts/90_blockout.py.",
+     "herstel": "één staander is vervangen door een stuk hoekijzer met gaten; één kruising is met ijzerdraad vastgezet",
+     "marges": "gemeten op het grijze model: 2.3 mm tot de kogel (middenbalk), 1.2 mm tot het grote tandwiel van de romp bij 60 graden zwaaien met 60 draaien. Klinknagels en boutkoppen gaan daarvan af: zet er aan de binnenkant (Z plus) en boven X 0.030 geen.",
+     "note": "v6, vervangt de kooi van dunne stroken op een bol. De sheet toont een hoekige kast van zware balken (12 tot 15 breed, 4 tot 5 dik) met mechaniek ertussen. Ze begint boven het gewricht en eindigt in het basisraam."
     },
     {
      "id": "lampplaat",
-     "vorm": "vlakke plaat met afgeronde hoeken, rakend aan de schil",
+     "vorm": "vlakke plaat met afgeronde hoeken op de buitenkant van de kast, hellend",
+     "x": [
+      0.024,
+      0.096
+     ],
+     "y": [
+      -0.03,
+      0.03
+     ],
+     "dik": 0.0045,
+     "buitenvlak_z": "-0.0425 op X 0.024, -0.0355 op X 0.096",
      "richting": [
-      0.0872,
+      0.0968,
       0.0,
-      -0.9962
+      -0.9953
      ],
      "middelpunt_buitenvlak": [
-      0.0062,
+      0.06,
       0.0,
-      -0.0707
+      -0.039
      ],
-     "lang_langs_de_arm": 0.05,
-     "breed_langs_y": 0.04,
-     "dik": 0.005,
-     "hoek_r": 0.006,
      "klinknagels": {
-      "count": 6,
-      "kop_r": 0.0025,
-      "kop_hoog": 0.0015,
-      "waar": "langs de rand, op de strookeinden; ongelijk verdeeld"
+      "count": 8,
+      "kop_r": 0.003,
+      "kop_hoog": 0.002,
+      "waar": "langs de rand, ongelijk verdeeld; twee met een ring"
      },
-     "tot_r_van_het_gewricht": 0.079,
-     "note": "v4, vervangt de kroonplaat. Het buitenvlak raakt in het midden de bol r 0.071 om het gewricht; de hoeken komen tot r 0.078. Blijft binnen 62 graden van k. De vijf stroken eindigen eronder. Een tweede, kleiner gat met een blind dopje en een opgelaste strip maken haar scheef en zelfgemaakt."
+     "extra": "een tweede, kleiner gat met een blind dopje boven de lamp, een opgelaste strip langs één rand, en een hoek die 0.002 opkrult",
+     "note": "v6: groter en lager dan in v5, en ze helt omdat de kogel (r 0.034) eronder moet passen."
     },
     {
      "id": "lamp",
-     "vorm": "kleine ronde lamp, verzonken in de lampplaat",
+     "vorm": "ronde lamp, verzonken in een dikke geboute rand",
      "middelpunt": [
-      0.0062,
-      0.0,
-      -0.0707
+      0.062,
+      -0.004,
+      -0.0388
      ],
      "richting": [
-      0.0872,
+      0.0968,
       0.0,
-      -0.9962
+      -0.9953
      ],
-     "ring_r": 0.0095,
-     "ring_hoog": 0.002,
-     "lens_r": 0.0062,
-     "lens_top_boven_de_plaat": 0.003,
-     "tot_r_van_het_gewricht": 0.0745,
-     "note": "Half zo groot als v3 en verzonken: een geklonken ring van 2 mm hoog op de plaat, de lens steekt hoogstens 1 mm boven de ring uit. Vuil, bijna zwart glas met een amberkleurige gloed (lamp_oranje, emission_strength 1.0; kern 45 procent, rand 20). Sterker wordt de kleur onder AgX bleek roze. Zet ob['keep_material'] = True op de lens."
+     "rand_r": 0.015,
+     "rand_hoog": 0.004,
+     "rand_bouten": {
+      "count": 5,
+      "kop_r": 0.0022,
+      "ontbreekt": 1
+     },
+     "lens_r": 0.01,
+     "lens_verzonken": 0.003,
+     "glas": "bol, 0.002 hoog in het midden",
+     "note": "v6: lens r 0.010 (v5: 0.0062). Vuil, bijna zwart glas met een amberkleurige gloed (lamp_oranje, emission_strength 1.0; kern 45 procent, rand 20: sterker wordt de kleur onder AgX bleek roze). Zet ob['keep_material'] = True op de lens."
     },
     {
-     "id": "kooimechaniek",
-     "vorm": "tandwiel op een beugel, binnen de kooi",
-     "schil_r": [
-      0.053,
-      0.061
-     ],
-     "binnen_graden_van_k": 55,
-     "tandwiel": {
-      "tanden": 14,
-      "r_tand": 0.012,
-      "r_voet": 0.01,
-      "dik": 0.004,
-      "as": "radiaal: wijst van het gewricht weg",
-      "richting": [
-       0.5,
-       0.45,
-       -0.74
-      ],
-      "schijf_op_r_van_het_gewricht": [
-       0.055,
-       0.059
-      ]
-     },
-     "beugel": "platte strip 0.008 breed en 0.003 dik, van het bovenvlak van de kraag (X 0.050, asstraal 0.024 tot 0.034, hoek 150) naar de naaf van het tandwiel, met een asje r 0.002",
-     "note": "v4, nieuw: het mechaniek dat je door de openingen van de kooi ziet (tussen de stroken 134 en 180). Blijft in de schil r 0.053 tot 0.061: binnen r 0.050 is van de romp, vanaf r 0.062 van de kooi. Draait niet echt; het hangt star aan de bovenarm."
+     "id": "kastmechaniek",
+     "vorm": "tandwielen en hefbomen binnen de kast",
+     "inhoud": "een tandwiel (14 tanden, r 0.012, 0.004 dik) op een beugel aan de binnenplaat, een tweede kleiner (9 tanden, r 0.008) dat erin grijpt, en twee hefbomen (platte strips 0.007 breed met een oog aan elk eind) van de binnenplaat naar een staander",
+     "waar": "tussen de staanders aan de voor- en achterkant, X 0.020 tot 0.085, buiten r 0.040 van het gewricht en binnen de balken van de kast",
+     "note": "v6: wat je door de openingen ziet. De sheet toont daar ringen, tandwielen en schakels. Het hoeft niet te werken, het moet vastzitten."
     },
     {
      "id": "buis_A",
      "vorm": "buis evenwijdig aan X",
      "x": [
-      0.06,
+      0.055,
       0.236
      ],
      "r": 0.011,
@@ -1308,7 +1281,7 @@
       "r": 0.0126,
       "randen": 2
      },
-     "note": "v5: dikker (was r 0.009). Buiten, vooraan in de bundel: grijs staal met lasnaad, putjes, een schuurplek en een deuk van 1.5 mm op de buitenkant. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.017: op X 0.236 mag -0.0217 (buigkantregel), in de boring van klem 1 blijft 1.4 mm. Gebouwd: de spleet tussen A en B is 3.5 mm, maar recht langs Z staat buis C erachter; je kijkt er alleen schuin doorheen.",
+     "note": "v5: dikker (was r 0.009). Buiten, vooraan in de bundel: grijs staal met lasnaad, putjes, een schuurplek en een deuk van 1.5 mm op de buitenkant. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.017: op X 0.236 mag -0.0217 (buigkantregel), in de boring van klem 1 blijft 1.4 mm. Gebouwd: de spleet tussen A en B is 3.5 mm, maar recht langs Z staat buis C erachter; je kijkt er alleen schuin doorheen. v6: de buis begint in de binnenplaat (X 0.055) en loopt van het basisraam tot band 1 zonder iets eromheen.",
      "deuk": {
       "x": 0.17,
       "kant": "buiten (-Z)",
@@ -1320,7 +1293,7 @@
      "id": "buis_B",
      "vorm": "buis evenwijdig aan X",
      "x": [
-      0.06,
+      0.055,
       0.236
      ],
      "r": 0.0105,
@@ -1335,7 +1308,7 @@
       ],
       "r": 0.012
      },
-     "note": "v5: dikker (was r 0.008). Buiten, achteraan: roestige buis met een messing huls en een opgelaste lap. Van buiten gezien (langs Z) blijft tussen A en B een spleet van 3.5 mm; 3.6 mm lucht tot buis A, 2 mm bij de huls van A. Achterste punt Y 0.0295.",
+     "note": "v5: dikker (was r 0.008). Buiten, achteraan: roestige buis met een messing huls en een opgelaste lap. Van buiten gezien (langs Z) blijft tussen A en B een spleet van 3.5 mm; 3.6 mm lucht tot buis A, 2 mm bij de huls van A. Achterste punt Y 0.0295. v6: de buis begint in de binnenplaat (X 0.055) en loopt van het basisraam tot band 1 zonder iets eromheen.",
      "lap": {
       "x": [
        0.0735,
@@ -1352,7 +1325,7 @@
      "id": "buis_C",
      "vorm": "cilinder met een dunnere stang eruit, evenwijdig aan X",
      "x": [
-      0.06,
+      0.055,
       0.236
      ],
      "r": 0.0095,
@@ -1369,128 +1342,89 @@
       ],
       "r": 0.011
      },
-     "note": "v5: dikker (was r 0.007, na de stap 0.0048). Binnen (naar de romp): een cilinder tot X 0.152 en daarna een dunnere, doffe stang tot in het brugblok, met een messing wartel op de overgang. 7.7 mm lucht tot A en 6.9 mm tot B."
+     "note": "v5: dikker (was r 0.007, na de stap 0.0048). Binnen (naar de romp): een cilinder tot X 0.152 en daarna een dunnere, doffe stang tot in het brugblok, met een messing wartel op de overgang. 7.7 mm lucht tot A en 6.9 mm tot B. v6: de buis begint in de binnenplaat (X 0.055) en loopt van het basisraam tot band 1 zonder iets eromheen."
     },
     {
-     "id": "dunne_stangen",
-     "count": 2,
+     "id": "dunne_stang",
      "vorm": "roestige stang evenwijdig aan X",
      "x": [
-      0.066,
-      0.196
+      0.06,
+      0.205
      ],
      "r": 0.003,
-     "as_op": [
-      {
-       "hoek": 250,
-       "r": 0.0253
-      },
-      {
-       "hoek": 290,
-       "r": 0.0253
-      }
+     "as_yz": [
+      -0.018,
+      0.0095
      ],
-     "spanner": {
-      "r": 0.005,
-      "lang": 0.02,
-      "x_midden": [
-       0.138,
-       0.16
-      ]
-     },
-     "note": "Aan de voorkant, van het ondervlak van de kraag (X 0.066) langs klem 0 tot op de wand van klem 1 (bovenvlak, X 0.196). v5: stang 250 is krom: een knik van 3 graden op X 0.120, 0.004 uit de lijn onder 45 graden (naar -Y en +Z), weg van buis A; zuiver naar voren komt het eind naast de wand van klem 1 (anders 3.8 mm lucht tot A, 1.8 mm bij de spanner). Bij klem 0 lopen ze door twee bulten in de band (zie klem_0)."
+     "knik": "3 graden op X 0.150"
     },
     {
-     "id": "klem_0",
-     "vorm": "tweedelige klem om de bundel, scheef",
+     "id": "koperen_stang",
+     "vorm": "koperen leiding langs de voorkant van de bundel",
      "x": [
-      0.099,
-      0.113
+      0.104,
+      0.202
      ],
-     "middelpunt_yz": [
-      0.007,
-      0.0005
+     "r": 0.0035,
+     "as_yz": [
+      -0.024,
+      -0.012
      ],
-     "r": [
-      0.028,
-      0.0325
-     ],
-     "scheef": {
-      "graden": 8,
-      "om": "een as evenwijdig aan Z door (0.106, 0, 0)",
-      "richting": "de voorkant (-Y) zakt 4.5 mm naar de elleboog, de achterkant komt omhoog"
-     },
-     "opbouw": "twee halve schalen van gebogen plaat, 14 mm breed, met aan elke naad twee flenzen (0.004 dik, tot r 0.041 van het klemmidden) die met een bout en een moer op elkaar getrokken zijn; de naden op hoek 80 en 215 om het klemmidden (op 200 snijden de flenzen bus_A_eind) (achter en buiten, niet voor). De spleet tussen de flenzen is ongelijk: 0.002 bij de ene naad, 0.004 bij de andere. Aan de voorkant is de band om de twee dunne stangen heen geklopt: twee bulten (binnenmaat r 0.0042 om elke stang, de band daar tot r 0.038 van het klemmidden), want de stangen liggen op r 0.032 van het klemmidden, precies in de wand.",
-     "zadels": "drie kleine blokjes tussen de band en de buizen A, B en C (0.9 tot 3.5 mm lucht zonder zadel)",
-     "klinknagels": {
-      "count": 3,
-      "hoeken": [
-       20,
-       150,
-       320
-      ],
-      "kop_r": 0.002,
-      "kop_hoog": 0.0015
-     },
-     "bus_A_eind": "zie het item bus_A_eind: op [0.106, 0.0, -0.0312], wijst naar -Z",
-     "note": "v5: een ander soort klem dan klem 1 en klem 3, groter omdat de bundel dikker is, en zichtbaar scheef. Punten op Y 0 (de bus van kabel A) blijven op hun plaats. Voorste punt bij de bulten ongeveer Y -0.031 op a = 0.166: toegestaan 0.086."
+     "note": "v6, nieuw: de sheet heeft aan de voorkant van de bundel een koperen stang; zonder was de bundel 8 tot 10 mm te smal. Van het basisraam naar band 1, met een wartel aan elk eind en een flauwe bocht (hoogstens 0.003 uit de lijn). Buigkantregel: op X 0.202 mag de voorkant tot Y -0.039."
     },
     {
-     "id": "klem_1",
-     "vorm": "klemring om X, uit het midden",
+     "id": "band_1",
+     "vorm": "strip die de omtrek van de bundel volgt, geen cirkel",
      "x": [
-      0.196,
+      0.202,
       0.222
      ],
-     "middelpunt_yz": [
-      0.008,
-      0.0
+     "dik": 0.004,
+     "vrij_van_de_bundel": 0.003,
+     "y": [
+      -0.0279,
+      0.0365
      ],
-     "r": [
-      0.029,
-      0.036
+     "z": [
+      -0.027,
+      0.03
      ],
+     "oren": {
+      "count": 2,
+      "steken_uit": 0.007,
+      "waar": "achter (Y plus) en buiten (Z min)",
+      "opbouw": "de twee einden van de strip omgezet tot oren met een spanbout en een moer; de spleet tussen de oren 0.003"
+     },
+     "zadels": "blokjes tussen strip en buizen waar meer dan 0.003 lucht is",
      "klinknagels": {
-      "count": 6,
-      "hoeken_om_het_ringmidden": [
-       30,
-       60,
-       120,
-       150,
-       210,
-       330
-      ],
-      "kop_r": 0.002,
-      "kop_hoog": 0.0015,
-      "regel": "geen klinknagel tussen hoek 240 en 300 (de voorkant): daar vouwt de arm dicht met 1.6 mm marge"
+      "count": 4
      },
-     "lip": {
-      "hoek": 90,
-      "tot_y": 0.052,
-      "z": [
-       -0.006,
-       0.006
-      ],
-      "opbouw": "twee oren van 0.005 dik met een spleet van 0.002 ertussen, over de hele breedte van de klem",
-      "bout": {
-       "count": 1,
-       "langs": "Z",
-       "op_y": 0.048,
-       "r": 0.0025,
-       "kop_r": 0.004,
-       "kop_hoog": 0.003
-      }
-     },
-     "bus_B_en_C": "twee kabelbussen r 0.005, 0.008 lang: B naar boven (-X) op het bovenvlak, op [0.196, 0.044, 0.006]; C naar beneden (+X) op het ondervlak, op [0.222, 0.040, 0.0]",
-     "note": "Een band om de bundel: de drie buizen staan vrij in de boring (r 0.029 om het middelpunt) en worden door de zadelplaat gehouden. De dunne stangen landen op het bovenvlak van de wand. Voorste punt op Y -0.028: mag volgens de buigkantregel op a = 0.0557 tot 0.0290, marge 1 mm. De lip met klembout zit achter. Maten, plaats en klinknagels ongewijzigd sinds v3: de marge bij 125 graden buiging hangt eraan. v5: de drie dikkere buizen passen in de boring (A 1.4 mm van de wand, B 5.5, C 2.9); de zadelplaat krijgt drie grotere gaten.",
-     "zadelplaat": {
-      "x": [
-       0.204,
-       0.21
-      ],
-      "vorm": "plaat in de boring met drie gaten voor de buizen, 0.006 dik",
-      "note": "houdt de drie buizen, die vrij in de boring staan"
-     }
+     "scheef": "4 graden om Z",
+     "bus_A_eind": "zie het item bus_A_eind",
+     "bus_B": "de bus van hoepel B staat op deze band, achter",
+     "note": "v6, was klem 1 (een ronde ring van 72 mm). Buigkantregel: 1.0 mm over op het grijze model; aan de voorkant dus geen oor, geen bout en geen klinknagel. Marge tot band 2 bij 125 graden: 4.1 mm."
+    },
+    {
+     "id": "bus_A_eind",
+     "vorm": "kabelbus r 0.005, 0.008 lang",
+     "op": [
+      0.207,
+      0.034,
+      -0.02
+     ],
+     "wijst_naar": "van de arm weg, schuin naar boven",
+     "note": "v6: hoepel A eindigt op band 1 (was klem 0)."
+    },
+    {
+     "id": "bus_A",
+     "vorm": "kabelbus r 0.005, 0.008 lang",
+     "op": [
+      -0.004,
+      0.022,
+      -0.043
+     ],
+     "wijst_naar": "-X en +Y",
+     "note": "v6, nieuw: hoepel A begint boven op de kast (was bus_SA op de romp) en hangt helemaal aan upperarm_r."
     },
     {
      "id": "vork",
@@ -1599,25 +1533,10 @@
      "note": "r is over de hoeken gemeten."
     },
     {
-     "id": "bus_A_eind",
-     "vorm": "kabelbus r 0.005, 0.008 lang",
-     "op": [
-      0.106,
-      0.0,
-      -0.0312
-     ],
-     "wijst_naar": [
-      0,
-      0,
-      -1
-     ],
-     "note": "Op de buitenkant van klem 0. Einde van schouderlus A. v5: 1.2 mm naar buiten, de klem is groter."
-    },
-    {
      "id": "bus_B_eind",
      "vorm": "kabelbus r 0.004, 0.008 lang",
      "op": [
-      0.056,
+      0.092,
       0.0404,
       -0.0147
      ],
@@ -1626,25 +1545,25 @@
       0.9397,
       -0.342
      ],
-     "note": "Op de buitenrand van de kraag, hoek 110, as radiaal. Einde van de bovenarmhoepel B."
+     "note": "Op de buitenrand van de kraag, hoek 110, as radiaal. Einde van de bovenarmhoepel B. v6: staat op het basisraam (was de kraag)."
     }
    ]
   },
   "30_onderarm": {
-   "what": "Wat aan de onderarm vastzit (bot lowerarm_r): de tong in de vork, een dunne draagbuis met twee zijstangen die naar de pols toelopen en drie dunne stangen, klem 2, de scheve klem 3, de twee polsklemmen met vier korte stangen ertussen, de polskegel en de kom van het polsgewricht.",
+   "what": "Wat aan de onderarm vastzit (bot lowerarm_r): de tong in de vork, drie ongelijke buizen die naar de pols toelopen, een kromme stang, band 2, band 3, een kleine herstelklem, polsring A en de kom van het polsgewricht.",
    "bone": "lowerarm_r",
    "envelope": {
     "min": [
      0.256,
-     -0.048,
-     -0.048
+     -0.05,
+     -0.058
     ],
     "max": [
      0.548,
-     0.054,
-     0.048
+     0.058,
+     0.058
     ],
-    "r_max": 0.054
+    "r_max": 0.058
    },
    "material": "staal_grijs voor de hoofdbuis; roest_staal voor tong, klemmen en kom; messing_dof voor de hulzen; roest_zwaar voor klinknagels en de dunne stang",
    "attaches_to": [
@@ -1686,258 +1605,145 @@
      "note": "Loopt over van de schijf in de draagbuis (r 0.0095): het blok is breder dan de buis, met een las eromheen. Binnen 0.055 van de elleboog blijft alles van de onderarm tussen Z -0.0215 en +0.0215. Maat op de gebouwde waarde gezet (24 dec; was 24 bij 24 mm vanaf X 0.290)."
     },
     {
-     "id": "hoofdbuis",
-     "vorm": "buis om X",
+     "id": "buis_1",
+     "vorm": "buis, de dikste",
+     "r": 0.0095,
+     "as": "van (X 0.310, Y 0, Z 0) over (0.452, -0.004, 0) naar (0.516, -0.0065, 0)",
+     "note": "De draagbuis: uit de tonghals tot in polsring A. Staal met een messing huls op X 0.39 tot 0.41 en een lasnaad."
+    },
+    {
+     "id": "buis_2",
+     "vorm": "buis die na band 3 als stang doorloopt",
+     "r": 0.008,
+     "as": "van (0.333, 0.029, -0.010) naar (0.478, 0.019, -0.0085); daarna een stang r 0.005 naar (0.516, 0.0115, -0.005)",
+     "note": "v6, was een zijstang van r 0.0055. Roestig; de overgang naar de stang is een verloopstuk met een moer."
+    },
+    {
+     "id": "buis_3",
+     "vorm": "buis die na band 3 als stang doorloopt",
+     "r": 0.006,
+     "as": "van (0.333, 0.006, 0.027) naar (0.478, 0.006, 0.019); daarna een stang r 0.0045 naar (0.516, 0.007, 0.011)",
+     "note": "v6. Koper of messing, met een wartel halverwege."
+    },
+    {
+     "id": "kromme_stang",
+     "vorm": "roestige stang",
+     "r": 0.003,
+     "punten": [
+      [
+       0.333,
+       -0.017,
+       -0.006
+      ],
+      [
+       0.39,
+       -0.024,
+       -0.009
+      ],
+      [
+       0.452,
+       -0.019,
+       -0.006
+      ]
+     ],
+     "note": "Buigkantregel: op X 0.390 mag de voorkant tot Y -0.058."
+    },
+    {
+     "id": "band_2",
+     "vorm": "strip die de omtrek van de bundel volgt, de grootste van de arm",
      "x": [
-      0.31,
+      0.333,
+      0.365
+     ],
+     "dik": 0.004,
+     "y": [
+      -0.0255,
+      0.05
+     ],
+     "z": [
+      -0.039,
+      0.04
+     ],
+     "oren": {
+      "count": 2,
+      "steken_uit": 0.006,
+      "waar": "achter (Y plus) en buiten (Z min)"
+     },
+     "steunen": "vier blokjes tussen band en buizen (MATEN['band_2']['steun'])",
+     "oppervlak": "gehamerd, ongelijk breed (0.030 tot 0.034), een overlapnaad met twee klinknagels, een hap uit de bovenrand",
+     "klinknagels": {
+      "count": 6
+     },
+     "scheef": "6 graden om Z",
+     "bus_F": "zie interfaces.kabelbussen",
+     "note": "v6, was klem 2 (rond, 72 mm). De sheet heeft hier haar grootste band (82 tot 90 mm). Buigkantregel: 3.3 mm over; aan de voorkant geen oor of bout."
+    },
+    {
+     "id": "band_3",
+     "vorm": "strip die de omtrek van de bundel volgt",
+     "x": [
+      0.452,
       0.478
      ],
-     "r": 0.0095,
-     "note": "De draagbuis. v4: r 0.0095 in plaats van 0.014, zodat er licht tussen de buis en de stangen valt. Begint op b = 0.032 onder de elleboog en eindigt in polsklem A.",
-     "mof": {
-      "x": [
-       0.384,
-       0.4
-      ],
-      "r": 0.0115,
-      "wikkeling": "ijzerdraad, strak gewonden, met een getwist eind"
+     "dik": 0.004,
+     "y": [
+      -0.0215,
+      0.0357
+     ],
+     "z": [
+      -0.0237,
+      0.0334
+     ],
+     "oren": {
+      "count": 1,
+      "steekt_uit": 0.005,
+      "waar": "buiten (Z min)"
      },
-     "eindwartel": {
-      "x": [
-       0.469,
-       0.476
-      ],
-      "r": 0.0136,
-      "note": "messing wartel met sluitring: zonder die hing de buis (r 0.0095) los in de boring van polsklem A (r 0.012)"
-     }
-    },
-    {
-     "id": "zijstangen",
-     "count": 2,
-     "vorm": "stang die naar de pols toeloopt",
-     "x": [
-      0.333,
-      0.49
-     ],
-     "r": 0.0055,
-     "messing_huls": {
-      "r": 0.008,
-      "x_op_45": [
-       0.366,
-       0.39
-      ],
-      "x_op_135": [
-       0.44,
-       0.458
-      ]
-     },
-     "note": "v4: dunner (was r 0.006) en niet meer evenwijdig: de as staat op X 0.333 op r 0.0235 van de armas en op X 0.490 op r 0.0190, op dezelfde hoek. Beginnen in de boring van klem 2 (0.3 mm van de wand, elk met een klemblokje) en eindigen in polsklem A. Bij klem 3 liggen ze tegen de binnenkant van de band.",
-     "hoeken": [
-      45,
-      135
-     ],
-     "as_r_van_tot": [
-      0.0235,
-      0.019
-     ]
-    },
-    {
-     "id": "dunne_stangen",
-     "count": 3,
-     "vorm": "roestige stang",
-     "x": [
-      0.363,
-      0.476
-     ],
-     "r": 0.003,
-     "as_op": [
-      {
-       "hoek": 270,
-       "as_r_van_tot": [
-        0.02,
-        0.02
-       ],
-       "extra": "halverwege een geknoopte reparatie met ijzerdraad"
-      },
-      {
-       "hoek": 215,
-       "as_r_van_tot": [
-        0.0215,
-        0.0175
-       ]
-      },
-      {
-       "hoek": 325,
-       "as_r_van_tot": [
-        0.0215,
-        0.0175
-       ],
-       "extra": "v5: krom: een knik van 3 graden op X 0.405, hoogstens 0.004 uit de lijn, naar buiten (weg van de armas)"
-      }
-     ],
-     "note": "v4: drie in plaats van één. Van de wand van klem 2 (ondervlak, X 0.363) tot in polsklem A. Bij klem 3 lopen ze 4 mm binnen de band door; een bruggetje van plaat houdt elk vast. De stangen 215 en 325 hangen bij klem 2 0.6 mm over de binnenrand van de wand; ze zijn daar gelast."
-    },
-    {
-     "id": "klem_2",
-     "vorm": "klemring om X, uit het midden",
-     "x": [
-      0.333,
-      0.363
-     ],
-     "middelpunt_yz": [
-      0.008,
-      0.0
-     ],
-     "r": [
-      0.0245,
-      0.036
-     ],
      "klinknagels": {
-      "count": 6,
-      "hoeken_om_het_ringmidden": [
-       30,
-       60,
-       120,
-       150,
-       210,
-       330
-      ],
-      "kop_r": 0.002,
-      "kop_hoog": 0.0015,
-      "regel": "geen klinknagel tussen hoek 240 en 300 (de voorkant): daar vouwt de arm dicht met 1.6 mm marge"
+      "count": 5
      },
-     "lip": {
-      "hoek": 90,
-      "tot_y": 0.052,
-      "z": [
-       -0.006,
-       0.006
-      ],
-      "opbouw": "twee oren van 0.005 dik met een spleet van 0.002 ertussen, over de hele breedte van de klem",
-      "bout": {
-       "count": 1,
-       "langs": "Z",
-       "op_y": 0.048,
-       "r": 0.0025,
-       "kop_r": 0.004,
-       "kop_hoog": 0.003
-      }
-     },
-     "bus_C_eind": "kabelbus r 0.005, 0.008 lang, op het bovenvlak, naar boven (-X), op [0.333, 0.040, 0.0]",
-     "bussen_D": "twee draadbusjes r 0.003, 0.006 lang, op het ondervlak (wijzen naar +X), op [0.363, 0.008 + 0.034 * sin(h), 0.034 * cos(h)] voor h = 200 en 340",
-     "note": "De twee zijstangen staan in de boring (r 0.0245 om het middelpunt), elk met een klemblokje; de draagbuis loopt er vrij doorheen. Voorste punt op Y -0.028 op b = 0.0553: toegestaan 0.0288, marge 0.8 mm. Maten, plaats en klinknagels ongewijzigd sinds v3. v4: bus F op het ondervlak.",
-     "bus_F": "kabelbus r 0.004, 0.008 lang, op het ondervlak (wijst naar +X), op [0.363, 0.0348, -0.0155] (hoek 120 om het ringmidden, r 0.031)",
-     "oppervlak": "v5: gehamerd. De buitenwand bestaat uit vlakjes van 6 tot 10 mm met 0.3 tot 0.6 mm hoogteverschil, en één rand is omgeslagen. De maten, de plaats en de klinknagels blijven die van v3: geen punt mag verder naar voren (-Y) dan nu."
+     "scheef": "5 graden om Y",
+     "oppervlak": "twee gaten, één met een bout, één leeg met een roeststreep",
+     "note": "v6: staat op 64 tot 73 procent van de onderarm, zoals op de sheet. Vervangt de slangklem (klem 3) en polsklem A als ring om de arm. In zij was het grijze model hier 11 mm te smal: de koperen leidingen hieronder vullen dat."
     },
     {
-     "id": "klem_3",
-     "vorm": "slangklem met wormschroef, scheef",
+     "id": "herstelklem",
+     "vorm": "slangklem met wormschroef om buis 1 en buis 2 samen",
      "x": [
-      0.4165,
-      0.4255
+      0.412,
+      0.421
      ],
-     "middelpunt_yz": [
-      0.0,
-      0.0
-     ],
-     "r": [
-      0.0265,
-      0.0283
-     ],
-     "scheef": {
-      "graden": 9,
-      "om": "een as evenwijdig aan Z door (0.421, 0, 0)",
-      "richting": "de voorkant (-Y) komt 4.4 mm naar de elleboog, de achterkant zakt naar de pols (andersom dan klem 0)"
-     },
-     "band": "dun bandstaal, 9 mm breed en 1.8 mm dik, met een rij dwarse sleufjes (0.0012 breed, om de 0.003) over een kwart van de omtrek naast het slot",
-     "slot": {
-      "hoek": 65,
-      "huis": "blokje 0.013 langs de omtrek, 0.010 breed, 0.007 hoog boven de band",
-      "schroef": "wormschroef langs de omtrek, zeskantkop r 0.0035 met een sleuf, steekt 0.005 uit het huis",
-      "staart": "het vrije eind van de band steekt 0.014 voorbij het huis en staat 0.003 van de band af"
-     },
-     "bruggetjes": "drie, van de band naar de dunne stangen",
-     "regel": "niets op de voorkant (hoek 240 tot 300) behalve de band zelf",
-     "note": "v5: een slangklem in plaats van de geklonken band van v4: een derde soort klem op de arm, dunner en duidelijk scheef. De zijstangen liggen tegen de binnenkant (as r 0.0210 + 0.0055 = 0.0265). Geen oor, geen klinknagels."
+     "note": "v6: de slangklem van v5, nu een kleine herstelling om twee buizen en geen ring om de arm. Slot, wormschroef en staart zoals in v5."
     },
     {
-     "id": "polsklem_A",
-     "vorm": "brede geklonken ring om X",
-     "x": [
-      0.476,
-      0.496
-     ],
-     "r": [
-      0.012,
-      0.033
-     ],
-     "klinknagels": 8,
-     "bussen_D_eind": "twee draadbusjes r 0.003, 0.006 lang, op het bovenvlak (X 0.476, wijzen naar -X), op hoek 200 en 340, r 0.031",
-     "uitsparingen": {
-      "count": 4,
-      "hoeken": [
-       0,
-       90,
-       180,
-       270
-      ],
-      "half_breed_graden": 12,
-      "r": [
-       0.025,
-       0.029
-      ]
-     },
-     "note": "De eerste van de twee brede polsringen uit het handdetail. De draagbuis, de zijstangen (op r 0.019) en de drie dunne stangen eindigen erin. Vier doorlopende uitsparingen; de rest van de schijf is dicht. Maten ongewijzigd sinds v3.",
-     "bus_F_eind": "kabelbus r 0.004, 0.008 lang, op het bovenvlak (X 0.476, wijst naar -X), op hoek 120, r 0.030: [0.476, 0.0260, -0.0150]. De bus (r 0.004) steekt 1 mm buiten de rand van de klem (r 0.034 tegen 0.033)."
-    },
-    {
-     "id": "polsstangen",
-     "count": 4,
-     "vorm": "korte stang evenwijdig aan X",
-     "x": [
-      0.496,
-      0.512
-     ],
-     "r": 0.003,
-     "as_op_r": 0.021,
-     "hoeken": "45 + 90k"
-    },
-    {
-     "id": "polsas",
-     "vorm": "as om X",
+     "id": "leidingen_boven_de_pols",
+     "vorm": "twee koperen leidingen met busjes",
      "x": [
       0.478,
-      0.534
+      0.512
      ],
-     "r": 0.011
+     "note": "v6, nieuw: op de sheet lopen tussen band 3 en de polsring koperen leidingen en busjes buiten de buizen; het grijze model was hier 16 tot 19 mm te smal (sheet 48 tot 54 breed). Twee leidingen r 0.003 op ongeveer 0.022 van de as, achter en buiten, elk met één of twee busjes r 0.0055, van band 3 naar polsring A. Controleer daarna tools/pols_ruimte.py."
     },
     {
-     "id": "polsklem_B",
+     "id": "polsring_A",
      "vorm": "brede geklonken ring om X",
      "x": [
       0.512,
-      0.522
-     ],
-     "r": [
-      0.011,
-      0.027
-     ],
-     "klinknagels": 6,
-     "bussen_E": "twee draadbusjes r 0.0025, 0.006 lang, liggend op de buitenwand (as op r 0.0292, van X 0.5135 tot 0.5195, wijzen naar +X), op hoek 270 en 134 (recht tegenover de busjes op het handblok)",
-     "klinknagels_r": 0.0024,
-     "klinknagels_hoek": "52 + 60k (tussen de twee busjes E door)",
-     "note": "v3: 10 mm breed in plaats van 20, zodat de duimsteun van de hand er bij 50 graden kantelen niet tegen komt. De busjes E liggen op de buitenwand en niet meer op het voorvlak."
-    },
-    {
-     "id": "polskegel",
-     "vorm": "kegel om X, smal naar de hand",
-     "x": [
-      0.522,
       0.532
      ],
-     "profiel": "r 0.0250 op X 0.522, r 0.0170 op X 0.530, daarna een hals r 0.0170 tot X 0.532",
-     "regel": "Niets van de onderarm komt tussen X 0.522 en X 0.532 buiten dit profiel, behalve de lasrups tegen de klem (las_kegel_klem, tot 1.9 mm erbuiten bij X 0.522; ze bepaalt de marge en mag niet dikker), en de polskom blijft binnen r 0.019. Zo blijft er minstens 55 graden tussen de duimsteun en de onderarm (tools/pols_ruimte.py).",
-     "note": "v3, nieuw. Vult de plaats van de voorste helft van polsklem B. Roestig staal, een lasrups tegen de klem."
+     "r": [
+      0.018,
+      0.022
+     ],
+     "plaat": "een dwarsplaat van 0.004 waar de buis en de twee stangen in vastzitten",
+     "klinknagels": {
+      "count": 6,
+      "kop_r": 0.003,
+      "waar": "om de omtrek, ongelijk verdeeld; één is een bout met een ring"
+     },
+     "gat": "één rechthoekig gat van 0.006 bij 0.004",
+     "randen": "dik en stomp, de rand naar de hand 0.002 afgeschuind",
+     "note": "v6: een van de twee brede polsringen van het handdetail (44 mm doorsnee, ongeveer een buisdiameter breed). Marges op het grijze model: 3.8 mm tot ring B en 2.2 mm tot de duim bij 55 graden kantelen. Klinknagelkoppen op de rand naar de hand gaan daarvan af: zet ze op het midden van de ring."
     },
     {
      "id": "polskom",
@@ -1946,14 +1752,14 @@
       0.532,
       0.5465
      ],
-     "r_uit": 0.019,
+     "r_uit": 0.0155,
      "binnenvlak": "bol r 0.0125 om (0.5502, 0, 0)",
-     "note": "De kogel van de hand (r 0.012) draait erin. De kom stopt 3.7 mm voor het midden van de kogel. Hoe ver de hand kan kantelen, bepaalt de duimsteun tegen de polskegel: zie beweging.pols."
+     "note": "De kogel van de hand (r 0.012) draait erin. v6: smaller (was r 0.019) en donker; ze zit tussen de twee ringen en valt weg in de schaduw."
     }
    ]
   },
   "40_hand": {
-   "what": "De hand (bot hand_r) en de vingers, elk kootje een eigen object op zijn eigen bot: polskogel, een ovale handring, vier dunne middenhandstangen met knokkelwangen en een trekdraad, duim en drie werkende vingers met elk drie kootjes, en een afgebroken pink.",
+   "what": "De hand (bot hand_r) en de vingers, elk kootje een eigen object op zijn eigen bot: polskogel en steel, polsring B, vier eerste vingerleden uit de ring, de duimsteun, duim en drie werkende vingers met elk drie kootjes, en een afgebroken pink.",
    "bone": "hand_r en de vingerbotten (zie items)",
    "envelope": {
     "min": [
@@ -1994,35 +1800,62 @@
      "r": 0.006
     },
     {
-     "id": "handblok",
+     "id": "polsring_B",
      "bot": "hand_r",
-     "vorm": "ovale geklonken band met een dwarsplaat, in het handsegment",
+     "vorm": "brede geklonken ring in het handsegment",
      "x_seg": [
-      0.022,
-      0.036
+      0.012,
+      0.032
      ],
-     "y_seg": [
-      -0.013,
-      0.006
+     "middelpunt_yz_seg": [
+      -0.004,
+      -0.002
      ],
-     "z_seg": [
-      -0.03,
-      0.03
+     "r": [
+      0.018,
+      0.022
      ],
-     "note": "v4: geen massief blok meer. Een ovale band van 14 mm breed (x_seg 0.022 tot 0.036) met op het achtervlak een dwarsplaat van 4 mm, waar de polssteel in zit en de vier middenhandstangen en de duimsteun uit vertrekken. Voor de dwarsplaat is de band hol: je kijkt erin. De buitenmaat van de doos blijft die van v3; steek er nergens buiten, de ruimte van de pols hangt eraan. Twee draadbusjes r 0.0025, 0.006 lang, voor de polsdraden E op het achtervlak van de dwarsplaat (x_seg 0.022, wijzen naar de pols), op z_seg +0.018 en -0.018, y_seg -0.008; in de bouwruimte [0.5728, -0.0190, 0.0000] en [0.5721, 0.0143, -0.0136].",
-     "band": {
-      "wand": 0.0031,
-      "buitenmaat": "vult de doos: y_seg -0.013 tot 0.006, z_seg -0.030 tot 0.030, met halfronde einden (r 0.0087, zodat de klinknagelkoppen binnen de doos blijven)",
-      "klinknagels": 8,
-      "vensters": "vijf vierkante vensters in de band (drie op de rug, twee in de palm)"
+     "plaat": "een dwarsplaat van 0.004 op het vlak naar de vingers, waar de polssteel in zit en de eerste vingerleden en de duimsteun uit vertrekken",
+     "klinknagels": {
+      "count": 6,
+      "kop_r": 0.003
      },
-     "dwarsplaat": {
-      "x_seg": [
-       0.022,
-       0.026
+     "gat": "een driehoekig of vierkant gat zoals op het handdetail van de sheet",
+     "randen": "de rand naar de pols 0.002 afgeschuind",
+     "draadbusjes": "twee, r 0.0025 en 0.006 lang, voor de polsdraden E, op het vlak naar de pols",
+     "note": "v6, vervangt het handblok. Het midden ligt 4 mm naar de handrug en 2 mm van de duim weg. De pols hangt aan deze maat: steek er niet buiten."
+    },
+    {
+     "id": "eerste_vingerleden",
+     "bot": "hand_r",
+     "count": 4,
+     "vorm": "een vingerlid van ring B naar de eerste knokkel van Manny",
+     "start_x_seg": 0.033,
+     "start_yz_seg": {
+      "index": [
+       -0.005,
+       0.0125
       ],
-      "gaten": "vier ongelijke vierkante gaten van 3 tot 6 mm tussen de stangen (viermaal 6 mm past niet)"
-     }
+      "middle": [
+       -0.0115,
+       0.0005
+      ],
+      "ring": [
+       -0.006,
+       -0.0135
+      ],
+      "pinky": "naast de ringvinger, 0.012 verder van de duim"
+     },
+     "knokkelschijf": {
+      "r": 0.0065,
+      "dik": 0.0128,
+      "waar": "tegen de dwarsplaat van ring B, as evenwijdig aan de scharnieras van de vinger"
+     },
+     "schacht_r": 0.0044,
+     "naar": "de oorsprong van <vinger>_01_r; de schacht STOPT 0.0080 voor de knokkel",
+     "einde": "een kraag r 0.0050 en twee wangen (schijven r 0.0068 op z 0.0038 tot 0.0064 van de segmentruimte van <vinger>_01_r) met een pen r 0.0022, zoals de middenhandstangen van v5",
+     "detail": "een ringetje of een draadwikkel op twee van de vier, een trekdraad r 0.0012 langs elk lid van de ring naar de knokkel",
+     "note": "v6, vervangt de middenhandstangen, de rugplaat en de dwarsbanden. Op de sheet komen de vingers recht uit de ring: er is geen handpalm. Dit lid beweegt niet, maar moet lezen als het eerste lid van de vinger: zelfde schacht en zelfde knokkel als de kootjes. Het lid van de pink draagt aan zijn eind de pinkstomp."
     },
     {
      "id": "duimsteun",
@@ -2033,18 +1866,7 @@
       "breed": 0.01,
       "dik": 0.005
      },
-     "note": "Een platte strip van het dichtste vlak van de handring recht naar het eerste duimgewricht, met daar twee wangen r 0.0078 op z 0.0042 tot 0.0072 om de scharnieras_z van thumb_01_r, en een pen r 0.0022. v4: de wangen zijn kleiner (was r 0.0095 op z 0.005 tot 0.009); de strip zelf (0.010 breed, 0.005 dik) is ongewijzigd en mag niet dikker, breder of langer worden."
-    },
-    {
-     "id": "middenhandstangen",
-     "bot": "hand_r",
-     "count": 4,
-     "vorm": "stang van het handblok naar een knokkel",
-     "r": 0.0036,
-     "van_naar": "van de oorsprong van <vinger>_metacarpal_r in de richting van de oorsprong van <vinger>_01_r, voor index, middle, ring en pinky (tabel 'botten'); de stang STOPT 0.0080 voor de knokkel",
-     "einde": "een ronde kraag r 0.0050 (0.001 lang) op het stangeinde, en daaruit twee wangen (schijven r 0.0068, op z 0.0038 tot 0.0064 van de segmentruimte van <vinger>_01_r) als ronde lepels, met een pen r 0.0022 van wang tot wang. Tussen de wangen is de ruimte van de lip van het eerste kootje.",
-     "note": "v4: r 0.0036 (was 0.0045). De handpalm is open: je kijkt tussen de stangen door. De middenhandbotten krijgen geen eigen object; alles hier hangt aan hand_r.",
-     "trekdraad": "per stang één draad r 0.0008 van een oogje op de handring naar de kraag bij de knokkel, op de handrug (-y_seg), 0.002 tot 0.004 boven de stang, licht doorhangend"
+     "note": "Een platte strip van het dichtste vlak van de handring recht naar het eerste duimgewricht, met daar twee wangen r 0.0078 op z 0.0042 tot 0.0072 om de scharnieras_z van thumb_01_r, en een pen r 0.0022. v4: de wangen zijn kleiner (was r 0.0095 op z 0.005 tot 0.009); de strip zelf (0.010 breed, 0.005 dik) is ongewijzigd en mag niet dikker, breder of langer worden. v6: de strip vertrekt van de rand van polsring B."
     },
     {
      "id": "kootjes",
@@ -2076,39 +1898,12 @@
      "id": "pinkstomp",
      "bot": "pinky_01_r",
      "vorm": "lip, hals en een afgebroken schacht r 0.0044 tot x 0.016 met een rafelige breuk en een krom draadje van 0.012",
-     "note": "De pink is afgebroken. pinky_02_r en pinky_03_r krijgen niets."
-    },
-    {
-     "id": "rugplaat",
-     "bot": "hand_r",
-     "vorm": "plaat op de handrug over de vier middenhandstangen, met vensters",
-     "ligt": "op de rugkant (-y_seg) van de stangen, 0.0005 boven de stangen; van x_seg 0.036 (tegen de handring) tot 0.010 voor de lijn van de knokkels; de zijranden volgen de buitenkant van de stang van index en van pinky, 0.003 erbuiten",
-     "dik": 0.002,
-     "vensters": "twee of drie ongelijke uitsparingen (samen een kwart tot een derde van het vlak) waardoor je de stangen ziet; één rand is ingescheurd en teruggebogen",
-     "dwarsbanden": {
-      "count": 2,
-      "breed": 0.006,
-      "dik": 0.0015,
-      "waar": "op een derde en op twee derde van de plaat; elke band loopt om de vier stangen heen, ook aan de palmkant, en is op de plaat geklonken (twee klinknagels per band, kop r 0.0018)"
-     },
-     "regel": "niets dichter bij de pols dan x_seg 0.036 en niets buiten de doos van de handring in y_seg aan de palmkant; stopt 0.010 voor de knokkels zodat de eerste kootjes 90 graden kunnen buigen; tools/pols_ruimte.py met DOEL=55 moet PASS blijven geven",
-     "note": "v5, nieuw. Beide juryleden van ronde 2 lazen de hand als een hark zonder handpalm. De plaat is zo breed als de vier stangen samen en maakt van de middenhand één vlak; de palmkant blijft open op de twee banden na."
-    },
-    {
-     "id": "duimkap",
-     "bot": "hand_r",
-     "vorm": "gebogen plaatje van de rand van de rugplaat naar het eerste duimgewricht",
-     "dik": 0.0015,
-     "breed": 0.012,
-     "waar": "op de rugkant van de duimsteun, alleen voorbij x_seg 0.030; eindigt 0.002 voor de wangen van het eerste duimgewricht",
-     "klinknagels": 2,
-     "regel": "de strip van de duimsteun zelf blijft ongewijzigd; de pols hangt eraan (krapst op 37 mm van het gewricht). Meet na met tools/pols_ruimte.py, DOEL=55.",
-     "note": "v5, nieuw. Dekt de kale strip naar de duim af, zodat de duim uit de handrug komt en niet als een losse lange tak leest."
+     "note": "De pink is afgebroken. pinky_02_r en pinky_03_r krijgen niets. v6: blijft aan pinky_01_r hangen, aan het eind van het eerste vingerlid van de pink (beslissing van de lead: het bot moet iets dragen). Het eerste lid van de pink mag een grotere knokkel bij de ring hebben (r 0.008), zoals de bol die de sheet naast de pols toont."
     }
    ]
   },
   "50_kabels": {
-   "what": "De losse lussen en draden: schouderlus A, bovenarmhoepel B, elleboogslang C, twee onderarmdraden D (één hangt los), twee polsdraden E en de losse onderarmkabel F. Alleen de buizen en draden zelf; de bussen waar ze in steken bouwen de andere delen.",
+   "what": "De losse lussen en draden: hoepel A om de schouder, bovenarmhoepel B, elleboogslang C, twee onderarmdraden D, twee polsdraden E en de losse onderarmkabel F. v6: A, C en F hangen ver van de arm.",
    "bone": "per kabel (zie items)",
    "envelope": {
     "min": [
@@ -2132,45 +1927,21 @@
    "items": [
     {
      "id": "A_schouderlus",
-     "bones": "clavicle_r,upperarm_r",
+     "bones": "upperarm_r",
      "r": 0.0035,
+     "lengte": 0.266,
+     "punten": "MATEN['hoepel_A'] in parts/90_blockout.py",
      "van": [
-      -0.0777,
-      0.0189,
-      0.0314
+      -0.004,
+      0.022,
+      -0.043
      ],
      "naar": [
-      0.106,
-      0.0,
-      -0.0312
+      0.207,
+      0.034,
+      -0.02
      ],
-     "baan": "vanaf bus_SA recht uit de bus (radiaal), dan in een ruime boog achterlangs over de buitenkant van de kooi naar bus_A_eind op klem 0, achter de lampplaat door",
-     "via": [
-      [
-       -0.0775,
-       0.0436,
-       -0.0388
-      ],
-      [
-       -0.03,
-       0.055,
-       -0.078
-      ],
-      [
-       0.035,
-       0.0451,
-       -0.0821
-      ],
-      [
-       0.0799,
-       0.022,
-       -0.0559
-      ]
-     ],
-     "lengte": "meldt de bouwer (v3: 0.323 naar het oude eindpunt)",
-     "blijft_buiten_r_van_het_gewricht": 0.085,
-     "grootste_r_van_het_gewricht": 0.108,
-     "note": "De grote koperen hoepel uit het schouderdetail. Loopt over het schoudergewricht en wordt later geskind. v4: eindigt op klem 0 (de huls van de hoofdbuis bestaat niet meer). De lampplaat reikt tot r 0.079 van het gewricht: de lus blijft buiten r 0.085."
+     "note": "v6: een koperen hoepel met een straal van ongeveer 55 mm, van bus_A boven op de kast in een wijde boog achterlangs naar bus_A_eind op band 1. Verste punt 84 mm van de armas. Hangt helemaal aan upperarm_r. Deuken, een knik, een herstelde plek met een slangklemmetje."
     },
     {
      "id": "B_bovenarmhoepel",
@@ -2223,7 +1994,7 @@
      ],
      "baan": "boog naar achter (+Y) om de elleboog, verste punt (hart van de slang) op Y +0.097 bij X 0.2777",
      "lengte": 0.185,
-     "note": "Zwarte ribbelslang met twee klemmetjes. De lengte van 0.185, gemeten van 'van' tot 'naar', is nodig om bij 125 graden buiging om de achterkant van de elleboog te passen."
+     "note": "v6: 290 lang, van de binnenkant van het brugblok (0.233, 0.018, 0.030) naar band 3 (0.464, 0.024, 0.016), verste punt 94 mm van de armas; punten in MATEN['slang_C']. Niet nagegaan door het grijze model: of ze bij 125 graden lang genoeg is (geschat 240 tot 265 nodig) en of ze de romp raakt bij een hangende arm. Reken het na. Zwarte ribbelslang met twee klemmetjes. De lengte van 0.185, gemeten van 'van' tot 'naar', is nodig om bij 125 graden buiging om de achterkant van de elleboog te passen."
     },
     {
      "id": "D_onderarmdraden",
@@ -2282,17 +2053,17 @@
      ],
      "verste_r_van_de_armas": 0.075,
      "lengte": "meldt de bouwer",
-     "note": "v4, nieuw: een oude zwarte kabel die een handbreedte los van de onderarm hangt, zoals op de karaktersheet. Star aan de onderarm. Met één lus isolatieband en een knik."
+     "note": "v6: 235 lang, van band 2 (0.362, 0.034, -0.014) naar polsring A (0.506, 0.016, -0.006), verste punt 97 mm van de armas; punten in MATEN['kabel_F']. v4, nieuw: een oude zwarte kabel die een handbreedte los van de onderarm hangt, zoals op de karaktersheet. Star aan de onderarm. Met één lus isolatieband en een knik."
     }
    ]
   }
  },
  "interfaces": {
-  "schoudergewricht": "Bol r 0.034 om de oorsprong (10_schouderbasis bouwt de kogel). 20_bovenarm bouwt de kogelpan (binnenvlak bol r 0.0345, X 0.032 tot 0.050, r_uit 0.022), het kooimechaniek (schil r 0.053 tot 0.061), de kooi (schil r 0.062 tot 0.071, binnen 72 graden van k) en de lampplaat (tot r 0.079); de steel van de romp (r 0.014) gaat door die schillen op 180 graden van k. De volledige regel staat in 'beweging.schouder'.",
+  "schoudergewricht": "Bol r 0.034 om de oorsprong (10_schouderbasis bouwt de kogel). 20_bovenarm bouwt de kogelpan (binnenvlak bol r 0.0345, X 0.032 tot 0.050, r_uit 0.022), de binnenplaat, de kast met het basisraam, de lampplaat en het kastmechaniek. Zie beweging.schouder.regel_v6.",
   "elleboog": "Pen r 0.0065 langs Z door (0.2777, 0, 0). 20_bovenarm bouwt de vork (platen op |Z| 0.0235 tot 0.0315), de pen, de naafschijf buiten en de moer binnen. 30_onderarm bouwt de tong (schijf r 0.0205, |Z| <= 0.0215, boring r 0.0068). Buigkantregel en zijdelingse regel: zie 'beweging.elleboog'.",
-  "pols": "Kogel r 0.012 om (0.5502, 0, 0), gebouwd door 40_hand, samen met de steel r 0.006. 30_onderarm bouwt de kom (binnenvlak bol r 0.0125, tot X 0.5465, r_uit 0.019). De hand staat in de bouwruimte gedraaid zoals in Manny's rust; het polsgewricht is daarom rond om de armas en heeft geen voorkeursrichting.",
+  "pols": "Kogel r 0.012 om (0.5502, 0, 0), gebouwd door 40_hand, samen met de steel r 0.006. 30_onderarm bouwt polsring A en de kom (binnenvlak bol r 0.0125, tot X 0.5465, r_uit 0.0155). 40_hand bouwt polsring B. Zie beweging.pols.regel_v6.",
   "vingergewrichten": "Elk gewricht: het deel aan de kant van de pols bouwt de kraag, de twee wangen en de pen, het deel aan de kant van de vingertop bouwt de lip. Alles in 40_hand, maar elk kootje is een eigen object met zijn eigen bot.",
-  "kabelbussen": "Elke bus is een kort buisje (maten bij het item) op het punt dat in dit bestand staat. De eigenaar van het deel bouwt de bus; 50_kabels laat de kabel 0.003 in de bus eindigen. Het punt 'op' is het midden van de voet: het vlak waarmee de bus op het deel staat; de bus steekt vandaar uit in de richting 'wijst_naar'. Lengtes: bus r 0.005 is 0.008 lang, r 0.004 is 0.008 lang, r 0.003 en r 0.0025 zijn 0.006 lang. Punten: SA [-0.0777, 0.0189, 0.0314] (10), A_eind [0.106, 0, -0.030] op klem 0 (20), B [0.196, 0.044, 0.006] en B_eind [0.056, 0.0404, -0.0147] (20), C [0.222, 0.040, 0] (20) en C_eind [0.333, 0.040, 0] (30), D op klem 2 en polsklem A (30), F [0.363, 0.0348, -0.0155] op klem 2 en F_eind [0.476, 0.0260, -0.0150] op polsklem A (30), E op polsklem B (30, hoek 270 en 134) en op het handblok (40).",
+  "kabelbussen": "Elke bus is een kort buisje op het punt dat hier staat. De eigenaar van het deel bouwt de bus; 50_kabels laat de kabel 0.003 in de bus eindigen. 'op' is het midden van de voet. Lengtes: bus r 0.005 is 0.008 lang, r 0.004 is 0.008 lang, r 0.003 en r 0.0025 zijn 0.006 lang. v6: A [-0.004, 0.022, -0.043] boven op de kast en A_eind [0.207, 0.034, -0.020] op band 1 (20); B [0.202, 0.040, 0.006] op band 1 en B_eind [0.092, 0.0404, -0.0147] op het basisraam (20); C [0.233, 0.018, 0.030] op de binnenkant van het brugblok (20) en C_eind [0.464, 0.024, 0.016] op band 3 (30); D op band 2 en polsring A (30); F [0.362, 0.034, -0.014] op band 2 en F_eind [0.506, 0.016, -0.006] op polsring A (30); E op polsring A (30, hoek 270 en 134) en op polsring B (40). De bussen SA, N1, N2 en H op de romp (10) blijven; SA is vrij voor de slang naar het lichaam, die niet in dit project zit.",
   "ctx_shared": "Niets: elk deel haalt zijn punten uit dit bestand en uit armkit, zodat de bouwers tegelijk kunnen werken."
  },
  "niet_in_dit_project": "De batterij aan de riem, de slang van de batterij naar bus_H en de nekkabels naar bus_N1 en bus_N2. Die volgen als het lichaam en de riem er zijn. Ook niet: de rig, UV's, textures en de lichte spelversie."
