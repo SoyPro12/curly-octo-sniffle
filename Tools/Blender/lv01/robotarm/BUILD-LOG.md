@@ -157,4 +157,4 @@ De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen vo
 - Een deel daarvan komt uit de opdracht van de lead voor v6b: banden dik en zwart, gaten en klinknagels weg, een glimlijn op de buizen. Opruimen kostte karakter. Klein spul, gaten, scheefheid en vuil in de vorm maken een ding zelfgebouwd.
 - Vier rondes (2 tot 5) staat de arm op 6 à 7 tegen 7,5 à 8. Volgens `SCORE.md` verandert dan de aanpak. De arm is vastgezet op v6b (commit `9528fa0`), op keuze van de coördinator terwijl Jonas weg was; een Tripo-arm als basis of een ronde op de drie vormpunten (bundel, hand, kooi) kan later nog. Putten en slijtage horen bij de textures.
 - Open voor de rig: kabel A raakt de bovenbalk binnen bus A (26 driehoekparen); de busjes `bus_D_340`, `bus_D_eind_340` en de twee busjes E in ring B staan leeg; `pose_check` toetst kabels over twee botten niet.
-- Nog te doen: `parts.json` bijwerken met het juk, en de arm met `tools/naar_manny.py` op Manny zetten.
+- `parts.json` heeft het juk nu als item van de onderarm. Nog te doen: de arm met `tools/naar_manny.py` op Manny zetten.

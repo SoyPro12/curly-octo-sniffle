@@ -6,7 +6,7 @@
  "axis": "X",
  "origin_height": 0.6,
  "tolerance": 0.002,
- "version": "v6b (24 dec 2026, na blinde keuring ronde 4: 7 tegen 8 en 7 tegen 7,5, silhouet 3 punten onder de sheet). Drie gerichte ingrepen op v6, zie briefs/v6b_*.md en review/keuring-ronde4-uitslag.md: de lampplaat wordt een klein paneel in een raam van zware strips en de lamp staat 25 graden naar voren gekanteld; de banden staan verder van de bundel en zijn donker; buis C blijft dik; de pols is gevuld tussen de ringen; de kootjes zijn dunner dan de knokkels. v6 (24 dec 2026): silhouet eerst. Na drie rondes blinde keuring zonder winst (6 tegen 8) is de omtrek van de sheet gemeten (briefs/v6_silhouet.md) en met een grijs model gehaald (parts/90_blockout.py, review/silhouet-v6.md). Bovenarm: de kooi op een bol wordt een kast van dikke balken met een rechthoekig basisraam; de kraag wordt een binnenplaat; klem 0 vervalt; klem 1 wordt band 1, een strip die de bundel volgt; de lamp is groter (lens r 0.010). Onderarm: drie ongelijke buizen die toelopen; klem 2 en klem 3 worden band 2 en band 3 (strips met boutoren); polsklem A en B, polsstangen, polsas, polskegel vervallen en maken plaats voor polsring A. Hand: handblok, rugplaat, dwarsbanden en duimkap vervallen; polsring B met vier eerste vingerleden. Kabels hangen ver door. Niet gewijzigd: schouderkogel en kogelpan, de buizen A, B en C, vork, pen, naafschijf, tong, de kootjes en de duim. v5 staat in review/parts-v5.json.",
+ "version": "v6b (24 dec 2026, na blinde keuring ronde 4: 7 tegen 8 en 7 tegen 7,5, silhouet 3 punten onder de sheet). Drie gerichte ingrepen op v6, zie briefs/v6b_*.md en review/keuring-ronde4-uitslag.md: de lampplaat wordt een klein paneel in een raam van zware strips en de lamp staat 25 graden naar voren gekanteld; de banden staan verder van de bundel en zijn donker; buis C blijft dik; de pols is gevuld tussen de ringen; de kootjes zijn dunner dan de knokkels. v6 (24 dec 2026): silhouet eerst. Na drie rondes blinde keuring zonder winst (6 tegen 8) is de omtrek van de sheet gemeten (briefs/v6_silhouet.md) en met een grijs model gehaald (parts/90_blockout.py, review/silhouet-v6.md). Bovenarm: de kooi op een bol wordt een kast van dikke balken met een rechthoekig basisraam; de kraag wordt een binnenplaat; klem 0 vervalt; klem 1 wordt band 1, een strip die de bundel volgt; de lamp is groter (lens r 0.010). Onderarm: drie ongelijke buizen die toelopen; klem 2 en klem 3 worden band 2 en band 3 (strips met boutoren); polsklem A en B, polsstangen, polsas, polskegel vervallen en maken plaats voor polsring A. Hand: handblok, rugplaat, dwarsbanden en duimkap vervallen; polsring B met vier eerste vingerleden. Kabels hangen ver door. Niet gewijzigd: schouderkogel en kogelpan, de buizen A, B en C, vork, pen, naafschijf, tong, de kootjes en de duim. v5 staat in review/parts-v5.json. Na ronde 5 (6 tegen 8 en 7 tegen 7,5) is de arm op deze versie vastgezet (commit 9528fa0); het juk van de onderarm is achteraf in dit bestand opgenomen.",
  "conventions": {
   "root_space": "De BOUWRUIMTE: Manny's rustpose met alleen de elleboog gestrekt, gezien vanuit de bovenarm. Oorsprong = middelpunt van het schoudergewricht (bot upperarm_r). +X loopt langs de arm naar de hand. Z is de scharnieras van de elleboog. -Y is de voorkant (de buigkant van de elleboog), +Y de achterkant (strekkant). -Z is de buitenkant (weg van het lichaam), +Z de binnenkant (naar de romp).",
   "angles": "kit.polar(a, r, deg): hoek 0 wijst naar +Z (binnen, naar de romp), 90 naar +Y (achter), 180 naar -Z (buiten), 270 naar -Y (voor).",
@@ -1616,6 +1616,20 @@
       0.0196
      ],
      "note": "Loopt over van de schijf in de draagbuis (r 0.0095): het blok is breder dan de buis, met een las eromheen. Binnen 0.055 van de elleboog blijft alles van de onderarm tussen Z -0.0215 en +0.0215. Maat op de gebouwde waarde gezet (24 dec; was 24 bij 24 mm vanaf X 0.290)."
+    },
+    {
+     "id": "juk",
+     "vorm": "gesmeed blok met twee wangen dat de tong met de drie buizen verbindt",
+     "x": [
+      0.2925,
+      0.346
+     ],
+     "z": [
+      -0.0187,
+      0.0187
+     ],
+     "delen": "juk_blok (X 0.2925 tot 0.3116), juk_wang_buiten (Z -0.0186 tot -0.0108) en juk_wang_binnen (Z 0.0108 tot 0.0187) tot X 0.346, juk_kopplaat_buis_3 op X 0.3329, juk_stomp_buis_2, drie lasrupsen en bouten",
+     "note": "v6b, toegevoegd na de bouw (24 dec): tussen de elleboog en band 2 stond alleen buis 1 van 19 mm tussen twee brede massa's. Met het juk is de arm daar minstens 45,2 mm breed. Blijft binnen Z -0.0215 en +0.0215 en binnen de buigkantregel; pose_check 0 botsingen."
     },
     {
      "id": "buis_1",
