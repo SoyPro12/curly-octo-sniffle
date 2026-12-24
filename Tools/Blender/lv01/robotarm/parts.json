@@ -1919,7 +1919,6 @@
    },
    "material": "koper_roest voor A en B; rubber_oud voor C en F; roest_zwaar voor D en E",
    "attaches_to": [
-    "10_schouderbasis",
     "20_bovenarm",
     "30_onderarm",
     "40_hand"

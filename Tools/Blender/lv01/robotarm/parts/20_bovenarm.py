@@ -5,6 +5,7 @@ Elk getal komt uit parts.json ('20_bovenarm') en uit MATEN in parts/90_blockout.
 bouwruimte gemaakt; kleine herhaalde dingen (klinknagels, bouten, lasnaden) zijn per groep samengevoegd.
 """
 import math
+import os
 import random
 
 import armkit
@@ -921,6 +922,9 @@ def stangen(b, it, polar, zwaar, grijs, koper, messing):
     b.klaar(o, "bovenarm_koper_beugel", bev=0.0003)
 
 
+KERN = float(os.environ.get("LAMPKERN", "1.6"))        # sterkte van de kern tegenover parts.json; geel bleekt onder AgX naar lichtgeel, niet naar roze
+
+
 def gloei(m, midden, r):
     """Gloeiende lens: een amberkleurige kern iets uit het midden, dieporanje aan de vuile rand. De kern krijgt 45 procent
     van de sterkte van parts.json en de rand 20. Alles samen (gloed plus wat de lens van de lampen terugkaatst) moet
@@ -942,13 +946,13 @@ def gloei(m, midden, r):
     K.new(rek.outputs["Vector"], dist.inputs[0])
     mr = N.new("ShaderNodeMapRange")
     mr.interpolation_type = "SMOOTHSTEP"
-    for k, v in (("From Min", 0.0), ("From Max", r * 0.9), ("To Min", sterk * 0.45), ("To Max", sterk * 0.2)):
+    for k, v in (("From Min", r * 0.08), ("From Max", r * 0.62), ("To Min", sterk * KERN), ("To Max", sterk * 0.13)):
         next(i for i in mr.inputs if i.name == k and i.enabled).default_value = v
     K.new(dist.outputs["Value"], mr.inputs["Value"])
     K.new(next(o for o in mr.outputs if o.enabled), bs.inputs["Emission Strength"])
     kl = N.new("ShaderNodeValToRGB")
-    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.10, (1.0, 0.40, 0.0, 1)
-    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.95, (1.0, 0.30, 0.0, 1)
+    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.08, (1.0, 0.60, 0.12, 1)     # lead, v6: een hete, gele kern zoals op de sheet
+    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.60, (1.0, 0.27, 0.0, 1)
     schaal = N.new("ShaderNodeMath")
     schaal.operation = "DIVIDE"
     schaal.inputs[1].default_value = r

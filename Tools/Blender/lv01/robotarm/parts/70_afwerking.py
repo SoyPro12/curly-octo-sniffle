@@ -1,4 +1,4 @@
-"""Afwerking (v5): één laag oud metaal over elk metaalmateriaal van de arm, na de bouw van de delen. Maakt geen objecten.
+"""Afwerking (v6): één laag oud metaal over elk metaalmateriaal van de arm, na de bouw van de delen. Maakt geen objecten.
 
 De blinde keuring van ronde 2 noemde v4 "één roest over alles", met "slijtage alleen in de verf". De laag van v4 legde op
 elk metaal dezelfde drie dingen. Deze laag maakt verschil per soort, per plaats en per stuk (groep "afwerking"):
@@ -10,7 +10,8 @@ elk metaal dezelfde drie dingen. Deze laag maakt verschil per soort, per plaats 
   4. vuil      donker en dof in holtes en naden
   5. blank     smalle gladde zones waar iets schuift: rond elk gewricht (GEWRICHT) en waar een klem op een buis zit (KLEMRANDEN)
   6. sleet     blank metaal op een rand smaller dan een millimeter
-  7. vet       in de spleet van elk scharnier: bijna zwart, glanzend, met stof erin
+  7. vet       in de spleet van elk scharnier: bijna zwart, glanzend, met stof erin; eromheen een korst van oud vet (koek)
+  8. eigen     grote vlakken (EIGEN) krijgen elk hun krassen, een verkleurde plek en een deuk op een vaste plaats
 
 Hoe de laag weet waar ze is: elke mesh krijgt het attribuut aw_pos (de plaats in de bouwruimte, dus ook juist als de arm
 in een andere stand staat) en elk object een paar eigenschappen aw_* (zijn gewrichten, de bouten boven een streep, zijn
@@ -26,23 +27,23 @@ import armkit
 import bpy
 import kit
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 # Kleuren lineair. donker/licht: de grond; metaal en ruw van de grond; blank: kleur van het blote metaal; sleet: hoe blank de
 # randen. vlek: hoeveel van het vlak roest (staal) of aanslag (messing, koper) draagt, met drie kleuren (rand, midden, kern),
 # de ruwheid en hoeveel metaal er doorheen schijnt. groen: aanslag in naden en rond bussen.
-IJZER = ((0.024, 0.0105, 0.005), (0.094, 0.041, 0.015), (0.230, 0.090, 0.021))
+IJZER = ((0.024, 0.0105, 0.005), (0.094, 0.041, 0.015), (0.175, 0.076, 0.024))
 # Ronde 3 van de keuring: "blank chroom, helgele messing, egaal oranje koper". Gemeten op het schouderbeeld lag ons koper
 # op (114, 57, 20) waar de sheet alles binnen een warm bruin houdt (rood : groen : blauw ongeveer 1 : 0,76 : 0,6). Koper
 # en messing zijn daarom minder verzadigd en ruwer, en staal, messing en koper hebben elk meer vlekken.
 SOORT = {
-    "staal_grijs": dict(donker=(0.042, 0.037, 0.031), licht=(0.160, 0.140, 0.118), metaal=1.0, ruw=0.36, blank=(0.42, 0.385, 0.335), sleet=0.75,
+    "staal_grijs": dict(donker=(0.040, 0.033, 0.026), licht=(0.120, 0.098, 0.076), metaal=1.0, ruw=0.42, blank=(0.36, 0.31, 0.25), sleet=0.75,
                         vlek=0.36, vkleur=IJZER, vruw=0.60, vmetaal=0.30, groen=0.0),
-    "roest_staal": dict(donker=(0.032, 0.0225, 0.0145), licht=(0.130, 0.092, 0.060), metaal=0.92, ruw=0.47, blank=(0.40, 0.33, 0.255), sleet=0.85,
+    "roest_staal": dict(donker=(0.032, 0.0225, 0.0145), licht=(0.112, 0.079, 0.051), metaal=0.92, ruw=0.47, blank=(0.40, 0.33, 0.255), sleet=0.85,
                         vlek=0.34, vkleur=IJZER, vruw=0.74, vmetaal=0.25, groen=0.0),
     "roest_zwaar": dict(donker=(0.034, 0.0160, 0.0075), licht=(0.098, 0.047, 0.0195), metaal=0.45, ruw=0.74, blank=(0.33, 0.235, 0.155), sleet=0.55,
-                        vlek=0.82, vkleur=((0.030, 0.0135, 0.006), (0.104, 0.048, 0.0175), (0.215, 0.092, 0.026)), vruw=0.86, vmetaal=0.15, groen=0.0),
+                        vlek=0.82, vkleur=((0.030, 0.0135, 0.006), (0.086, 0.043, 0.0185), (0.158, 0.073, 0.0265)), vruw=0.86, vmetaal=0.15, groen=0.0),
     "messing_dof": dict(donker=(0.053, 0.0325, 0.0105), licht=(0.160, 0.105, 0.045), metaal=1.0, ruw=0.44, blank=(0.33, 0.235, 0.115), sleet=0.80,
                         vlek=0.50, vkleur=((0.021, 0.0165, 0.006), (0.062, 0.045, 0.014), (0.052, 0.044, 0.019)), vruw=0.50, vmetaal=0.75, groen=0.45),
     "koper_roest": dict(donker=(0.050, 0.0220, 0.0120), licht=(0.150, 0.068, 0.036), metaal=1.0, ruw=0.46, blank=(0.36, 0.190, 0.115), sleet=0.70,
@@ -85,35 +86,68 @@ def bsdf_van(m):
 # ---------- wat er per stuk anders is ----------
 # naam (regex) -> extra vlekken, glans (gepoetst in de lengte), helderheid van de grond; daarna verf: kleur en hoeveel er nog zit
 STUKKEN = [
-    (r"bovenarm_buis_A$", (0.16, 0.36, 0.78), None, 0),
+    (r"nagel|bout", (0.0, 0.10, 0.70), None, 0),                                             # koppen: donker, op de sheet geen oranje stippen
+    # bovenarm: buis A is de blanke, buis B de roestige; de kast wisselt per balk
+    (r"bovenarm_buis_A$", (0.22, 0.15, 0.62), None, 0),                                       # lead, v6: lichtte bijna chroom op naast de sheet
+    (r"bovenarm_buis_B$", (0.0, 0.0, 0.85), None, 0),
+    (r"bovenarm_buis_C$", (-0.06, 0.55, 1.10), None, 0),
     (r"bovenarm_stang_C$", (0.0, 0.85, 1.05), None, 0),
-    (r"bovenarm_buis_C$", (-0.10, 0.60, 1.20), None, 0),
     (r"bovenarm_huls_A$", (0.10, 0.10, 0.90), None, 0),
-    (r"^hoofdbuis$", (0.12, 0.45, 0.88), None, 0),
-    (r"^zijstang_135$", (-0.05, 0.75, 1.10), None, 0),
-    (r"^zijstang_45$", (0.10, 0.20, 0.90), None, 0),
-    (r"bovenarm_lampplaat$", (0.08, 0.0, 1.0), (0.026, 0.028, 0.019), 0.58),            # verfresten: ooit groenzwart
-    (r"bovenarm_kraag$", (0.12, 0.10, 0.85), None, 0),
-    (r"bovenarm_klem_0_voor$", (-0.22, 0.50, 1.45), None, 0),                            # later vervangen: lichter dan de achterhelft
-    (r"bovenarm_klem_0_achter$", (0.18, 0.0, 0.85), None, 0),
-    (r"bovenarm_klem_1$", (-0.04, 0.25, 1.05), None, 0),
-    (r"bovenarm_strook_(134|268)$", (0.16, 0.0, 0.90), None, 0),
-    (r"bovenarm_strook_(92|222)$", (-0.12, 0.35, 1.15), None, 0),
+    (r"bovenarm_messing_huls$", (0.25, 0.10, 0.80), None, 0),
+    (r"bovenarm_lampplaat$", (0.22, 0.05, 0.62), (0.030, 0.021, 0.013), 0.35),              # lead, v6: warm bruinzwart; groenzwart las koel naast het brons van de sheet
+    (r"bovenarm_kast_(rand_voor|hoekijzer)$", (0.04, 0.15, 0.76), None, 0),
+    (r"bovenarm_kast_(staander_voor|dwars_voor|schuin_achter)$", (-0.05, 0.15, 0.95), None, 0),
+    (r"bovenarm_kast_(top_voor|bovenbalk|schuin_voor|dwars_achter)$", (-0.10, 0.0, 0.75), None, 0),
+    (r"bovenarm_kast_herstelstrook$", (-0.20, 0.50, 1.30), None, 0),                         # later vervangen
+    (r"bovenarm_basisraam_voor$", (0.10, 0.15, 0.85), None, 0),
+    (r"bovenarm_basisraam_achter$", (-0.05, 0.40, 1.00), None, 0),
+    (r"bovenarm_band_1_lang$", (0.02, 0.25, 1.00), None, 0),
+    (r"bovenarm_band_1_kort$", (0.05, 0.0, 0.80), None, 0),
     (r"bovenarm_vorkplaat", (-0.04, 0.20, 0.90), None, 0),
     (r"bovenarm_naafschijf$", (-0.10, 0.40, 1.00), None, 0),
-    (r"^klem_2_(ring|omslag|oor)", (-0.05, 0.25, 0.80), (0.0125, 0.0118, 0.0125), 0.52),    # in het vuur gesmeed: zwarte huid, blank op de hamerslagen
-    (r"^klem_3_band$", (-0.05, 0.60, 1.15), None, 0),
-    (r"^polsklem_A$", (0.10, 0.15, 1.00), None, 0),
-    (r"^polsklem_B$", (-0.25, 0.10, 0.85), None, 0),
-    (r"^polskegel$", (-0.15, 0.35, 0.80), None, 0),
-    (r"^40_rugplaat$", (-0.10, 0.60, 1.10), None, 0),                                      # blank gewreven in het midden
-    (r"^40_dwarsband_1$", (0.05, 0.40, 1.00), None, 0),
-    (r"^40_duimkap$", (0.14, 0.0, 0.90), None, 0),
-    (r"^40_(index_02|middle_01|ring_02|thumb_02)$", (-0.14, 0.45, 1.15), None, 0),
-    (r"^40_(index_01|ring_01|middle_03)$", (0.08, 0.10, 0.90), None, 0),
+    # onderarm
+    (r"^buis_1$", (0.26, 0.10, 0.58), None, 0),
+    (r"^buis_2$", (0.10, 0.20, 0.90), None, 0),
+    (r"^buis_3$", (0.05, 0.25, 0.95), None, 0),
+    (r"^messing_huls$", (0.20, 0.10, 0.85), None, 0),
+    (r"^band_2_(voor|achter)$", (-0.02, 0.25, 0.85), (0.0125, 0.0118, 0.0125), 0.45),          # in het vuur gesmeed: zwarte huid, blank op de hamerslagen
+    (r"^band_2_kort$", (0.18, 0.0, 0.95), None, 0),
+    (r"^band_3$", (0.42, 0.10, 0.62), None, 0),                                              # op de sheet roestbruin
+    (r"^polsring_A$", (0.08, 0.20, 0.68), None, 0),
+    (r"^polskom$", (0.0, 0.0, 0.60), None, 0),
+    # hand
+    (r"^40_polsring_B$", (0.06, 0.20, 0.68), None, 0),
+    (r"^40_(index_02|middle_01|thumb_02)_r$", (0.06, 0.20, 0.64), None, 0),
+    (r"^40_ring_02_r$", (0.25, 0.10, 0.75), None, 0),
+    (r"^40_(index_01|ring_01|middle_03)_r$", (0.18, 0.05, 0.50), None, 0),
+    (r"^40_eerste_lid_(index|ring)$", (0.08, 0.15, 0.60), None, 0),
+    (r"^40_polskogel$", (0.0, 0.0, 0.70), None, 0),
+    (r"^40_", (0.16, 0.05, 0.52), None, 0),
+    # kabels: het koper is oud en donker, met blanke plekken
+    (r"^[DE]_\w*draad_\d+$", (-0.05, 0.0, 0.70), None, 0),
+    (r"^[AB]_(schouderlus|bovenarmhoepel)$", (0.05, 0.30, 0.95), None, 0),
 ]
-BUIZEN = re.compile(r"bovenarm_(buis_[ABC]|stang_C|dunne_stang_\d+)$|^(hoofdbuis|zijstang_\d+|dunne_stang_\d+|polsas|polsstangen)$")
-PLATEN = re.compile(r"bovenarm_(kraag|lampplaat|klem_0_\w+|klem_1|vorkplaat_\w+|naafschijf|brugblok|strook_\d+)$|^(klem_2_ring|polsklem_[AB]|40_rugplaat|40_handring|10_basisflens|10_stompkom)$")
+# grote vlakken, elk met een eigen tekening: kras = hoe sterk en hoe gedraaid (graden om X, Y, Z); plek = midden, straal, sterkte
+# van een verbrande of verkleurde plek; deuk = midden, straal, diepte. Bouwruimte; bij de hand het handsegment.
+EIGEN = [
+    (r"bovenarm_lampplaat$", dict(kras=(0.9, (0, 0, 34)), plek=((0.0600, 0.0120, -0.0400), 0.017, 0.8), deuk=((0.0830, 0.0160, -0.0365), 0.0100, 0.0011))),
+    (r"bovenarm_kast_rand_voor$", dict(kras=(0.7, (0, 0, -12)), plek=((0.0800, -0.0290, -0.0380), 0.011, 0.7), deuk=((0.0440, -0.0310, -0.0415), 0.0075, 0.0008))),
+    (r"bovenarm_kast_hoekijzer$", dict(kras=(0.8, (0, 0, 62)), plek=((0.0180, 0.0350, -0.0430), 0.013, 0.7), deuk=((0.0620, 0.0340, -0.0400), 0.0085, 0.0009))),
+    (r"bovenarm_kast_staander_voor$", dict(kras=(0.7, (0, 25, 0)), deuk=((0.0640, -0.0390, -0.0290), 0.0070, 0.0008))),
+    (r"bovenarm_basisraam_(voor|achter)$", dict(kras=(0.8, (0, 70, 0)), plek=((0.0960, -0.0310, 0.0050), 0.010, 0.7))),
+    (r"bovenarm_vorkplaat_buiten$", dict(kras=(0.8, (0, 0, 48)), plek=((0.2440, 0.0060, -0.0315), 0.012, 0.6), deuk=((0.2340, -0.0100, -0.0315), 0.0070, 0.0007))),
+    (r"bovenarm_brugblok$", dict(kras=(0.6, (0, 40, 0)))),
+    (r"bovenarm_band_1_lang$", dict(kras=(0.8, (15, 0, 0)), plek=((0.2120, 0.0000, 0.0290), 0.012, 0.7), deuk=((0.2110, -0.0220, -0.0180), 0.0080, 0.0008))),
+    (r"bovenarm_naafschijf$", dict(kras=(0.7, (0, 0, 20)), plek=((0.2900, 0.0100, -0.0440), 0.012, 0.6))),
+    (r"^band_2_voor$", dict(kras=(0.9, (0, 0, 40)), plek=((0.3520, -0.0100, 0.0380), 0.015, 0.8), deuk=((0.3500, -0.0240, -0.0180), 0.0100, 0.0010))),
+    (r"^band_2_achter$", dict(kras=(0.9, (0, 0, -55)), plek=((0.3500, 0.0350, -0.0360), 0.013, 0.8), deuk=((0.3480, 0.0470, -0.0240), 0.0090, 0.0010))),
+    (r"^band_3$", dict(kras=(0.7, (0, 0, 28)), plek=((0.4650, 0.0220, -0.0200), 0.011, 0.6), deuk=((0.4660, -0.0190, 0.0130), 0.0085, 0.0009))),
+    (r"^polsring_A$", dict(kras=(0.9, (0, 0, 52)), plek=((0.5210, 0.0120, -0.0185), 0.012, 0.8), deuk=((0.5230, -0.0170, -0.0140), 0.0080, 0.0010))),
+    (r"^40_polsring_B$", dict(hand=True, kras=(0.9, (0, 0, -38)), plek=((0.0220, -0.0220, -0.0130), 0.012, 0.8), deuk=((0.0210, -0.0240, 0.0080), 0.0080, 0.0010))),
+]
+BUIZEN = re.compile(r"bovenarm_(buis_[ABC]|stang_C|dunne_stang|koperen_stang)$|^(buis_[123]|stang_[23]|kromme_stang|leiding_(achter|buiten))$")
+PLATEN = re.compile(r"bovenarm_(binnenplaat|lampplaat|plaatstrip|basisraam_\w+|kast_(rand|staander|top|dwars|schuin)_\w+|kast_(hoekijzer|bovenbalk|middenbalk|herstelstrook)|plaatstrook_\w+|"
+                    r"band_1_(lang|kort)|vorkplaat_\w+|naafschijf|brugblok|herstelplaat)$|^(band_2_(kort|voor|achter)|band_3|polsring_A|tonghals|40_polsring_B|10_basisflens|10_stompkom)$")
 BOUTEN = re.compile(r"nagel|bout|schroef|moer|las")
 NBRON = 5                    # zoveel strepen onder een bout per plaat
 
@@ -122,23 +156,30 @@ def gewrichten():
     """naam (regex) -> lijst van (midden, as, vet, blank). vet = (afstand langs de as, halve breedte, tot straal); blank = (straal,
     halve breedte, tot afstand langs de as). Uit parts.json (botten, interfaces)."""
     ex, px = armkit.oorsprong("lowerarm_r"), armkit.oorsprong("hand_r")
-    X, Z, O = Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, 0, 0))
+    X, Y, Z, O = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((0, 0, 0))
     vork = (ex, Z, (0.0225, 0.0018, 0.0240), (0.0202, 0.0026, 0.0238))
     naaf = (ex, Z, (0.0318, 0.0016, 0.0290), (0.0128, 0.0020, 0.0500))
     pen = (ex, Z, (0.0455, 0.0016, 0.0085), (0.0, 0.0, 0.0))
-    pols = (px, X, (0.0040, 0.0013, 0.0150), (0.0092, 0.0050, 0.0125))
-    tand = Vector((0.5, 0.45, -0.74)).normalized()
+    H = armkit.seg("hand_r")
+    # de pols: de kogel blank waar de kom schuift; de twee ringen vet op het vlak naar elkaar toe en blank op de rand daarvan
+    pols = (px, X, (0.0040, 0.0013, 0.0150), (0.0098, 0.0016, 0.0125))
+    kom = (px, X, (0.0165, 0.0135, 0.0175), (0.0, 0.0, 0.0))              # de groeven van de kom staan vol vet en vuil
+    ring_a = (px, X, (0.0185, 0.0012, 0.0212), (0.0222, 0.0010, 0.0200))
+    ring_b = (H @ Vector((0, -0.0040, -0.0020)), H.to_3x3() @ X, (0.0120, 0.0012, 0.0212), (0.0218, 0.0012, 0.0138))
+    wiel, wiel2 = Vector((0.0670, -0.0335, -0.0005)), Vector((0.0530, -0.0325, -0.0137))      # de assen van de twee tandwielen in de kast (20)
     c = armkit.as_c()
     # de tong zelf krijgt alleen vet: met de blanke zone erbij was haar hele vat zilver (de zone is een straal, geen strook)
     g = [(r"^tong|las_tong", [(ex, Z, vork[2], (0.0, 0.0, 0.0))]),
          (r"bovenarm_(vorkplaat|vork_verst|brugblok)", [vork]),
          (r"bovenarm_(naaf|pen$|penmoer)", [naaf, pen]),
          (r"bovenarm_kogelpan", [(O, X, (0.0325, 0.0020, 0.0240), (0.0210, 0.0030, 0.0420))]),
-         (r"bovenarm_mechaniek", [(O, tand, (0.0570, 0.0040, 0.0048), (0.0114, 0.0014, 0.0620))]),
+         (r"bovenarm_mechaniek_tandwiel$|bovenarm_mechaniek_as|bovenarm_plaatstrook_voor", [(wiel, Y, (0.0, 0.0050, 0.0062), (0.0112, 0.0012, 0.0024)), (wiel2, Y, (0.0, 0.0050, 0.0050), (0.0, 0.0, 0.0))]),
+         (r"bovenarm_mechaniek_(tandwiel_klein|beugel)", [(wiel2, Y, (0.0, 0.0050, 0.0050), (0.0070, 0.0012, 0.0024))]),
          (r"^10_tandwiel_groot", [(O, c, (0.0425, 0.0018, 0.0170), (0.0232, 0.0016, 0.0600))]),
          (r"^10_tandwiel_klein", [(O, c, (0.0435, 0.0018, 0.0140), (0.0155, 0.0014, 0.0600))]),
          (r"^10_steel", [(O, c, (0.0425, 0.0050, 0.0165), (0.0140, 0.0010, 0.0380))]),
-         (r"^40_polskogel|^polskom|^las_kom", [pols])]
+         (r"^40_polskogel", [pols]), (r"^polskom|^las_kom", [kom]),
+         (r"^polsring_A|^dwarsplaat|^klinknagels_polsring", [ring_a]), (r"^40_polsring_B", [ring_b])]
 
     def vinger(bot):
         duim = bot.startswith("thumb")
@@ -147,24 +188,20 @@ def gewrichten():
                 (0.0077, 0.0012, 0.0074) if duim else (0.0067, 0.0011, 0.0066))
     for f in ("index", "middle", "ring", "thumb"):
         for i in (1, 2, 3):
-            g.append((rf"^40_{f}_0{i}$", [vinger(f"{f}_0{k}_r") for k in (i, i + 1) if k < 4]))
+            g.append((rf"^40_{f}_0{i}_r$", [vinger(f"{f}_0{k}_r") for k in (i, i + 1) if k < 4]))
     for f in ("index", "middle", "ring", "pinky"):
-        g.append((rf"^40_middenhand_{f}$", [vinger(f"{f}_01_r")]))
-    g += [(r"^40_pinkstomp", [vinger("pinky_01_r")]), (r"^40_(duimsteun|handring|duimkap)", [vinger("thumb_01_r")])]
+        g.append((rf"^40_eerste_lid_{f}$", [vinger(f"{f}_01_r")]))
+    g += [(r"^40_pinkstomp", [vinger("pinky_01_r")]), (r"^40_duimsteun", [vinger("thumb_01_r")])]
     return [(re.compile(p), v) for p, v in g]
 
 
 def klemranden():
-    """(richting, plaats langs die richting) van elke rand waar een klem of ring op een buis zit, 1 mm ernaast."""
-    B, D = ({i["id"]: i for i in kit.P["parts"][d]["items"]} for d in ("20_bovenarm", "30_onderarm"))
-    uit = [((1, 0, 0), x) for x in (B["kraag"]["x"][1] + 0.002, B["klem_1"]["x"][0] - 0.0015, B["klem_1"]["x"][1] + 0.0015,
-                                    D["klem_2"]["x"][1] + 0.002, D["polsklem_A"]["x"][0] - 0.002, D["polsklem_A"]["x"][1] + 0.002)]
-    for k, teken in ((B["klem_0"], 1), (D["klem_3"], -1)):
-        h = math.radians(k["scheef"]["graden"])
-        r = (math.cos(h), teken * math.sin(h), 0)
-        m, b = sum(k["x"]) / 2 * r[0], (k["x"][1] - k["x"][0]) / 2
-        uit += [(r, m - b - 0.0015), (r, m + b + 0.0025)]
-    return uit
+    """(richting, plaats langs die richting) van elke rand waar een band of ring op een buis zit, 1,5 tot 2,5 mm ernaast. De
+    banden staan scheef: hun randen zijn vlakken, nagemeten op de gebouwde delen (20 en 30)."""
+    recht = (1.0, 0.0, 0.0)
+    b1, b2, b3, hk = (0.9975, -0.0710, 0.0), (0.9969, 0.0790, 0.0), (0.9961, 0.0, -0.0880), (0.9988, -0.0499, 0.0)
+    return [(recht, 0.1065), (recht, 0.0705), (recht, 0.0955), (b1, 0.1995), (b1, 0.2230), (b2, 0.3345), (b2, 0.3695), (hk, 0.4095), (hk, 0.4215),
+            (b3, 0.4497), (b3, 0.4760), (recht, 0.5100)]
 
 
 # ---------- de groep ----------
@@ -277,6 +314,30 @@ def groep():
     dicht = min_(1.0, ao.outputs["AO"])
     holte = bereik(plus(dicht, maal(wiebel, 0.35)), 0.12, 0.62)
 
+    #    wijde insluiting: hier blijft roet en stof liggen (onder een plaat, tussen de buizen, binnen de kast)
+    ver = N.new("ShaderNodeAmbientOcclusion")
+    ver.samples = 6
+    ver.inputs["Distance"].default_value = 0.028
+    diep = bereik(plus(min_(1.0, ver.outputs["AO"]), maal(min_(veeg, 0.5), 0.5)), 0.30, 0.85)
+
+    # eigen tekening van een groot vlak: krassen, een verkleurde plek, een deuk (EIGEN)
+    kr = delen(eigen("aw_kras"))                      # sterkte
+    dr = N.new("ShaderNodeVectorRotate")
+    dr.rotation_type = "EULER_XYZ"
+    L.new(bouw, dr.inputs["Vector"])
+    L.new(eigen("aw_krasas"), dr.inputs["Rotation"])
+    haal = ruis(620.0, 2.0, 0.5, 0.15, vec("MULTIPLY", dr.outputs[0], (0.035, 1.0, 1.0)))
+    haal2 = ruis(900.0, 2.0, 0.5, 0.15, vec("MULTIPLY", dr.outputs[0], (1.0, 0.05, 1.0)))
+    haal = reken("MAXIMUM", bereik(haal, 0.655, 0.685), maal(bereik(haal2, 0.690, 0.715), 0.8))
+    haal = maal(maal(haal, bereik(grof, 0.40, 0.52)), kr[0])
+    pl = delen(eigen("aw_plekm"))                     # straal, sterkte
+    pd = plus(vec("LENGTH", vec("SUBTRACT", bouw, eigen("aw_plek")), uit="Value"), maal(min_(grof, 0.5), 0.016))
+    plekv = maal(bereik(pd, pl[0], maal(pl[0], 0.55)), pl[1])
+    plekrand = maal(maal(bereik(pd, maal(pl[0], 1.25), pl[0]), min_(1.0, bereik(pd, pl[0], maal(pl[0], 0.8)))), pl[1])
+    dk = delen(eigen("aw_deukm"))                     # straal, diepte
+    dd = vec("LENGTH", vec("SUBTRACT", bouw, eigen("aw_deuk")), uit="Value")
+    deuk = bereik(plus(dd, maal(min_(midden, 0.5), 0.002)), dk[0], 0.0)
+
     # rand: verschil tussen de afgeronde en de echte normaal
     bev, geo = N.new("ShaderNodeBevel"), N.new("ShaderNodeNewGeometry")
     bev.samples = 6
@@ -284,10 +345,11 @@ def groep():
     rand = bereik(vec("DOT_PRODUCT", bev.outputs["Normal"], geo.outputs["Normal"], "Value"), 0.992, 0.925)
     rand = maal(rand, bereik(plus(midden, maal(veeg, 0.5)), 0.56, 0.78))          # onderbroken, niet als een lijn getrokken
     rand = maal(rand, min_(1.0, maal(holte, 0.9)))
+    rand = maal(rand, plus(1.0, maal(reken("MINIMUM", tek[2], 0.0), 1.6)))        # een donker stuk is ook minder blank gesleten
     rand = reken("MULTIPLY", rand, IN["Sleet"], True)
 
     # blank en vet rond de gewrichten van dit object
-    blank, vet = None, None
+    blank, vet, koek = None, None, None
     for i in (1, 2):
         d = vec("SUBTRACT", bouw, eigen(f"aw_c{i}"))
         as_ = eigen(f"aw_a{i}")
@@ -295,10 +357,13 @@ def groep():
         straal = vec("LENGTH", vec("SUBTRACT", d, vec("SCALE", as_, schaal=h)), uit="Value")
         h = reken("ABSOLUTE", h)
         v, b = delen(eigen(f"aw_v{i}")), delen(eigen(f"aw_b{i}"))
+        korst = maal(bereik(plus(vec("LENGTH", d, uit="Value"), maal(wiebel, 0.010)), plus(maal(v[2], 1.40), 0.002), maal(v[2], 0.80)), reken("GREATER_THAN", v[2], 0.0001))
+        koek = korst if koek is None else reken("MAXIMUM", koek, korst)
         s = maal(reken("MULTIPLY", min_(v[1], reken("ABSOLUTE", min_(h, v[0]))), 2200.0, True),
                  reken("MULTIPLY", min_(v[2], plus(straal, maal(wiebel, 0.004))), 900.0, True))
         k = maal(reken("MULTIPLY", min_(b[1], reken("ABSOLUTE", min_(straal, b[0]))), 1600.0, True), reken("MULTIPLY", min_(b[2], h), 1600.0, True))
         vet, blank = (s, k) if vet is None else (reken("MAXIMUM", vet, s), reken("MAXIMUM", blank, k))
+    blank = maal(blank, plus(1.0, maal(reken("MINIMUM", tek[2], 0.0), 1.3)))
     # blank waar een klem op een buis zit: de buis is er ooit in verschoven
     schuif = None
     for r, x in klemranden():
@@ -320,6 +385,10 @@ def groep():
     kleur = meng(maal(poets, 0.55), kleur, IN["Blank"])
     ruw = min_(ruw, maal(poets, 0.09))
     metaal = IN["Metaal"]
+    #    verkleurde plek: verbrand, blauwzwart met een bruine rand; krassen door de huid heen, om en om blank en vol vuil
+    kleur = meng(maal(plekrand, 0.55), kleur, (0.105, 0.052, 0.020, 1))
+    kleur = meng(maal(plekv, 0.80), kleur, (0.0155, 0.0135, 0.0140, 1))
+    ruw = naar(plekv, ruw, 0.58)
     #    verfresten: bladdert af in schilfers, met een donkere rand eromheen
     zit = eigen("aw_verfs", "Fac")
     schil = plus(maal(grof, 0.66), maal(midden, 0.34))
@@ -346,17 +415,17 @@ def groep():
         d = vec("SUBTRACT", bouw, eigen(f"aw_s{i}"))
         dx = delen(d)[0]
         zij = vec("LENGTH", vec("MULTIPLY", d, (0.0, 1.0, 1.0)), uit="Value")
-        s = maal(reken("MULTIPLY", min_(0.0031, plus(zij, maal(dx, 0.07))), 700.0, True), reken("MULTIPLY", plus(dx, 0.0004), 900.0, True))
-        s = maal(s, reken("MULTIPLY", min_(0.020, dx), 75.0, True))
+        s = maal(reken("MULTIPLY", min_(0.0036, plus(zij, maal(dx, 0.055))), 650.0, True), reken("MULTIPLY", plus(dx, 0.0004), 900.0, True))
+        s = maal(s, reken("MULTIPLY", min_(0.029, dx), 60.0, True))
         loop = s if loop is None else reken("MAXIMUM", loop, s)
-    loop = maal(loop, bereik(streep, 0.34, 0.56, 0.25, 1.0))
+    loop = maal(loop, bereik(streep, 0.34, 0.52, 0.45, 1.0))
     rk = meng(bereik(midden, 0.36, 0.66), IN["Vlekrand"], IN["Vlekmidden"])
     rk = meng(maal(kern, bereik(fijn, 0.40, 0.62)), rk, IN["Vlekkern"])
     put = bereik(fijn, 0.56, 0.68)
     rk = meng(maal(put, 0.70), rk, (0.010, 0.006, 0.004, 1))
     kleur = meng(vlek, kleur, rk)
-    kleur = meng(maal(loop, 0.85), kleur, meng(bereik(streep, 0.45, 0.65), IN["Vlekrand"], IN["Vlekkern"]))
-    vuil = reken("MAXIMUM", vlek, maal(loop, 0.85))
+    kleur = meng(maal(loop, 0.92), kleur, meng(bereik(plus(streep, maal(min_(toeval, 0.5), 0.1)), 0.42, 0.60), IN["Vlekrand"], IN["Vlekkern"]))
+    vuil = reken("MAXIMUM", vlek, maal(loop, 0.92))
     metaal = maal(metaal, naar(vuil, 1.0, IN["Vlekmetaal"]))
     ruw = naar(vuil, ruw, IN["Vlekruw"])
     #    groen op koper en messing: alleen waar het vocht blijft staan
@@ -368,12 +437,22 @@ def groep():
     # 4. vuil in de holtes: donkerder in de wijde holte, zwart in de naad zelf
     kleur = meng(holte, kleur, (0.70, 0.64, 0.57, 1), "MULTIPLY")
     naad = bereik(dicht, 0.44, 0.82)
-    kleur = meng(maal(naad, 0.86), kleur, (0.0210, 0.0155, 0.0115, 1))
+    kleur = meng(maal(naad, 0.86), kleur, (0.0330, 0.0235, 0.0165, 1))
     metaal = maal(metaal, min_(1.0, maal(naad, 0.85)))
     ruw = plus(ruw, maal(holte, 0.10), True)
 
+    #    roet en stof verderop in de schaduw, en de korst van oud vet rond een scharnier
+    kleur = meng(maal(diep, 0.65), kleur, (0.42, 0.36, 0.31, 1), "MULTIPLY")
+    metaal = maal(metaal, min_(1.0, maal(diep, 0.45)))
+    ruw = plus(ruw, maal(diep, 0.10), True)
+    koek = maal(koek, bereik(plus(maal(holte, 0.55), maal(grof, 0.80)), 0.42, 0.62))
+    kleur = meng(maal(koek, 0.88), kleur, meng(bereik(fijn, 0.42, 0.62), (0.0130, 0.0095, 0.0068, 1), (0.042, 0.0290, 0.0180, 1)))
+    metaal = maal(metaal, min_(1.0, maal(koek, 0.9)))
+    ruw = naar(koek, ruw, bereik(midden, 0.40, 0.60, 0.42, 0.85))
+
     # 5 en 6. blank waar het schuift, en sleet op de randen
-    bloot = reken("MAXIMUM", rand, maal(blank, 0.92))
+    bloot = reken("MAXIMUM", reken("MAXIMUM", rand, maal(blank, 0.92)), maal(haal, bereik(veeg, 0.42, 0.50, 0.25, 0.75)))
+    kleur = meng(maal(haal, bereik(veeg, 0.42, 0.50, 0.80, 0.0)), kleur, (0.012, 0.009, 0.0065, 1))
     kleur = meng(bloot, kleur, meng(maal(blank, bereik(kras, 0.35, 0.60)), IN["Blank"], (0.82, 0.80, 0.77, 1), "MULTIPLY"))
     metaal = plus(metaal, maal(bloot, 0.9), True)
     ruw = naar(maal(rand, 0.6), ruw, 0.24)
@@ -391,6 +470,8 @@ def groep():
     ho = plus(maal(vlek, 0.35), maal(maal(put, vlek), -0.8))
     ho = plus(ho, maal(midden, naar(vlek, 0.30, 0.8)))
     ho = plus(ho, maal(verf, 0.35))
+    ho = plus(ho, maal(koek, plus(maal(midden, 1.4), 0.5)))
+    ho = min_(ho, maal(haal, 0.5))
     b = N.new("ShaderNodeBump")
     vul(b.inputs["Strength"], naar(reken("MAXIMUM", blank, maal(poets, 0.7)), 0.55, 0.10))
     b.inputs["Distance"].default_value = 0.00035
@@ -398,7 +479,11 @@ def groep():
     #    de deukjes en korrel van de bouwer verdwijnen waar het metaal glad geschuurd is
     glad = reken("MAXIMUM", maal(blank, 0.85), maal(poets, 0.70))
     basis = vec("ADD", vec("SCALE", IN["Normal"], schaal=min_(1.0, glad)), vec("SCALE", geo.outputs["Normal"], schaal=glad))
-    L.new(vec("NORMALIZE", basis), b.inputs["Normal"])
+    db = N.new("ShaderNodeBump")                      # de deuk: een kom van een millimeter diep, alleen in de normal
+    db.inputs["Strength"].default_value, db.inputs["Distance"].default_value = 1.0, 1.0
+    L.new(maal(maal(deuk, dk[1]), -1.7), db.inputs["Height"])
+    L.new(vec("NORMALIZE", basis), db.inputs["Normal"])
+    L.new(db.outputs["Normal"], b.inputs["Normal"])
 
     for naam, w in (("Kleur", kleur), ("Metaal", metaal), ("Ruw", ruw), ("Normal", b.outputs["Normal"])):
         L.new(w, UIT[naam])
@@ -433,7 +518,7 @@ def leg(m, s):
     else:
         geo = nt.nodes.new("ShaderNodeNewGeometry")
         nt.links.new(geo.outputs["Normal"], g.inputs["Normal"])
-    for naam, w in (("Donker", d["donker"]), ("Licht", d["licht"]), ("Blank", tuple(v * 0.78 for v in d["blank"])), *zip(("Vlekrand", "Vlekmidden", "Vlekkern"), d["vkleur"])):
+    for naam, w in (("Donker", d["donker"]), ("Licht", d["licht"]), ("Blank", tuple(v * 0.68 for v in d["blank"])), *zip(("Vlekrand", "Vlekmidden", "Vlekkern"), d["vkleur"])):
         g.inputs[naam].default_value = (*w, 1.0)
     for naam, w in (("Metaal", "metaal"), ("Ruw", "ruw"), ("Sleet", "sleet"), ("Vlek", "vlek"), ("Vlekruw", "vruw"), ("Vlekmetaal", "vmetaal"), ("Groen", "groen")):
         g.inputs[naam].default_value = d[w]
@@ -499,7 +584,7 @@ def merk():
     inv = kit.root().matrix_world.inverted()
     gw = gewrichten()
     metaal = [o for o in bpy.data.objects if o.type == "MESH" and any(s.material and s.material.get("afgewerkt") in SOORT for s in o.material_slots)]
-    plaats, tel = {}, dict(gewricht=0, stuk=0, buis=0, streep=0)
+    plaats, tel = {}, dict(gewricht=0, stuk=0, eigen=0, buis=0, streep=0)
     for o in metaal:
         if o.data.users > 1:                                # kopieën van kit.radial delen een mesh, maar niet hun plaats
             o.data = o.data.copy()
@@ -523,6 +608,17 @@ def merk():
                 if vk:
                     o["aw_verf"], o["aw_verfs"] = list(vk), float(vs)
                 tel["stuk"] += 1
+                break
+        for p, w in EIGEN:
+            if re.search(p, naam):
+                S = armkit.seg("hand_r") if w.get("hand") else Matrix.Identity(4)
+                if "kras" in w:
+                    o["aw_kras"], o["aw_krasas"] = [float(w["kras"][0]), 0.0, 0.0], [math.radians(g) for g in w["kras"][1]]
+                for k in ("plek", "deuk"):
+                    if k in w:
+                        c, straal, sterk = w[k]
+                        o["aw_" + k], o[f"aw_{k}m"] = [float(x) for x in S @ Vector(c)], [float(straal), float(sterk), 0.0]
+                tel["eigen"] += 1
                 break
         if BUIZEN.search(naam):
             o["aw_buis"] = 1.0
@@ -575,4 +671,4 @@ def build(ctx):
     print(f"[report] 70_afwerking: laag op {sum(v for k, v in tel.items() if k in SOORT)} metaalmaterialen; alles per soort: "
           f"{', '.join(f'{k} {v}' for k, v in sorted(tel.items()))}; onaangeraakt: {', '.join(niet) or 'geen'}")
     n = merk()
-    print(f"[report] 70_afwerking: objecten met een gewricht {n['gewricht']}, met een eigen tekening {n['stuk']}, buizen met schuurplekken {n['buis']}, strepen onder bouten {n['streep']}")
+    print(f"[report] 70_afwerking: objecten met een gewricht {n['gewricht']}, met een eigen toon {n['stuk']}, grote vlakken met krassen, plek of deuk {n['eigen']}, buizen met schuurplekken {n['buis']}, strepen onder bouten {n['streep']}")

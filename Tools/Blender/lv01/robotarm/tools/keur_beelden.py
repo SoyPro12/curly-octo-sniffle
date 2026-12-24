@@ -153,15 +153,18 @@ LAMPEN = {
 }
 BELICHTING = 0.70     # de lens gloeit op een vaste sterkte: liever weinig licht en een langere belichting dan andersom
 LICHT = 1.0                             # alles samen (omgeving getint zoals de muur op de sheet)
+# Per beeld: recht van opzij valt het hoofdlicht vlak op de arm en was de mediaan 72 tegen 49 op de sheet (v6, gemeten met
+# tools/sheet_meting.py). De sheet is per aanzicht apart belicht; wij ook.
+LICHT_PER_BEELD = {"arm_zij": 0.70}
 OMGEVING = (0.110, 0.092, 0.078)
 ACHTERGROND = (0.113, 0.081, 0.058)     # alleen wat de camera achter de arm ziet: de muur van de sheet, (118, 98, 80) in beeld
 
 
-def licht(scene, cam, focus, span):
+def licht(scene, cam, focus, span, schaal=1.0):
     """Vier vlakke lampen rond het doel, in de assen van de camera. Geeft de objecten terug om ze weer op te ruimen."""
     M = cam.matrix_world.to_3x3()
     doel = kit.root().matrix_world @ Vector(focus)
-    f = float(os.environ.get("LICHT", LICHT))
+    f = float(os.environ.get("LICHT", LICHT)) * schaal
     uit = []
     for naam, (plek, b, h, sterk, kleur) in LAMPEN.items():
         li = bpy.data.lights.new("keur_" + naam, "AREA")
@@ -198,7 +201,7 @@ def romp_donker():
         b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
         n = nt.nodes.new("ShaderNodeMixRGB")
         n.blend_type = "MULTIPLY"
-        n.inputs["Fac"].default_value, n.inputs["Color2"].default_value = 1.0, (0.20, 0.165, 0.135, 1)      # v6: donker en warm, zoals de jas en het hemd achter de arm op de sheet (was 0.42 grijs: de bleke romp was het lichtste in beeld)
+        n.inputs["Fac"].default_value, n.inputs["Color2"].default_value = 1.0, (0.125, 0.10, 0.08, 1)      # v6: donker en warm, zoals de jas en het hemd achter de arm op de sheet (was 0.42 grijs: de bleke romp was het lichtste in beeld)
         if b.links:
             nt.links.new(b.links[0].from_socket, n.inputs["Color1"])
         nt.links.new(n.outputs["Color"], b)
@@ -280,7 +283,7 @@ def main():
             van, op = R @ Vector(van[1]), R @ Vector((0, -1, 0))
         bx, by = (lang, round(lang / verh)) if verh >= 1 else (round(lang * verh), lang)
         camera(scene, naam, focus, van, op, span, bx, by, rol)
-        lampen = licht(scene, scene.camera, focus, span)
+        lampen = licht(scene, scene.camera, focus, span, LICHT_PER_BEELD.get(naam, 1.0))
         scene.render.filepath = os.path.join(uit, naam + ".png")
         bpy.ops.render.render(write_still=True)
         print(f"[preview] keur {naam}: {bx}x{by} -> {os.path.relpath(scene.render.filepath, HERE)}")
