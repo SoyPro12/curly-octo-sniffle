@@ -46,6 +46,8 @@ STROOK = 0.0035  # breedte van de nieuwe strook tussen de onderrand van het hoof
 HUIDKANT, STOFKANT = 0.013, 0.008  # zover mag de lijn van de labelgrens liggen, aan de kant van de huid en van de stof
 HOOFD = "/mnt/project-files/personage-lv01/hoofd"
 VASTE_HALS = None  # pad van een bestaande doel_hals.txt: de hals wordt dan niet opnieuw vervormd maar daaruit gelezen (zie samen_geheel.py)
+# In die lijst mag ook de rest van het hoofd anders zijn dan in doel_ogen.txt, zoals de mond in mh_v6_doel/doel_mond_hals_v2.txt.
+KAARTEN = os.path.join(HOOFD, "mh_v2", "kaarten")  # kleur.png en normal.png van het hoofd; voor v6: mh_v6/kaarten (hoofd_mh_v6.py)
 
 
 class Paden:
@@ -121,7 +123,9 @@ def stap_haal(p):
         me = bpy.data.objects[naam].data
         np.savez(p.w(naam + ".npz"), mat=_haal(me.polygons, "material_index", 1, np.int32), **_mesh(me))
         print(naam, [m.name for m in me.materials], flush=True)
-    _beeld(bpy.data.images["kleur.png"], "mh_kleur.npy", p)
+    from PIL import Image
+
+    np.save(p.w("mh_kleur.npy"), np.asarray(Image.open(os.path.join(KAARTEN, "kleur.png")).convert("RGB"))[::-1])
     for n in ("basecolor", "hals"):
         _beeld(bpy.data.images[f"tex_{n}.jpg"], f"v1_{n}.npy", p)
 
@@ -640,7 +644,7 @@ def stap_kleur(p):
     # onderaan staat in de normaalkaart de afgesneden rand van de oude buste: die groef loopt weg naar vlak
     from PIL import Image
 
-    nk = np.asarray(Image.open(os.path.join(HOOFD, "mh_v2", "kaarten", "normal.png")).convert("RGB"))[::-1].astype(np.float32)
+    nk = np.asarray(Image.open(os.path.join(KAARTEN, "normal.png")).convert("RGB"))[::-1].astype(np.float32)
     assert nk.shape[0] == nm, nk.shape
     vlakker = np.zeros((nm, nm), np.float32)
     vlakker[op] = 1 - glad((laag - 1.505) / 0.035)
@@ -1153,7 +1157,7 @@ def stap_blend(p):
     doel = np.loadtxt(os.path.join(HOOFD, "mh_v3_ogen", "doel_ogen.txt"))
     obj = (V["v1"] - PLAATS) * 100
     ver = np.linalg.norm(V["v1"] - V["v0"] - PLAATS, axis=1)
-    m = np.flatnonzero(ver > 1e-5)
+    m = np.flatnonzero(ver > (1e-9 if VASTE_HALS else 1e-5))  # een gegeven lijst komt er letterlijk weer uit, ook de kleinste stapjes
     controle = np.abs(V["v0"] * 100 @ st["R"].T + st["t"] - doel[: len(obj)]).max()
     nieuw = doel.copy()
     nieuw[m] = obj[m] @ st["R"].T + st["t"]

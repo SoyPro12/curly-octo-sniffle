@@ -1,13 +1,19 @@
 """Voegt LV01 samen tot een personage: lichaam met batterij, robotarm B en het hoofd met MetaHuman-topologie.
 
-Gebruik: python samen_geheel.py <lichaam_v2.blend> <robotarm_manny.blend> <map lichaam/rig> <doel_hals.txt> <uitvoermap> [stap ...]
+Gebruik: python samen_geheel.py <lichaam_v2.blend> <robotarm_manny.blend> <map lichaam/rig> <doel_hals.txt> <uitvoermap> [--kaarten <map>] [--naam <naam>] [stap ...]
 Naast de lichaam-blend horen kaart.npz en werk/slangpad.npy te liggen (lichaam_batterij.py maakt ze). Zonder stap loopt alles.
+
+  --kaarten   map met kleur.png en normal.png van het hoofd (standaard hoofd/mh_v2/kaarten)
+  --naam      naam van de blend (standaard personage_v1)
+personage_v1 is gemaakt met samen/geheel/doel_hals_v2.txt en zonder opties; personage_v2 met hoofd/mh_v6_doel/doel_mond_hals_v2.txt
+(ogen, mond en hals), --kaarten hoofd/mh_v6/kaarten (hoofd_mh_v6.py) en --naam personage_v2.
 
   arm       samen_arm.py: haal, opruimen, dicht en arm, in <uitvoermap>/werk/arm
   hoofd     samen_hoofd.py: alles tot en met de blend, in <uitvoermap>/werk/hoofd
-  bewaar    personage_v1.blend en kaart.npz; doel_hals.txt alleen als die afwijkt van de gegeven lijst
+  bewaar    <naam>.blend en kaart.npz; doel_hals.txt alleen als die afwijkt van de gegeven lijst
   meten     cijfers.json: halsnaad, doorsteken, binnenkant, rek, handen, rechterarmsgat, onveranderde punten
   beelden   panelen in <uitvoermap>/beelden; een deel kan met beelden:rust,standen,schouder,hals,armsgat
+  naast     alleen op verzoek, naast:<andere blend>: hoofd van die blend naast dat van deze, zonder haar en baard, zelfde camera en licht
 
 Waarom de armketen opnieuw loopt en niet verder gaat op lichaam_v3.blend: de gewichten rond de schouder, de huidkap, de slang en
 de standen veranderen, en de hoofdketen neemt daar de gewichten van de hals uit over. Zo blijft de naad vanzelf dicht.
@@ -58,14 +64,14 @@ def stel_in(p):
 
 
 class Paden:
-    def __init__(self, lichaam, arm, rig, doel, uit):
+    def __init__(self, lichaam, arm, rig, doel, uit, naam="personage_v1"):
         self.lichaam, self.armblend, self.rig, self.doel, self.uit = (os.path.abspath(v) for v in (lichaam, arm, rig, doel, uit))
         self.werk, self.beelden = os.path.join(self.uit, "werk"), os.path.join(self.uit, "beelden")
         for m in (self.werk, self.beelden):
             os.makedirs(m, exist_ok=True)
         self.arm = A.Paden(self.lichaam, self.armblend, self.rig, os.path.join(self.werk, "arm"))
         self.hoofd = H.Paden(self.arm.blend, self.arm.kaart, os.path.join(self.werk, "hoofd"))
-        self.blend, self.kaart = os.path.join(self.uit, "personage_v1.blend"), os.path.join(self.uit, "kaart.npz")
+        self.blend, self.kaart = os.path.join(self.uit, naam + ".blend"), os.path.join(self.uit, "kaart.npz")
         self.rigpunten = self.arm.rigpunten
         stel_in(self)
 
@@ -106,6 +112,11 @@ def stap_bewaar(p):
     p.cijfers(doel_hals=c)
     if os.path.exists(p.doel + ".json"):  # de vervorming van de gladde hals (hals_glad.py)
         p.cijfers(hals_vervorming=json.load(open(p.doel + ".json")))
+    else:
+        from hals_glad import maten
+
+        V = p.hoofd.lees("vorm")
+        p.cijfers(vervorming_tegenover_doel_ogen=maten(V["v0"] + H.PLAATS, V["v1"], V["f"]))
 
 
 # ================================================================ stap meten
@@ -339,12 +350,68 @@ def stap_beelden(p, wat=("rust", "standen", "schouder", "hals", "armsgat")):
         bewaar(rijen, titels, "armsgat_dichtbij")
 
 
-STAPPEN = {"arm": stap_arm, "hoofd": stap_hoofd, "bewaar": stap_bewaar, "meten": stap_meten, "beelden": stap_beelden}
+def stap_naast(p, wat):
+    """beelden/hoofd_v1_naast_v2.jpg: links de andere blend, rechts deze. De tweede helft is alleen vorm en normal map, in grijs."""
+    import types
+
+    import bpy
+
+    kijk = (("gezicht voor", (0, -0.03, 1.635), 0.135, 0, 2, 700, 860), ("driekwart", (0, -0.03, 1.635), 0.135, 40, 2, 700, 860), ("mond dichtbij", (0.0, -0.10, 1.607), 0.042, 0, 0, 700, 520),
+            ("linkeroog dichtbij", (0.034, -0.09, 1.677), 0.030, 10, 0, 700, 520), ("hals schuin", (0.01, -0.03, 1.525), 0.090, 35, 8, 700, 620))  # fmt: skip
+    beeld = {}
+    for k, blend in enumerate((os.path.abspath(wat[0]), p.blend)):
+        sc, neem, _, skelet = A.opstelling(types.SimpleNamespace(blend=blend, werk=p.werk, beelden=p.beelden))
+        A.zet_stand(sc, skelet, "rust")
+        bpy.data.objects["LV01_T_haar_voorlopig"].hide_render = True
+        sc.cycles.samples, sc.render.threads = 32, 4
+        for grijs in (False, True):
+            if grijs:
+                for n in ("MH_huid", "LV01_T_lichaam"):
+                    for m in bpy.data.objects[n].data.materials:
+                        b = next(q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+                        for lk in list(b.links):
+                            m.node_tree.links.remove(lk)
+                        b.default_value = (0.36, 0.36, 0.36, 1)
+            for naam, m, half, az, el, b, h in kijk:
+                beeld[k, grijs, naam] = neem(m, half, az, el, True, b, h)
+    from PIL import Image
+
+    rijen, titels = [], []
+    namen = [os.path.splitext(os.path.basename(q))[0] for q in (wat[0], p.blend)]
+    for v in kijk:
+        rijen.append([beeld[k, g, v[0]] for g in (False, True) for k in (0, 1)])
+        titels.append([f"{v[0]}, {namen[k]}" + (", grijs met normal map" if g else "") for g in (False, True) for k in (0, 1)])
+    # rijen met een verschillende hoogte: per rij een paneel, dan onder elkaar
+    delen = []
+    for i, (rij, t) in enumerate(zip(rijen, titels)):
+        pad = os.path.join(p.werk, f"naast_{i}.png")
+        A.paneel([rij], [t], pad)
+        delen.append(Image.open(pad))
+    blad = Image.new("RGB", (max(d.width for d in delen), sum(d.height for d in delen)), (28, 28, 28))
+    y = 0
+    for d in delen:
+        blad.paste(d, (0, y))
+        y += d.height
+    blad.save(os.path.join(p.beelden, "hoofd_v1_naast_v2.jpg"), quality=92)
+
+
+STAPPEN = {"arm": stap_arm, "hoofd": stap_hoofd, "bewaar": stap_bewaar, "meten": stap_meten, "beelden": stap_beelden, "naast": stap_naast}
 
 
 def main(argv):
-    p = Paden(*argv[:5])
-    for stap in argv[5:] or list(STAPPEN):
+    argv, naam = list(argv), "personage_v1"
+    for optie in ("--kaarten", "--naam"):
+        if optie in argv:
+            i = argv.index(optie)
+            waarde = argv[i + 1]
+            del argv[i : i + 2]
+            if optie == "--naam":
+                naam = waarde
+            else:
+                H.KAARTEN = os.path.abspath(waarde)
+                assert all(os.path.exists(os.path.join(H.KAARTEN, k + ".png")) for k in ("kleur", "normal")), H.KAARTEN
+    p = Paden(*argv[:5], naam)
+    for stap in argv[5:] or [k for k in STAPPEN if k != "naast"]:
         print("==", stap, flush=True)
         stap, _, wat = stap.partition(":")
         STAPPEN[stap](p, *([wat.split(",")] if wat else []))
