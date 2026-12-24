@@ -117,6 +117,16 @@ def roestmat(kit, sleutel, roest, donker, fel, kras):
     r = reken("MULTIPLY", bereik(dot.outputs["Value"], 0.99, 0.90), bereik(fijn, 0.36, 0.54))
     r = reken("MULTIPLY", r, min(1.0, L0["wear_amount"] * 2.1))
     kleur = meng(r, kleur, slijt)
+    # blank geschuurd naast klem 0: de klem is ooit verschoven (een vlak evenwijdig aan de scheve klem)
+    k0 = next(i for i in kit.P["parts"][NAAM]["items"] if i["id"] == "klem_0")
+    c8, s8 = math.cos(R(k0["scheef"]["graden"])), math.sin(R(k0["scheef"]["graden"]))
+    vlak = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    K.new(co, vlak.inputs[0])
+    vlak.inputs[1].default_value = (c8, s8, 0)
+    x8 = sum(k0["x"]) / 2 * c8 + (k0["x"][1] - k0["x"][0]) / 2
+    blank = reken("MULTIPLY", bereik(vlak.outputs["Value"], x8 + 0.0008, x8 + 0.0016), bereik(vlak.outputs["Value"], x8 + 0.0080, x8 + 0.0045))
+    blank = reken("MULTIPLY", blank, bereik(fijn, 0.32, 0.55, 0.35, 1.0))
+    kleur = meng(blank, kleur, donkerder(slijt, 1.2))
     K.new(kleur, bs.inputs["Base Color"])
     # het schijnsel van het lampje op het metaal eromheen (elk object ligt in de bouwruimte, zie Bouw.klaar)
     lp = kit.P["parts"][NAAM]["items"]
@@ -146,6 +156,18 @@ def roestmat(kit, sleutel, roest, donker, fel, kras):
     bump.inputs["Distance"].default_value = 0.0006
     K.new(hoogte, bump.inputs["Height"])
     K.new(bump.outputs["Normal"], bs.inputs["Normal"])
+    return m
+
+
+def veegmat(kit):
+    """Uitgelopen roest: dof en zonder metaal. 'vet' in de naam: 70_afwerking laat het dan zoals het is."""
+    m = bpy.data.materials.get("20_vet_roestveeg")
+    if not m:
+        m = bpy.data.materials.new("20_vet_roestveeg")
+        _, bs, _ = kit._bsdf(m)
+        bs.inputs["Base Color"].default_value = (0.050, 0.0195, 0.0070, 1)
+        bs.inputs["Roughness"].default_value = 0.92
+        bs.inputs["Metallic"].default_value = 0.0
     return m
 
 
@@ -421,13 +443,28 @@ def pan_en_kraag(b, it, polar, staal, zwaar, grijs):
                 r -= vlak
             rij.append(polar(a, r, g))
         rijen.append(rij)
-    b.klaar(b.raster("kraag", rijen, staal), "bovenarm_kraag")
+    ob = b.raster("bovenarm_kraag", rijen, staal)
+    leeg = polar(a1 - 0.0009, k["bouten"]["op_r"], 247.5)       # hier ontbreekt een bout: een leeg, blind gat
+    ob = gaten(b, ob, [b.draai("snij", [(-0.009, 0), (-0.009, 0.0022), (-0.0006, 0.0022), (0.002, 0.0031), (0.002, 0)], staal, leeg, X_AS, 24)])
+    b.klaar(ob)
+    # de roeststreep onder het lege gat, naar beneden (lichaamsrichting, in het vlak van de schijf)
+    rijen = []
+    for i in range(17):
+        u = i / 16
+        hw = 0.0019 * (1 - 0.75 * u) * (1 + 0.35 * noise.noise(Vector((u * 7, 2.0, 0)))) * (0.4 if i == 16 else 1)
+        m = leeg + Vector((0, 0.0007 * math.sin(u * 5), 0.0019 + 0.0125 * u))
+        rijen.append([m + Vector((h, w * hw, 0)) for w, h in ((-1, -0.0001), (-0.6, 0.00010), (0, 0.00016), (0.6, 0.00010), (1, -0.0001))])
+    b.klaar(b.raster("veeg", rijen, veegmat(b.kit)), "bovenarm_roeststreep")
 
     bo = k["bouten"]
     o = []
-    for i in range(bo["count"]):
+    for i in range(8):
         pos = polar(a1 - 0.0009, bo["op_r"], 22.5 + 45 * i)
-        if i == 5:                          # één vervangen bout: sleufkop
+        if i == 5:                          # hoek 247.5: de bout is weg, zie het lege gat in de kraag
+            continue
+        if i == 2:                          # naast buis B: geen onderlegring, er blijft 0.8 mm
+            o += b.zeskant(pos, (1, 0, 0), bo["kop_r"], bo["kop_hoog"], grijs)
+        elif i == 3:                        # één vervangen bout: sleufkop
             o += b.sleuf(pos, (1, 0, 0), bo["kop_r"], bo["kop_hoog"] + 0.0006, grijs)
         else:
             o += b.zeskant(pos, (1, 0.05 * b.rng.uniform(-1, 1), 0.05 * b.rng.uniform(-1, 1)), bo["kop_r"], bo["kop_hoog"] + 0.0006, zwaar, ring=0.0042, mat_ring=grijs)
@@ -694,8 +731,9 @@ def gloei(m, midden, r):
 
 
 # ---------------------------------------------------------------- de bundel: buis A, B en C en twee dunne stangen
-def staaf(b, naam, x0, x1, r, as_yz, mat, deuken=(), groeven=(), na=64, ruw=0.00016, zaad=0.0, stap=0.0010):
-    """Buis langs X met een oneffen wand. deuken: (x, hoek, diepte, breedte). Kopse kanten dicht."""
+def staaf(b, naam, x0, x1, r, as_yz, mat, deuken=(), groeven=(), na=64, ruw=0.00016, zaad=0.0, stap=0.0010, plat=()):
+    """Buis langs X met een oneffen wand. deuken: (x, hoek, diepte, breedte). Kopse kanten dicht.
+    plat: (x, hoek, diepte, lengte): een klap die de wand platslaat, zodat de omtrek van opzij inzakt."""
     o = Vector((0, as_yz[0], as_yz[1]))
     nx = int((x1 - x0) / stap)
     rijen = []
@@ -708,11 +746,56 @@ def staaf(b, naam, x0, x1, r, as_yz, mat, deuken=(), groeven=(), na=64, ruw=0.00
             for dx, dg, diep, br in deuken:
                 da = (g - dg + 180) % 360 - 180
                 rr -= diep * math.exp(-(((x - dx) / br) ** 2 + (R(da) * r / br) ** 2))
+            for dx, dg, diep, lang in plat:
+                u, da = abs(x - dx + 0.0015) / (lang / 2), R((g - dg + 180) % 360 - 180)
+                grens = r - diep * max(0.0, 1 - u ** 3)
+                if u < 1 and math.cos(da) * rr > grens:
+                    rr = grens / math.cos(da)
             for gx in groeven:
                 rr -= 0.0005 * max(0.0, 1 - abs(x - gx) / 0.0009)
             rij.append(o + b.kit.polar(x, rr, g))
         rijen.append(rij)
     return b.raster(naam, rijen, mat)
+
+
+# stang 250: recht tot X 0.120, dan een knik van 3 graden. Schuin naar voren en naar binnen (45 graden) en niet zuiver
+# naar -Y: 4 mm zuiver naar voren landt het eind naast de wand van klem 1 (r 0.0368 om haar midden, de wand eindigt op 0.036).
+KNIK_NAAR = Vector((0, -math.sqrt(0.5), math.sqrt(0.5)))
+
+
+def knik_uit(x, x0=0.120, zacht=0.0008):
+    u = (x - x0) / zacht
+    return math.tan(R(3)) * zacht * (u if u > 30 else math.log1p(math.exp(u)))
+
+
+def opgelaste_lap(b, B, oB, staal, lassen, zwaar):
+    """Gebogen lap op buis B, buiten-achter. parts.json legt hem op X 0.092 tot 0.110, onder klem 0 (die daar van
+    X 0.095 tot 0.111 loopt): hij ligt daarom 18.5 mm dichter bij de kraag."""
+    P, r = B["lap"], B["r"]
+    x0, x1 = (x - 0.0185 for x in P["x"])
+    hh, dik, hart = math.degrees(P["breed_langs_de_omtrek"] / 2 / r), P["dik"], 135.0
+    scheef = 5.0                            # graden verloop over de lengte: met het oog uitgelijnd
+
+    def op(u, w, rr):                       # u 0..1 langs X, w -1..1 om de buis; een hoek is afgeknipt
+        kort = 1 - 0.45 * max(0.0, (u - 0.80) / 0.20) if w > 0 else 1 - 0.18 * max(0.0, (0.12 - u) / 0.12)
+        ruw = 1 + 0.05 * noise.noise(Vector((u * 6, w * 2, 3.0)))
+        return oB + b.kit.polar(x0 + (x1 - x0) * u, rr, hart + scheef * (u - 0.5) + w * hh * kort * ruw)
+    W = [i / 8 - 1 for i in range(17)]
+    rijen = []
+    for i in range(25):
+        u = i / 24
+        bol = 0.0003 * noise.noise(Vector((u * 4, 1.0, 8.0)))
+        rijen.append([op(u, w, r + dik + bol) for w in W] + [op(u, w, r - 0.0004) for w in reversed(W)])
+    b.klaar(b.raster("lap", rijen, staal), "bovenarm_buis_B_lap", bev=0.0004)
+    rand = [(i / 20, 1.0) for i in range(21)] + [(1.0, 1 - i / 10) for i in range(1, 21)] + [(1 - i / 20, -1.0) for i in range(1, 21)] + [(0.0, -1 + i / 10) for i in range(1, 21)]
+    punten = [op(u, w * 1.03, r + 0.0003) for u, w in rand]
+    lang = sum((q - p).length for p, q in zip(punten, punten[1:]))
+
+    def baan(u):
+        f = u * (len(punten) - 1)
+        i = min(int(f), len(punten) - 2)
+        return punten[i].lerp(punten[i + 1], f - i)
+    lassen.append(b.las(baan, lang, 0.00065, zwaar))
 
 
 def buizen(b, it, polar, staal, zwaar, grijs, messing):
@@ -727,31 +810,31 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
 
     # ---- A: de dikste, grijs staal met lasnaad
     r = A["r"]
-    b.klaar(staaf(b, "A", x0, x1, r, A["as_yz"], grijs, [(0.121, 185, 0.0011, 0.006), (0.158, 235, 0.0012, 0.0055), (0.1365, 262, 0.0006, 0.0035), (0.171, 150, 0.0008, 0.005), (0.214, 205, 0.0008, 0.005)],
-                  groeven=(0.0985, 0.1905), na=72, zaad=1.0), "bovenarm_buis_A")
+    b.klaar(staaf(b, "A", x0, x1, r, A["as_yz"], grijs, [(0.121, 195, 0.0007, 0.005), (0.1365, 262, 0.0006, 0.0035), (0.214, 205, 0.0008, 0.005)],
+                  na=96, zaad=1.0, plat=[(A["deuk"]["x"], 180, A["deuk"]["diep"], A["deuk"]["lang"])]), "bovenarm_buis_A")
     h0, h1 = A["huls"]["x"]
     rh = A["huls"]["r"]
     prof = [(h0, r - 0.0004), (h0, rh - 0.0004), (h0 + 0.0004, rh), (h0 + 0.0042, rh), (h0 + 0.0047, rh - 0.0008), (h1 - 0.0061, rh - 0.0008), (h1 - 0.0056, rh), (h1 - 0.0004, rh), (h1, rh - 0.0004), (h1, r - 0.0004)]
     b.klaar(huls(oA, prof, staal), "bovenarm_huls_A")
     for x, g in ((h0 + 0.0022, 198), (h1 - 0.0030, 206)):
         schroeven += b.sleuf(oA + polar(x, rh - 0.0002, g), polar(0, 1, g), 0.0016, 0.0009, zwaar)
-    lassen.append(b.las(lambda u: oA + polar(xk + 0.0002, r + 0.0004, 360 * u), math.tau * r, 0.0014, zwaar))
+    lassen.append(b.las(lambda u: oA + polar(xk + 0.0002, r + 0.0001, 360 * u), math.tau * r, 0.0013, zwaar))
     for a, c in ((h1 + 0.0010, 0.1420), (0.1475, 0.1945)):          # de lasnaad, met een onderbreking
         lassen.append(b.las(lambda u, a=a, c=c: oA + polar(a + (c - a) * u, r - 0.0004, 222 + 3 * math.sin(u * 8)), c - a, 0.0008, zwaar))
     lassen.append(b.las(lambda u: oA + polar(xb - 0.0003, r + 0.0002, 312 + 276 * u), 0.76 * math.tau * r, 0.0012, zwaar))
     # reparatie: ijzerdraad om buis A
     w = 0.00062
     N = 5 * 40 + 13
-    P = [oA + polar(0.1752 + 0.0080 * i / N + 0.0009 * math.sin(i * 0.037), r + w * 0.7 + 0.00025 * math.sin(i * 0.021), 9 * i) for i in range(N + 1)]
+    P = [oA + polar(0.1838 + 0.0070 * i / N + 0.0009 * math.sin(i * 0.037), r + w * 0.7 + 0.00025 * math.sin(i * 0.021), 9 * i) for i in range(N + 1)]
     draad = [b.slang("draad", P, w, zwaar, 8)]
-    s0 = oA + polar(0.1838, r + w, 176)
+    s0 = oA + polar(0.1914, r + w, 176)
     P = [s0 + Vector((0.00042 * math.cos(t * 2.2) + 0.0011 * t / 3, 0.00042 * math.sin(t * 2.2), -0.0007 * t)) for t in [k * 0.12 for k in range(56)]]
     draad.append(b.slang("draad", P, w * 0.8, zwaar, 8))
     b.klaar(draad, "bovenarm_ijzerdraad")
 
     # ---- B: roestig, met een messing huls
     r = B["r"]
-    b.klaar(staaf(b, "B", x0, x1, r, B["as_yz"], zwaar, [(0.112, 60, 0.0009, 0.005), (0.176, 100, 0.0010, 0.006), (0.084, 120, 0.0007, 0.004)], na=56, ruw=0.00038, zaad=7.0), "bovenarm_buis_B")
+    b.klaar(staaf(b, "B", x0, x1, r, B["as_yz"], zwaar, [(0.112, 60, 0.0009, 0.005), (0.176, 100, 0.0010, 0.006), (0.121, 215, 0.0007, 0.004)], na=56, ruw=0.00038, zaad=7.0), "bovenarm_buis_B")
     h0, h1 = B["messing_huls"]["x"]
     rh = B["messing_huls"]["r"]
     prof = [(h0, r - 0.0006), (h0, rh - 0.0004), (h0 + 0.0004, rh), (h0 + 0.0050, rh), (h0 + 0.0055, rh - 0.0008)]
@@ -761,7 +844,9 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
     b.klaar(huls(oB, prof, messing), "bovenarm_messing_huls")
     for x, g in ((h0 + 0.0027, 95), (h1 - 0.0036, 118), (h1 - 0.0036, 20)):
         schroeven += b.sleuf(oB + polar(x, rh - 0.0002, g), polar(0, 1, g), 0.0015, 0.0009, zwaar)
-    o = b.zeskant(oB + Vector((xk - 0.0009, 0, 0)), (1, 0, 0), r + 0.0020, 0.0058, staal, onder=0.0)       # wartelmoer op de kraag
+    o = []
+    lassen.append(b.las(lambda u: oB + polar(xk - 0.0004, r, 360 * u), math.tau * r, 0.0007, zwaar))     # krap: 0.8 mm tot de boutkop
+    opgelaste_lap(b, B, oB, staal, lassen, zwaar)
     # slangklem met schroef, bij klem 1
     xs = 0.1815
     o.append(huls(oB, [(xs - 0.0028, r - 0.0004), (xs - 0.0028, r + 0.0005), (xs - 0.0022, r + 0.0008), (xs + 0.0022, r + 0.0008), (xs + 0.0028, r + 0.0005), (xs + 0.0028, r - 0.0004)], grijs, 48))
@@ -780,9 +865,9 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
     w0, w1 = C["messing_wartel"]["x"]
     rw = C["messing_wartel"]["r"]
     o = [b.draai("wartel", [(w0, r - 0.0004), (w0, rw * 0.93), (w0 + 0.0008, rw), (w0 + 0.0066, rw), (w0 + 0.0072, rw * 0.92), (w0 + 0.0072, r2)], messing, oC, seg=6, closed=True, rol=0.3),
-         b.draai("wartel", [(w0 + 0.0068, r2 - 0.0002), (w0 + 0.0068, 0.0070), (w1 - 0.0008, 0.0068), (w1, 0.0060), (w1, r2 - 0.0002)], messing, oC, seg=40, closed=True)]
+         b.draai("wartel", [(w0 + 0.0068, r2 - 0.0002), (w0 + 0.0068, 0.0092), (w1 - 0.0008, 0.0090), (w1, 0.0080), (w1, r2 - 0.0002)], messing, oC, seg=40, closed=True)]
     b.klaar(o, "bovenarm_wartel")
-    b.klaar([huls(oC, [(xk - 0.0012, r - 0.0004), (xk - 0.0012, r + 0.0025), (xk + 0.0020, r + 0.0025), (xk + 0.0026, r + 0.0019), (xk + 0.0026, r - 0.0004)], grijs, 48)], "bovenarm_flens_C")
+    lassen.append(b.las(lambda u: oC + polar(xk + 0.0001, r + 0.0001, 360 * u), math.tau * r, 0.0012, zwaar))
     lassen.append(b.las(lambda u: oC + polar(xb - 0.0002, r2 + 0.0004, 360 * u), math.tau * r2, 0.0010, zwaar))
     b.klaar(lassen, "bovenarm_buislassen")
     b.klaar(schroeven, "bovenarm_hulsschroeven")
@@ -794,12 +879,9 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
     for i, as_ in enumerate(D["as_op"]):
         g, ra = as_["hoek"], as_["r"]
         o, xm = polar(0, ra, g), sp["x_midden"][i]
-        zij = polar(0, 1, g + 25)           # krom naar buiten, van de buizen weg
 
-        def baan(x, krom=(i == 1), o=o, zij=zij):
-            u = (x - dx0) / (dx1 - dx0)
-            uitw = 0.0018 * math.sin(math.pi * min(1.0, max(0.0, u))) ** 2 if krom else 0.0
-            return o + Vector((x, 0, 0)) + zij * uitw
+        def baan(x, krom=(g == 250), o=o):
+            return o + Vector((x, 0, 0)) + (KNIK_NAAR * knik_uit(x) if krom else Vector())
         N = 150
         xs_ = [dx0 - 0.0012 + (dx1 + 0.0003 - dx0 + 0.0012) * k / N for k in range(N + 1)]
 
@@ -820,77 +902,104 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
         b.klaar(st, f"bovenarm_dunne_stang_{g}")
 
 
-# ---------------------------------------------------------------- klem 0: smalle band, 6 graden scheef
+# ---------------------------------------------------------------- klem 0: tweedelige klem met flenzen, scheef
+NADEN = ((80.0, 0.004), (215.0, 0.002))     # (hoek, spleet). parts.json zegt 200 voor de tweede: daar staat bus_A_eind
+
+
 def klem_0(b, it, polar, staal, zwaar, grijs):
     K = it["klem_0"]
     x0, x1 = K["x"]
     ri, ro = K["r"]
-    xm = (x0 + x1) / 2
-    # +6 graden om Z: een punt op Y -0.030 schuift 3.1 mm naar +X (de elleboog)
-    M = Matrix.Translation((xm, 0, 0)) @ Matrix.Rotation(R(K["scheef"]["graden"]), 4, "Z") @ Matrix.Translation((-xm, 0, 0))
+    xm, hart = (x0 + x1) / 2, Vector((0, *K["middelpunt_yz"]))
+    sch = R(K["scheef"]["graden"])          # om Z: een punt op Y -0.030 schuift naar +X (de elleboog)
+    M = Matrix.Translation((xm, 0, 0)) @ Matrix.Rotation(sch, 4, "Z") @ Matrix.Translation((-xm, 0, 0))
 
     def scheef(obs):
         for ob in obs if isinstance(obs, list) else [obs]:
             ob.matrix_basis = M @ ob.matrix_basis
         return obs
-    split = K["oor"]["hoek"]
-    # gebogen plaat: de randen krullen een halve millimeter om, het midden is vlak
-    prof = [(x0, ri + 0.0004), (x0 + 0.0002, ro - 0.0002), (x0 + 0.0010, ro), (x0 + 0.0024, ro - 0.0005), (xm, ro - 0.0006), (x1 - 0.0024, ro - 0.0005), (x1 - 0.0010, ro), (x1 - 0.0002, ro - 0.0002),
-            (x1, ri + 0.0004), (x1 - 0.0008, ri), (xm, ri), (x0 + 0.0008, ri)]
-    N, rijen = 120, []
-    for i in range(N + 1):
-        rij = []
-        for x, r in prof:
-            s = math.degrees(math.asin(0.001 / r))
-            g = split + s + (360 - 2 * s) * i / N
-            if r > ri + 0.001:
-                r -= 0.0008 * max(0.0, noise.noise(Vector((math.cos(R(g)) * 2.4, math.sin(R(g)) * 2.4, x * 50 + 9))))
-                for dg, dx, diep, br in ((238, x1 - 0.002, 0.0014, 0.005), (155, x0 + 0.003, 0.0011, 0.006)):
-                    r -= diep * math.exp(-((R((g - dg + 180) % 360 - 180) * ro) ** 2 + (x - dx) ** 2) / br ** 2)
-            if x < x0 + 0.0004 or x > x1 - 0.0004:      # de rand is geknipt: niet kaarsrecht
-                x += 0.0004 * noise.noise(Vector((g * 0.06, 3.0, 0)))
-            rij.append(polar(x, r, g))
-        rijen.append(rij)
-    b.klaar(scheef(b.raster("klem0", rijen, staal)), "bovenarm_klem_0")
-    # oren
-    e_r, e_t = polar(0, 1, split), polar(0, 1, split + 90)
-    rt = K["oor"]["tot_r"]
-    for t, nm in ((1, "a"), (-1, "b")):
-        kort = 0.0 if t > 0 else 0.0012     # het ene oor is korter afgezaagd
-        rh = 0.0035
-        om = [(x0 + 0.0004, ri + 0.0015), (x1 - 0.0004, ri + 0.0015)]
-        om += [(x1 - 0.0004 - rh + rh * math.cos(R(a)), rt - kort - rh + rh * math.sin(R(a))) for a in range(0, 91, 15)]
-        om += [(x0 + 0.0004 + rh - rh * math.sin(R(a)), rt - kort - rh + rh * math.cos(R(a))) for a in range(0, 91, 15)]
-        rijen = [[X_AS * x + e_r * r + e_t * (t * z) for x, r in om] for z in (0.001, 0.005)]
-        b.klaar(scheef(b.raster("oor", rijen, staal)), f"bovenarm_klem0_oor_{nm}", bev=0.0006)
-    bo = K["oor"]["bout"]
-    p = X_AS * xm + e_r * 0.0352
-    o = [b.draai("bout", [(-0.0070, 0), (-0.0070, bo["r"]), (0.0055, bo["r"]), (0.0055, 0)], grijs, p, e_t, 16)]
-    o += b.zeskant(p + e_t * 0.005, e_t, bo["kop_r"], bo["kop_hoog"], zwaar, ring=0.0041, mat_ring=grijs)
-    o += b.zeskant(p - e_t * 0.005, -e_t, bo["kop_r"], bo["kop_hoog"] - 0.0006, grijs, tap=0.0018)
-    b.klaar(scheef(o), "bovenarm_klem0_bout")
+
+    def pk(x, r, g):
+        return hart + polar(x, r, g)
+    # de dunne stangen, gezien vanuit het klemmidden: daar is de band eromheen geklopt
+    bult = []
+    for a in it["dunne_stangen"]["as_op"]:
+        q = polar(0, a["r"], a["hoek"])
+        q.y /= math.cos(sch)
+        q -= hart
+        bult.append((math.degrees(math.atan2(q.y, q.z)) % 360, q.length))
+
+    def wand(g):
+        """(binnenstraal, buitenstraal) op hoek g."""
+        a, c = ri, ro
+        for gb, rb in bult:
+            d = abs((g - gb + 180) % 360 - 180)
+            if d < 17:
+                w = 0.5 + 0.5 * math.cos(math.pi * d / 17)
+                a, c = a + (rb + 0.0042 - ri) * w, c + (rb + 0.0056 - ro) * w
+        return a, c
+    prof = [(x0, 0, 0.0004), (x0 + 0.0002, 1, -0.0003), (x0 + 0.0011, 1, 0.0), (x0 + 0.0028, 1, -0.0007), (xm - 0.002, 1, -0.0009), (xm + 0.002, 1, -0.0009), (x1 - 0.0028, 1, -0.0007),
+            (x1 - 0.0011, 1, 0.0), (x1 - 0.0002, 1, -0.0003), (x1, 0, 0.0004), (x1 - 0.0008, 0, 0.0), (xm, 0, 0.0), (x0 + 0.0008, 0, 0.0)]
+    (g0, s0), (g1, s1) = NADEN
+    for nm, van, tot, sa, sc in (("achter", g0, g1, s0, s1), ("voor", g1, g0 + 360, s1, s0)):
+        N, rijen = int((tot - van) / 2.0), []
+        for i in range(N + 1):
+            rij = []
+            for x, uit, dr in prof:
+                ha, hc = (math.degrees(math.asin(sp / 2 / ri)) for sp in (sa, sc))
+                g = van + ha + (tot - van - ha - hc) * i / N
+                r = wand(g)[uit] + dr
+                if uit:                     # deuken en hamerslagen, alleen naar binnen
+                    r -= 0.0008 * max(0.0, noise.noise(Vector((math.cos(R(g)) * 2.4, math.sin(R(g)) * 2.4, x * 50 + 9))))
+                    for dg, dx, diep, br in ((172, x1 - 0.002, 0.0014, 0.005), (128, x0 + 0.003, 0.0012, 0.006)):
+                        r -= diep * math.exp(-((R((g - dg + 180) % 360 - 180) * ro) ** 2 + (x - dx) ** 2) / br ** 2)
+                if x < x0 + 0.0004 or x > x1 - 0.0004:  # de rand is geknipt: niet kaarsrecht
+                    x += 0.0005 * noise.noise(Vector((g * 0.06, 3.0, 0)))
+                rij.append(pk(x, r, g))
+            rijen.append(rij)
+        b.klaar(scheef(b.raster("schaal", rijen, staal)), f"bovenarm_klem_0_{nm}")
+    # flenzen: aan elke naad twee omgezette lippen met een bout en een moer; de lengte en de hoeken verschillen
+    rt, o, lassen = 0.041, [], []
+    for n, (g, sp) in enumerate(NADEN):
+        e_r, e_t = polar(0, 1, g), polar(0, 1, g + 90)
+        for t, kort, h1, h2 in ((1, 0.0, 0.0045, 0.0016), (-1, 0.0013, 0.0022, 0.0040)):
+            z0, z1, top = sp / 2, sp / 2 + 0.004, rt - kort
+            om = [(x0 + 0.0002, ri + 0.0012), (x1 - 0.0002, ri + 0.0012), (x1 - 0.0002, top - h1), (x1 - 0.0002 - h1, top), (x0 + 0.0002 + h2, top), (x0 + 0.0002, top - h2)]
+            rijen = [[hart + X_AS * x + e_r * r + e_t * (t * z) for x, r in om] for z in (z0, z1)]
+            b.klaar(scheef(b.raster("flens", rijen, staal)), f"bovenarm_klem0_flens_{int(g)}_{'a' if t > 0 else 'b'}", bev=0.0006)
+            # de lip is niet omgezet maar aangelast: een rups in de binnenhoek
+            if (n, t) in ((0, -1), (1, 1)):
+                lassen.append(b.las(lambda u, z=z1, t=t, e_r=e_r, e_t=e_t: hart + X_AS * (x0 + 0.0012 + 0.0112 * u) + e_r * (ro - 0.0007) + e_t * (t * (z + 0.0002)), 0.0112, 0.0009, zwaar))
+        p, half = hart + X_AS * (xm + (0.0008 if n else -0.0006)) + e_r * 0.0371, sp / 2 + 0.004
+        o.append(b.draai("bout", [(-half - 0.001, 0), (-half - 0.001, 0.002), (half + 0.001, 0.002), (half + 0.001, 0)], grijs, p, e_t, 16))
+        if n:                               # buiten: sleufkop aan de kant die je ziet, een platte moer naar de kabelbus
+            o += b.sleuf(p + e_t * half, e_t, 0.0034, 0.0024, grijs)
+            o += b.zeskant(p - e_t * half, -e_t, 0.0033, 0.0020, zwaar)
+        else:                               # achter: zeskantbout, het draadeind steekt uit de moer
+            o += b.zeskant(p - e_t * half, -e_t, 0.0035, 0.0030, zwaar, ring=0.0040, mat_ring=grijs)
+            o += b.zeskant(p + e_t * half, e_t, 0.0035, 0.0028, grijs)
+            o.append(b.draai("eind", [(0, 0), (0, 0.0019), (0.0032, 0.0019), (0.0036, 0.0014), (0.0036, 0)], grijs, p + e_t * (half + 0.0026), e_t, 16))
+    b.klaar(scheef(o), "bovenarm_klem0_bouten")
     kn = K["klinknagels"]
-    o = [b.niet(polar(xm + 0.0012 * b.rng.uniform(-1, 1), ro - 0.0009, g), polar(0, 1, g), kn["kop_r"], kn["kop_hoog"] + 0.0008, zwaar) for g in kn["hoeken"]]
+    o = [b.niet(pk(xm + 0.0012 * b.rng.uniform(-1, 1), ro - 0.0012, g), polar(0, 1, g), kn["kop_r"], kn["kop_hoog"] + 0.0011, zwaar) for g in kn["hoeken"]]
     b.klaar(scheef(o), "bovenarm_klem0_klinknagels")
     # zadels: van net in de buiswand tot in de band
     o = []
-    for nm, hoek, br in (("buis_A", 222.0, 0.0085), ("buis_B", 105.0, 0.0085), ("buis_C", 337.0, 0.0075)):
-        d, dz = polar(0, 1, hoek), polar(0, 1, hoek + 90)
-        as_ = Vector((0, *it[nm]["as_yz"]))
-        dwars = as_.dot(dz)
-        binnen = as_.dot(d) + math.sqrt(it[nm]["r"] ** 2 - dwars ** 2) - 0.0010
-        rijen = [[X_AS * x + d * r + dz * w for r, w in ((binnen, -br / 2), (0.0262, -br / 2), (0.0262, br / 2), (binnen, br / 2))] for x in (x0 - 0.0014, x1 + 0.0014)]
+    for nm, br in (("buis_A", 0.0085), ("buis_B", 0.0095), ("buis_C", 0.0085)):
+        as_ = Vector((0, *it[nm]["as_yz"])) - hart
+        d = as_.normalized()
+        dz = X_AS.cross(d)
+        binnen = as_.length + it[nm]["r"] - 0.0010
+        rijen = [[hart + X_AS * x + d * r + dz * w for r, w in ((binnen, -br / 2), (ri + 0.0008, -br / 2), (ri + 0.0008, br / 2), (binnen, br / 2))] for x in (x0 - 0.0014, x1 + 0.0014)]
         o.append(b.kit.bevel(b.raster("zadel", rijen, zwaar), 0.0005, 2))
     b.klaar(scheef(o), "bovenarm_klem0_zadels")
-    # de dunne stangen liggen in een inkeping aan de binnenkant van de band: een rups eromheen, aan beide kanten
-    o = []
-    for g in (250, 290):
-        hart = polar(0, next(a["r"] for a in it["dunne_stangen"]["as_op"] if a["hoek"] == g), g) + (polar(0, 1, g + 25) * 0.0011 if g == 290 else Vector())
-        for x, t in ((x0, -1), (x1, 1)):
-            xs = x + math.tan(R(6)) * 0.0245
-            o.append(b.las(lambda u, xs=xs, t=t, hart=hart: hart + polar(xs + t * 0.0002, 0.0033, 360 * u), 0.020, 0.0008, zwaar))
-    b.klaar(o, "bovenarm_klem0_gatlassen")
-    b.klaar(b.bus((0.106, 0.0, -0.030), (0, 0, -1), 0.005, 0.008, 0.0037, grijs, voet=0.0009), "bovenarm_bus_A_eind")
+    # kabelbus: de band loopt eronder 12 graden schuin weg, dus op een stompje met een las
+    e = it["bus_A_eind"]
+    op, n = Vector(e["op"]), Vector(e["wijst_naar"])
+    b.klaar([b.bus(op, n, 0.005, 0.008, 0.0037, grijs, voet=0.0009), b.draai("stomp", [(-0.0030, 0), (-0.0030, 0.0054), (0.0002, 0.0054), (0.0002, 0)], grijs, op, n, 32)], "bovenarm_bus_A_eind")
+    lassen.append(b.las(lambda u: Vector((op.x + 0.0056 * math.cos(math.tau * u), 0.0056 * math.sin(math.tau * u),
+                                          hart.z - math.sqrt((ro - 0.0004) ** 2 - (0.0056 * math.sin(math.tau * u) - hart.y) ** 2))), 0.035, 0.0008, zwaar))
+    b.klaar(lassen, "bovenarm_klem0_lassen")
 
 
 def zadelplaat(b, it, polar, staal, zwaar):
@@ -899,12 +1008,12 @@ def zadelplaat(b, it, polar, staal, zwaar):
     x0, x1 = K["zadelplaat"]["x"]
     cy, r = K["middelpunt_yz"][0], K["r"][0] + 0.0004
     ob = b.draai("bovenarm_zadelplaat", [(x0, 0), (x0, r), (x1, r), (x1, 0)], staal, (0, cy, 0), seg=72)
-    ob = gaten(b, ob, [b.draai("snij", [(x0 - 0.002, 0), (x0 - 0.002, rg), (x1 + 0.002, rg), (x1 + 0.002, 0)], staal, (0, y, z), seg=24) for y, z, rg in ((0.0080, 0.0145, 0.0055), (0.0245, 0.0115, 0.0045), (0.0060, -0.0195, 0.0050))])
+    ob = gaten(b, ob, [b.draai("snij", [(x0 - 0.002, 0), (x0 - 0.002, rg), (x1 + 0.002, rg), (x1 + 0.002, 0)], staal, (0, y, z), seg=24) for y, z, rg in ((0.0235, 0.0125, 0.0068), (-0.0095, 0.0095, 0.0060), (0.0070, -0.0205, 0.0048))])
     b.klaar(ob, bev=0.0004)
     o = []
     for nm, rb in (("buis_A", it["buis_A"]["r"]), ("buis_B", it["buis_B"]["r"]), ("buis_C", it["buis_C"]["r_na_de_stap"])):
         m = Vector((0, *it[nm]["as_yz"]))
-        o.append(b.las(lambda u, m=m, rb=rb: m + polar(x0 - 0.0002, rb + 0.0003, 360 * u), math.tau * rb, 0.0010, zwaar))
+        o.append(b.las(lambda u, m=m, rb=rb: m + polar(x0 - 0.0002, rb + 0.0002, 360 * u), math.tau * rb, 0.0009, zwaar))
     b.klaar(o, "bovenarm_zadelplaatlas")
 
 
@@ -1002,7 +1111,7 @@ def vork(b, it, staal, zwaar, grijs):
     # herstelplaat op het achtervlak van het brugblok, scheef opgelast
     H = V["herstelplaat"]
     hx, hz, sh = 0.005, 0.015, R(H["scheef"])
-    c, uX, uZ = Vector((0.2330, y1 - 0.0002, -0.002)), Vector((math.cos(sh), 0, math.sin(sh))), Vector((-math.sin(sh), 0, math.cos(sh)))
+    c, uX, uZ = Vector((0.2330, br["y"][1] - 0.0002, -0.002)), Vector((math.cos(sh), 0, math.sin(sh))), Vector((-math.sin(sh), 0, math.cos(sh)))
     om = [(-hx, -hz), (0.3 * hx, -hz), (hx, -0.86 * hz), (hx, 0.1 * hz), (0.96 * hx, 0.55 * hz), (hx, hz), (-0.6 * hx, hz), (-hx, 0.9 * hz), (-0.95 * hx, -0.3 * hz)]
     plaat = b.raster("herstel", [[c + uX * u + uZ * w + Vector((0, y, 0)) for u, w in om] for y in (0, H["dik"] + 0.0002)], zwaar)
     b.klaar(plaat, "bovenarm_herstelplaat", bev=0.0004)
@@ -1080,7 +1189,11 @@ def meet(b, S):
     buis = {"A": ("buis_A",), "B": ("buis_B",), "C": ("buis_C", "stang_C"), "A+huls": ("buis_A", "huls_A"), "B+huls": ("buis_B", "messing_huls"), "C+wartel": ("buis_C", "stang_C", "wartel"),
             "strook 92": ("strook_92",), "bus_B_eind": ("bus_B_eind",), "bus_A_eind": ("bus_A_eind",),
             "voetlippen en beugel": ("strook_92", "strook_134", "strook_180", "strook_222", "strook_268", "mechaniek_beugel", "mechaniek_as", "kooi_bouten"),
-            "stang 250": ("dunne_stang_250",), "stang 290": ("dunne_stang_290",)}
+            "stang 250": ("dunne_stang_250",), "stang 290": ("dunne_stang_290",), "boring van klem 1": ("klem_1",), "bouten van de kraag": ("kraagbouten",),
+            "flenzen en bouten van klem 0": ("klem0_flens_80_a", "klem0_flens_80_b", "klem0_flens_215_a", "klem0_flens_215_b", "klem0_bouten"),
+            "band van klem 0": ("klem_0_voor", "klem_0_achter")}
+    regel = {}
+    nieuw = ("buis_", "huls_A", "messing_huls", "wartel", "stang_C", "ijzerdraad", "dunne_stang_250", "dunne_stang_290", "klem_0", "klem0_", "bus_A_eind", "kraag", "brugblok", "herstelplaat", "zadelplaat", "klem_1", "vorkplaat")
     for ob in b.alle:
         ev = ob.evaluated_get(dg)
         me = ev.to_mesh()
@@ -1102,6 +1215,9 @@ def meet(b, S):
             if nm.startswith(namen):
                 m = maat[g]
                 m[0], m[1], m[2] = min(m[0], min(p.length for p in V)), max(m[1], max(p.length for p in V)), max(m[2], math.degrees(max(p.angle(k) for p in V)))
+        if nm.startswith(nieuw):
+            y, m = min((p.y, p.x) for p in V), min((p.y + 0.52 * abs(0.2777 - p.x), p.x, p.y) for p in V)
+            regel[nm] = (y, m)
         for p in V:
             if 0.19 <= p.x <= 0.30:
                 vak = int((p.x - 0.19) / 0.02 + 1e-6)
@@ -1111,11 +1227,17 @@ def meet(b, S):
     print(f"[part] 20: materiaalslots leeg of ongebruikt: {', '.join(leeg) or 'geen'}")
     for g, (lo, hi, a) in maat.items():
         print(f"[part] 20: {g}: r van het gewricht {lo:.4f} tot {hi:.4f}, tot {a:.1f} graden van k")
-    for p, q in (("A", "B"), ("A", "C"), ("B", "C"), ("A+huls", "B+huls"), ("A+huls", "C+wartel"), ("B+huls", "C+wartel"), ("strook 92", "bus_B_eind"),
+    for p, q in (("A", "B"), ("A", "C"), ("B", "C"), ("A+huls", "B+huls"), ("A+huls", "C+wartel"), ("B+huls", "C+wartel"), ("A", "boring van klem 1"), ("B", "boring van klem 1"), ("C", "boring van klem 1"), ("B", "bouten van de kraag"),
+                 ("flenzen en bouten van klem 0", "bus_A_eind"), ("A", "band van klem 0"), ("B", "band van klem 0"), ("C", "band van klem 0"), ("stang 250", "band van klem 0"), ("stang 290", "band van klem 0"), ("strook 92", "bus_B_eind"),
                  ("A+huls", "bus_A_eind"), ("A", "voetlippen en beugel"), ("B", "voetlippen en beugel"), ("C", "voetlippen en beugel"),
                  ("A+huls", "stang 250"), ("C+wartel", "stang 290")):
         t = BVHTree.FromPolygons(*boom[q])
         print(f"[part] 20: kleinste lucht {p} tot {q}: {min(t.find_nearest(v)[3] for v in boom[p][0]) * 1000:.2f} mm")
+    t = BVHTree.FromPolygons(*boom["A+huls"])
+    for nm, a, c in (("bij de huls van A", 0.0725, 0.0935), ("stang tussen huls en spanner", 0.0955, 0.1240), ("spanner met moeren", 0.1250, 0.1510), ("stang onder de spanner", 0.1530, 0.1920)):
+        print(f"[part] 20: lucht stang 250 tot buis A, {nm}: {min(t.find_nearest(v)[3] for v in boom['stang 250'][0] if a <= v.x <= c) * 1000:.2f} mm")
+    for nm, (y, m) in sorted(regel.items()):
+        print(f"[part] 20: {nm}: voorste punt Y {y[0]:.4f} bij X {y[1]:.4f}; kleinste marge tot de buigkantregel {m[0] * 1000:.1f} mm bij X {m[1]:.4f} Y {m[2]:.4f}")
     hoeken = sorted(S)
     for a, c in zip(hoeken, hoeken[1:]):    # opening halverwege de vrije lengte, tussen de zijkanten
         sa, sc = S[a], S[c]

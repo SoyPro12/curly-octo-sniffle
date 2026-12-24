@@ -1,4 +1,5 @@
-"""40_hand (v4): polskogel, handring, duimsteun, vier middenhandstangen, twaalf kootjes en de afgebroken pink.
+"""40_hand (v5): polskogel, handring, duimsteun, vier middenhandstangen met een rugplaat, twee dwarsbanden en een duimkap,
+twaalf kootjes met gesloten vingertoppen en de afgebroken pink.
 
 Alles wordt per bot gebouwd in de segmentruimte van dat bot (armkit.seg: oorsprong in het gewricht, +X langs het bot,
 Z de scharnieras, +Y de palmkant) en met armkit.put op zijn plaats gezet. Eén object per kootje. Elk scharnier: de
@@ -11,7 +12,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector, noise
+from mathutils import Matrix, Vector, geometry, noise
 
 import armkit
 import kit
@@ -19,19 +20,19 @@ import kit
 RINGETJE = 0.0015
 # lip/h: schijf van de lip; hals/rh: ronde hals; r: schacht; terug: zo ver voor het gewricht stopt de schacht;
 # ring/kraag: stralen; wang, z0, z1: schijven om de scharnieras; pen: straal van de pen
-VINGER = dict(lip=0.0064, h=0.0032, hals=0.0075, rh=0.0032, r=0.0038, terug=0.0080, ring=0.0048, kraag=0.0050,
-              wang=0.0068, z0=0.0038, z1=0.0064, pen=0.0022, top=0.0046, dun=0.0032)
+VINGER = dict(lip=0.0064, h=0.0032, hals=0.0075, rh=0.0032, r=0.0044, terug=0.0080, ring=0.0048, kraag=0.0050,
+              wang=0.0068, z0=0.0038, z1=0.0064, pen=0.0022, top=0.0050, hoed=0.0120)
 DUIM = dict(lip=0.0072, h=0.0036, hals=0.0085, rh=0.0036, r=0.0046, terug=0.0090, ring=0.0056, kraag=0.0058,
-            wang=0.0078, z0=0.0042, z1=0.0072, pen=0.0025, top=0.0054, dun=0.0040)
+            wang=0.0078, z0=0.0042, z1=0.0072, pen=0.0025, top=0.0054, hoed=0.0140)
 
 
 # ---------- materialen: dezelfde tinten als parts.json, met randen, vuil en ruis op de maat van een vinger ----------
-def eigen(key, **anders):
+def eigen(key, naam=None, **anders):
     a = dict(kit.LIBRARY[key], edge=0.0005, crevice=0.0065, scale=170.0)
     a["wear_amount"] = min(1.0, a["wear_amount"] * 1.5)
     a["grime"] = 1.0
     a.update(anders)
-    m = kit.worn_metal("40_" + key, **a)
+    m = kit.worn_metal(naam or "40_" + key, **a)
     tree = m.node_tree
     if tree.nodes.get("40_verschuif"):
         return m
@@ -459,31 +460,31 @@ def kraageind(s, m, d, L, zaad, M=None, mat=None, ring_mat=None):
 
 # ---------- kootjes ----------
 def top(s, m, d, L, soort, zaad):
-    """Topkootje: één gesloten vorm van schacht tot bolle top, met een versleten rubber dop op de palmkant."""
-    R, x0, xc = d["top"], d["hals"], L - d["top"]
-    xn = xc - 2.05 * R                                            # hier is de schacht op zijn dunst
+    """Topkootje: schacht en vingerhoed als één gesloten vorm: een cilinder over de laatste d["hoed"] met een halve bol als eind."""
+    R, r, x0, xc = d["top"], d["r"], d["hals"], L - d["top"]
+    xh = L - d["hoed"]                                            # hier begint de hoed
 
     def straal(x):
         if x >= xc:
             return math.sqrt(max(0.0, R * R - (x - xc) ** 2))
-        if x <= xn:
-            return d["r"] + (d["dun"] - d["r"]) * (x - x0) / (xn - x0)
-        f = (x - xn) / (xc - xn)
-        return d["dun"] + (R - d["dun"]) * math.sin(f * math.pi / 2) ** 1.15
-    xs = [x0 + (xc - x0) * i / 26 for i in range(27)] + [xc + R * math.sin(math.pi / 2 * i / 16) for i in range(1, 16)]
-    s.erbij(rev([(x0, 0)] + [(x, straal(x)) for x in xs] + [(L, 0)], "X", 48, deuk=0.00016, freq=170, zaad=zaad), m["staal"])
+        return r + (R - r) * max(0.0, min(1.0, (x - xh) / 0.0005))
+    xs = [x0 + (xh - x0) * i / 12 for i in range(13)] + [xh + 0.0005 * i / 3 for i in range(1, 4)]
+    xs += [xh + 0.0005 + (xc - xh - 0.0005) * i / 12 for i in range(1, 13)] + [xc + R * math.sin(math.pi / 2 * i / 18) for i in range(1, 18)]
+    s.erbij(rev([(x0, 0)] + [(x, straal(x)) for x in xs] + [(L, 0)], "X", 48, deuk=0.00022, freq=210, zaad=zaad), m["staal"])
     kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"], 0.0004, zaad)
+    # de ril op de overgang: bij elke vinger anders
     if soort == "moer":
-        moer(s, m["zwaar"], xn - 0.0014, xn + 0.0008, d["dun"] + 0.0013, 0.35)
+        moer(s, m["zwaar"], xh - 0.0016, xh + 0.0006, R + 0.0007, 0.35)
     elif soort == "las":
-        s.erbij(las(cirkel(xn - 0.0002, d["dun"] + 0.0001, 15, 372, 32), 0.0006, zaad), m["zwaar"])
+        s.erbij(las(cirkel(xh - 0.0001, R - 0.0001, 15, 372, 32), 0.0006, zaad), m["zwaar"])
     else:
-        kraag(s, m["staal"], xn - 0.0010, xn + 0.0004, d["dun"] + 0.0010, 0.0004, zaad)
-    for k in (1, -1):                                             # klinknagel dwars door de bol
-        kop(s, m["grijs"], "nagel", (Matrix.Identity(4) if k == 1 else OM) @ T((xc - 0.0004, -0.0006, R - 0.0002)), 0.0015, 0.0007)
+        kraag(s, m["staal"], xh - 0.0010, xh + 0.0006, R + 0.0006, 0.0004, zaad)
+    s.erbij(rev([(xh + 0.0019, R - 0.0004), (xh + 0.0023, R + 0.0003), (xh + 0.0029, R + 0.0003), (xh + 0.0033, R - 0.0004)], "X", 40, True, deuk=0.00015, zaad=zaad), m["staal"])
+    for k in (1, -1):                                             # klinknagel dwars door de hoed
+        kop(s, m["grijs"], "nagel", (Matrix.Identity(4) if k == 1 else OM) @ T((xc - 0.0014, -0.0008, R - 0.0002)), 0.0015, 0.0007)
     # rubber: een gesloten kussen dat aan de randen in het metaal duikt
-    nu, nv, half = 30, 28, math.radians(66)
-    a0, a1 = -0.0046, R * math.radians(62)                        # booglengte vanaf het midden van de bol
+    nu, nv, half = 30, 28, math.radians(50)
+    a0, a1 = -0.0030, R * math.radians(58)                        # booglengte vanaf het midden van de bol
     bm, buiten, binnen = bmesh.new(), [], []
     for i in range(nu + 1):
         u = i / nu
@@ -495,7 +496,7 @@ def top(s, m, d, L, soort, zaad):
             v = -1 + 2 * j / nv
             t = v * half * math.sqrt(max(0.05, 1 - abs(2 * u - 1) ** 3))
             rand = min(1.0, 5 * u, 5 * (1 - u), 4 * (1 - abs(v)))
-            dik = -0.0004 + 0.0012 * rand * (2 - rand)
+            dik = -0.0004 + 0.0014 * rand * (2 - rand)
             if 0.25 < u < 0.72 and int(u * 22) % 3 == 0:
                 dik -= 0.0003 * rand
             for q, lijst in ((dik, rij), (-0.0010, rij2)):
@@ -578,7 +579,7 @@ def pinkstomp(col, m):
     lip(s, m, d)
     x0 = d["hals"]
     kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"], 0.0004, zaad)
-    n, r1, r2 = 64, d["r"], 0.0026
+    n, r1, r2 = 64, d["r"], 0.0031
     bm, ringen, rand = bmesh.new(), [], []
     for i in range(n):
         t = math.tau * i / n
@@ -591,7 +592,7 @@ def pinkstomp(col, m):
             j = (i + 1) % n
             bm.faces.new((A[i], B[i], B[j], A[j]))
     s.erbij(bm, m["staal"])
-    s.erbij(rev([(x0, 0), (x0, 0.0028), (0.0100, 0.0027), (0.0104, 0.0012), (0.0102, 0)], "X", 30, deuk=0.0005, freq=500, zaad=2), m["zwaar"])
+    s.erbij(rev([(x0, 0), (x0, 0.0034), (0.0124, 0.0033), (0.0129, 0.0016), (0.0123, 0)], "X", 30, deuk=0.0005, freq=500, zaad=2), m["zwaar"])
     s.erbij(slang([(0.0095, 0.0008, 0.0006), (0.0140, 0.0012, 0.0008), (0.0172, 0.0000, 0.0026), (0.0182, -0.0022, 0.0030), (0.0200, -0.0032, 0.0018)], 0.0005, 8), m["koper"])
     return s.klaar("40_pinkstomp", col, "pinky_01_r")
 
@@ -735,28 +736,387 @@ def middenhand(vinger, col, m, zaad):
         s.erbij(las(cirkel(0.0136, r + 0.0001, 0, 360, 30), 0.0006, zaad), m["staal"], B)
         kraag(s, m["staal"], 0.0140, 0.0206, 0.0045, 0.0004, zaad, B)
         s.erbij(las(cirkel(0.0210, r + 0.0001, 40, 380, 30), 0.0006, zaad + 1), m["staal"], B)
-    # trekdraad op de handrug: van een oogje op de voorrand van de ring naar een oogje op de kraag
-    oog = S.inverted() @ Vector((0.0368, RY - (RUIT + RIN) / 2 - (0.0010 if vinger == "middle" else 0.0), max(-RZ0 - 0.0010, a.z)))
-    y0, y1, xe = oog.y, -(d["kraag"] + 0.0012), eind - 0.0008
-    lijn = [(oog.x - 0.0016, oog.y + 0.0004, oog.z)]
-    for i in range(9):
-        f = i / 8
-        lijn.append((oog.x + (xe - oog.x) * f, y0 + (y1 - y0) * f + 0.0007 * math.sin(math.pi * f), oog.z * (1 - f) + 0.0003 * math.sin(f * 7 + zaad)))
-    s.erbij(slang(lijn, 0.0008, 10), m["zwaar"], S)
-    for px, py, pz, voet in ((oog.x, oog.y, oog.z, None), (xe, y1, 0.0, d["kraag"])):
-        s.erbij(rev(rond([(px - 0.0008, 0.0006), (px - 0.0008, 0.0016), (px + 0.0008, 0.0016), (px + 0.0008, 0.0006)], 0.0003, True), "X", 20, True), m["staal"], S @ T((0, py, pz)))
+    # trekdraad: van een oogje op de stang, naast de stang onder de rugplaat door, en voorbij band 2 door een oogje in de
+    # plaat naar boven, naar de kraag bij de knokkel
+    N, kant = S.inverted(), 1 if vinger == "pinky" else -1
+    xk = (S @ Vector((eind - 0.0008, 0, 0))).x
+    xg = band_x(1, b.z) + 0.0052
+    zij = lambda x: as_z(vinger, x) + kant * 0.0062
+    pad = [(0.0375, zij(0.0375), 0.0020)]
+    for i in range(7):
+        x = 0.040 + (xg - 0.0065 - 0.040) * i / 6
+        pad.append((x, zij(x) + 0.0004 * math.sin(i * 1.7 + zaad), 0.0021 + 0.0004 * math.sin(i * 2.3 + zaad)))
+    pad += [(xg - 0.0030, as_z(vinger, xg) + kant * 0.0036, 0.0040), (xg - 0.0008, as_z(vinger, xg) + kant * 0.0006, 0.0056)]
+    for i in range(6):
+        x = xg + 0.0010 + (xk + 0.0002 - xg - 0.0010) * i / 5
+        pad.append((x, as_z(vinger, x), (0.0067, 0.0074, 0.0077, 0.0077, 0.0076, 0.0076)[i]))
+    s.erbij(slang([N @ vlak(*q) for q in pad], 0.0008, 10), m["zwaar"], S)
+    torus = lambda: rev(rond([(-0.0008, 0.0006), (-0.0008, 0.0016), (0.0008, 0.0016), (0.0008, 0.0006)], 0.0003, True), "X", 20, True)
+    s.erbij(torus(), m["staal"], S @ T(N @ vlak(xk, as_z(vinger, xk), 0.0076)))
+    s.erbij(torus(), m["staal"], S @ T(N @ vlak(0.0400, zij(0.0400), 0.0021)))
+    s.erbij(slang([N @ vlak(0.0400, as_z(vinger, 0.0400) + kant * q, 0.0016) for q in (0.0030, 0.0050)], 0.0009, 10, False), m["staal"], S)
+    s.erbij(rev(rond([(-0.0004, 0.0010), (-0.0004, 0.0023), (0.0004, 0.0022), (0.0007, 0.0016), (0.0005, 0.0010)], 0.0002, True), "Z", 24, True),
+            m["messing"] if vinger == "middle" else m["grijs"], op_plaat(xg, as_z(vinger, xg), PLAAT_U))     # het oogje in de plaat
+    s.erbij(slang([N @ vlak(xk, as_z(vinger, xk), o) for o in (0.0042, 0.0064)], 0.0009, 10, False), m["staal"], S)     # voetje op de kraag
     kraageind(s, m, d, D, zaad, S)
     scharnier(s, m, J, d, {"index": "kruis", "middle": "gleuf", "ring": "gleuf", "pinky": "gleuf"}[vinger],
               1 if vinger != "pinky" else -1, zaad, {"index": 1, "middle": 0, "ring": 1, "pinky": 2}[vinger])
     return s.klaar("40_middenhand_" + vinger, col, "hand_r")
 
 
+# ---------- rugplaat, dwarsbanden en duimkap: de rug van de hand ----------
+VIER = ("pinky", "ring", "middle", "index")                       # oplopend in z
+BOCHT = {"ring": 0.0007, "pinky": -0.0005}
+PLAAT_O, PLAAT_U = 0.0041, 0.0061                                 # onder- en bovenvlak, vanaf de assen van de stangen
+PLAAT_X0 = 0.0360
+RAND = 0.0066                                                     # de zijrand: 0.003 buiten de stang (r 0.0036)
+_AS = {}
+
+
+def _as(vinger):
+    if vinger not in _AS:
+        H = armkit.seg("hand_r").inverted()
+        _AS[vinger] = (H @ armkit.oorsprong(vinger + "_metacarpal_r"), H @ armkit.oorsprong(vinger + "_01_r"))
+    return _AS[vinger]
+
+
+def as_z(vinger, x):
+    a, b = _as(vinger)
+    return a.z + (b.z - a.z) * (x - a.x) / (b.x - a.x)
+
+
+def as_y(vinger, x):
+    a, b = _as(vinger)
+    t = (x - a.x) / (b.x - a.x)
+    return a.y + (b.y - a.y) * t + BOCHT.get(vinger, 0.0) * math.sin(math.pi * max(0.0, min(1.0, t)))
+
+
+def boog(x, z):
+    """De lijn door de assen van de vier stangen op plaats x: (y, dy/dz) op z. Buiten index en pinky rolt ze naar de palm."""
+    K = [(as_z(v, x), as_y(v, x)) for v in VIER]
+    K = [(K[0][0] - 0.0085, K[0][1] + 0.0040)] + K + [(K[3][0] + 0.0085, K[3][1] + 0.0034)]
+    h = [(q[1] - p[1]) / (q[0] - p[0]) for p, q in zip(K, K[1:])]
+    t = [h[0]] + [(p + q) / 2 for p, q in zip(h, h[1:])] + [h[-1]]
+    if z <= K[0][0]:
+        return K[0][1] + t[0] * (z - K[0][0]), t[0]
+    if z >= K[-1][0]:
+        return K[-1][1] + t[-1] * (z - K[-1][0]), t[-1]
+    i = next(i for i in range(5) if z <= K[i + 1][0])
+    (z0, y0), (z1, y1) = K[i], K[i + 1]
+    d = z1 - z0
+    u = (z - z0) / d
+    y = y0 * (1 + 2 * u) * (1 - u) ** 2 + t[i] * d * u * (1 - u) ** 2 + y1 * u * u * (3 - 2 * u) + t[i + 1] * d * u * u * (u - 1)
+    dy = (6 * u * u - 6 * u) * (y0 - y1) / d + t[i] * (1 - u) * (1 - 3 * u) + t[i + 1] * u * (3 * u - 2)
+    return y, dy
+
+
+def vlak(x, z, o):
+    """Punt in het handsegment op afstand o boven (rugkant) de lijn door de stangassen."""
+    y, dy = boog(x, z)
+    w = math.sqrt(1 + dy * dy)
+    return Vector((x, y - o / w, z + o * dy / w))
+
+
+def nrm(x, z):
+    return (vlak(x, z, 0.001) - vlak(x, z, 0.0)).normalized()
+
+
+def op_plaat(x, z, o, draai=0.0):
+    """Frame op de plaat: +Z wijst van de handrug weg."""
+    n = nrm(x, z)
+    ex = Vector((1, 0, 0))
+    M = Matrix.Identity(4)
+    M.col[0].xyz, M.col[1].xyz, M.col[2].xyz, M.col[3].xyz = ex, n.cross(ex), n, vlak(x, z, o)
+    return M
+
+
+def voorrand(z):
+    """x van de voorrand: 0.010 voor de lijn van de knokkels."""
+    K = [(_as(v)[1].z, _as(v)[1].x - 0.0100) for v in VIER]
+    if z <= K[0][0]:
+        return K[0][1]
+    for (z0, x0), (z1, x1) in zip(K, K[1:]):
+        if z <= z1:
+            return x0 + (x1 - x0) * (z - z0) / (z1 - z0)
+    return K[-1][1]
+
+
+def band_x(i, z):
+    """Hart van dwarsband i op z: op een en op twee derde van de plaat, dus schuin, want de plaat is bij de pink korter."""
+    zi, zp = 0.0265, -0.0330
+    lang = [PLAAT_X0 + (voorrand(q) - PLAAT_X0) * (i + 1) / 3 for q in (zp, zi)]
+    return lang[0] + (lang[1] - lang[0]) * (z - zp) / (zi - zp) + (0.0010 if i == 0 else 0.0)
+
+
+def _dicht_op(pts, stap):
+    """Een gesloten lijn met punten op hoogstens `stap` van elkaar."""
+    uit = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        a, b = Vector(a), Vector(b)
+        n = max(1, int((b - a).length / stap + 0.5))
+        uit += [a.lerp(b, k / n) for k in range(n)]
+    return uit
+
+
+def _opp(pts):
+    return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+
+
+def _krimp(pts, d):
+    """Schuift een gesloten lijn (tegen de klok in) d naar binnen."""
+    uit, n = [], len(pts)
+    for i, p in enumerate(pts):
+        t = (pts[(i + 1) % n] - pts[i - 1]).normalized()
+        uit.append(p + Vector((-t.y, t.x)) * d)
+    return uit
+
+
+def _binnen(p, pts):
+    r = False
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]:
+            r = not r
+    return r
+
+
+SCHEUR = -0.0088                                                  # z van de scheur in de voorrand, tussen de draden van ring en middel
+VENSTERS = [  # (x, z), hoeken van de uitsparingen: elk loopt onder een band door
+    [(0.0544, 0.0052), (0.0538, 0.0218), (0.0772, 0.0230), (0.0764, 0.0058)],          # tussen middel en index, onder band 2
+    [(0.0395, -0.0282), (0.0402, -0.0095), (0.0580, -0.0106), (0.0572, -0.0232), (0.0540, -0.0322)],     # over ring en pinky, onder band 1
+]
+
+
+def rugplaat(col, m):
+    s = Stuk()
+    zr = [as_z("index", x) + RAND for x in (0.036, 0.048, 0.060, 0.072, voorrand(0.0289))]
+    xr = [0.036, 0.048, 0.060, 0.072, voorrand(0.0289)]
+    zl = [as_z("pinky", x) - RAND * 0.92 for x in (0.036, 0.048, 0.060, voorrand(-0.0395))]
+    xl = [0.036, 0.048, 0.060, voorrand(-0.0395)]
+    xf = voorrand(SCHEUR)
+    omtrek = list(zip(xl, zl))                                    # pinkzijde, naar voren
+    zv = [zl[-1] + 0.004, -0.0290, -0.0224, -0.0165, SCHEUR - 0.0016]
+    omtrek += [(voorrand(z) - (0.0009 if i % 2 else 0.0), z) for i, z in enumerate(zv)]
+    omtrek += [(xf - 0.0040, SCHEUR - 0.0009), (xf - 0.0092, SCHEUR + 0.0010), (xf - 0.0046, SCHEUR + 0.0004), (xf - 0.0002, SCHEUR + 0.0006)]
+    omtrek += [(voorrand(z) - (0.0006 if i % 2 else 0.0), z) for i, z in enumerate((-0.0030, 0.0017, 0.0110, 0.0200, 0.0285))]
+    omtrek += list(zip(xr, zr))[::-1] + [(0.036, 0.012), (0.036, -0.010)]
+    buiten = rond(omtrek, 0.0024, True, 4)
+    lijnen = [buiten] + [rond(v, 0.0016, True, 4) for v in VENSTERS]
+    ronde, krimp, dunne = [], 0.00035, 0.0007
+    for k, l in enumerate(lijnen):
+        l = _dicht_op(l, dunne)
+        if (_opp(l) > 0) != (k == 0):                             # buitenrand tegen de klok in, vensters andersom: binnen = materiaal
+            l = l[::-1]
+        # met de vijl en de snijbrander gemaakt: de rand golft, de achterrand tegen de ring niet
+        l = [p if p.x < 0.0368 else p + Vector((noise.noise(Vector((p.x * 420, p.y * 420, 3.0 + k))), noise.noise(Vector((p.x * 420, p.y * 420, 9.0 + k))))) * 0.00035 for p in l]
+        ronde.append(l)
+    # vouwlijn van de lip naast de scheur: van het eind van de scheur naar de voorrand
+    v0, v1 = Vector((xf - 0.0092, SCHEUR + 0.0010)), Vector((voorrand(-0.0002), -0.0002))
+    vn = Vector((v1.y - v0.y, -(v1.x - v0.x))).normalized()
+    if vn.dot(Vector((xf, SCHEUR + 0.0008)) - v0) < 0:
+        vn = -vn
+
+    def punt(p, o):
+        x, z = p.x, p.y
+        o += 0.00030 * noise.noise(Vector((x * 170, z * 170, 1.3))) + 0.00012 * noise.noise(Vector((x * 600, z * 600, 4.0)))
+        for dx, dz, diep, wijd in ((0.0590, as_z("index", 0.059) + 0.0066, 0.0021, 0.0032), (0.0440, 0.0090, 0.0009, 0.0040), (0.0590, -0.0030, 0.0006, 0.0034)):
+            o -= diep * math.exp(-((x - dx) ** 2 + (z - dz) ** 2) / (2 * wijd * wijd))
+        q = Vector((x, z)) - v0
+        d = q.dot(vn)
+        if d > 0 and z > SCHEUR - 0.0002 + 0.0009 * max(0.0, min(1.0, (xf - x) / 0.0092)) and z < 0.0010:
+            hoek = min(d / 0.0052, 1.15)                          # opkrullen met straal 5.2 mm tot 66 graden
+            rest = d - hoek * 0.0052
+            hoog = 0.0052 * (1 - math.cos(hoek)) + rest * math.sin(hoek)
+            ver = 0.0052 * math.sin(hoek) + rest * math.cos(hoek)
+            mid = (PLAAT_O + PLAAT_U) / 2
+            uit = o - mid
+            p2 = Vector((x, z)) + vn * (ver - d - uit * math.sin(hoek))
+            return vlak(p2.x, p2.y, mid + hoog + uit * math.cos(hoek))
+        return vlak(x, z, o)
+    # vlak van driehoeken binnen de rand, buiten de vensters
+    in_ = [_krimp(l, krimp) for l in ronde]
+    P, E, plek = [], [], []
+    for k, l in enumerate(in_):
+        b0 = len(P)
+        P += [p * 1000 for p in l]
+        E += [(b0 + i, b0 + (i + 1) % len(l)) for i in range(len(l))]
+    stap = 0.00115
+    rand = [p for l in in_ for p in l]
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(rand))
+    for i, p in enumerate(rand):
+        kd.insert((p.x, p.y, 0), i)
+    kd.balance()
+    for i in range(48):
+        for j in range(75):
+            p = Vector((0.0355 + i * stap, -0.0480 + (j + 0.5 * (i % 2)) * stap))
+            if kd.find((p.x, p.y, 0))[2] > 0.0007 and _binnen(p, in_[0]):
+                P.append(p * 1000)
+    V, _, F, orig, _, _ = geometry.delaunay_2d_cdt(P, E, [], 0, 1e-5)
+    F = [[f[i] for i in range(3)] for f in F if _binnen(sum((V[i] for i in f), Vector((0, 0))) / 3000, in_[0])]
+    open_, vol = 0.0, 0.0
+    goed = []
+    for f in F:
+        c = sum((V[i] for i in f), Vector((0, 0))) / 3000
+        a, b, d = (vlak(V[i].x / 1000, V[i].y / 1000, PLAAT_U) for i in f)
+        opp = (b - a).cross(d - a).length / 2
+        vol += opp
+        if any(_binnen(c, l) for l in in_[1:]):
+            open_ += opp
+        else:
+            goed.append(f)
+    bm = bmesh.new()
+    boven = [bm.verts.new(punt(v / 1000, PLAAT_U)) for v in V]
+    onder = [bm.verts.new(punt(v / 1000, PLAAT_O)) for v in V]
+    for f in goed:
+        bm.faces.new([boven[i] for i in f])
+        bm.faces.new([onder[i] for i in f[::-1]])
+    waar = {}
+    for i, o in enumerate(orig):
+        for q in o:
+            waar[q] = i
+    b0 = 0
+    for l, k in zip(ronde, in_):
+        n = len(l)
+        r1 = [bm.verts.new(punt(p, PLAAT_U - krimp)) for p in l]
+        r2 = [bm.verts.new(punt(p, PLAAT_O + krimp)) for p in l]
+        for i in range(n):
+            j = (i + 1) % n
+            A, B = waar[b0 + i], waar[b0 + j]
+            bm.faces.new((boven[A], boven[B], r1[j], r1[i]))
+            bm.faces.new((r1[i], r1[j], r2[j], r2[i]))
+            bm.faces.new((r2[i], r2[j], onder[B], onder[A]))
+        b0 += n
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    openranden = sum(1 for e in bm.edges if len(e.link_faces) != 2)
+    s.erbij(bm, m["staal"])
+    # lassen tegen de voorkant van de handring, onderbroken
+    for z0, z1, zd in ((-0.0230, -0.0120, 1.0), (-0.0060, 0.0075, 2.0), (0.0150, 0.0225, 3.0)):
+        s.erbij(las([vlak(0.0367, z0 + (z1 - z0) * i / 14, 0.0062) for i in range(15)], 0.0007, zd), m["zwaar"])
+    # een paar klinknagels die nog over zijn van wat de plaat eerst was, en een leeg boutgat met een opgelaste moer
+    for x, z, soort in ((0.0640, -0.0290, "nagel"), (0.0440, 0.0165, "zeskant"), (0.0420, -0.0040, "nagel")):
+        kop(s, m["grijs"], soort, op_plaat(x, z, PLAAT_U - 0.0002), 0.0018 if soort == "nagel" else 0.0023, 0.0010)
+    ob = s.klaar("40_rugplaat", col, "hand_r")
+    lengte = [voorrand(z) - PLAAT_X0 for z in (zl[-1], 0.0285)]
+    hart = [vlak(0.060, zl[2] + (zr[2] - zl[2]) * i / 60, PLAAT_U) for i in range(61)]
+    breed = sum((q - p).length for p, q in zip(hart, hart[1:]))
+    print(f"[report] 40_hand rugplaat: lang {lengte[0] * 1000:.1f} (pinkzijde) tot {(voorrand(0.0017) - PLAAT_X0) * 1000:.1f} mm (middel), breed {breed * 1000:.1f} mm over de boog op x 0.060, "
+          f"dik {(PLAAT_U - PLAAT_O) * 1000:.1f} mm, vlak {vol * 1e6:.0f} mm2, vensters {len(VENSTERS)}, open {100 * open_ / vol:.1f} procent, open randen in het net {openranden}")
+    return ob
+
+
+def dwarsband(i, col, m):
+    """Een strip van 6 x 1.5 mm die over de plaat, om de zijranden en onder de vier stangen door loopt: één gesloten lus."""
+    s, half, dik = Stuk(), 0.0030, 0.0015
+    dikte = [dict(pinky=0.0046, ring=0.0050, middle=0.0042, index=0.0051), dict(pinky=0.0038, ring=0.0038, middle=0.0038, index=0.0038)][i]
+    mid = PLAAT_U - 0.0002 + dik / 2
+    zi, zp = as_z("index", band_x(i, 0.0265)), as_z("pinky", band_x(i, -0.0330))
+    K = [(as_z(v, band_x(i, as_z(v, 0.055))), dikte[v]) for v in VIER]
+
+    def onder(z):
+        if z <= K[0][0]:
+            return K[0][1]
+        for (z0, r0), (z1, r1) in zip(K, K[1:]):
+            if z <= z1:
+                f = (z - z0) / (z1 - z0)
+                return r0 + (r1 - r0) * f * f * (3 - 2 * f)
+        return K[-1][1]
+    z0, z1 = zp - RAND - 0.0004, zi + RAND + 0.0012
+    lus = [(z0, mid - 0.0002)] + [(z0 + (z1 - z0) * k / 40, mid) for k in range(1, 40)] + [(z1, mid - 0.0002), (z1, 0.0022), (zi + dikte["index"] - 0.0002, -0.0030)]
+    lus += [(z, -(onder(z) + dik / 2)) for z in [zi + 0.0016 + (zp - 0.0016 - zi - 0.0016) * k / 40 for k in range(41)]]
+    lus += [(zp - dikte["pinky"] + 0.0002, -0.0030), (z0, 0.0022)]
+    lus = [Vector(p) for p in _dicht_op(rond(lus, 0.0016, True, 4), 0.0011)]
+    if _opp(lus) < 0:
+        lus = lus[::-1]
+    prof = [(-half, -0.5), (-half + 0.0003, -1), (half - 0.0003, -1), (half, -0.5), (half, 0.5), (half - 0.0003, 1), (-half + 0.0003, 1), (-half, 0.5)]
+    n, bm, ringen = len(lus), bmesh.new(), []
+    for k, p in enumerate(lus):
+        t = (lus[(k + 1) % n] - lus[k - 1]).normalized()
+        nr = Vector((t.y, -t.x))
+        rij = []
+        for x, q in prof:
+            z, o = p + nr * q * dik / 2
+            xx = band_x(i, p.x) + x + 0.00016 * noise.noise(Vector((p.x * 300, p.y * 300, x * 900 + i)))
+            o += 0.00014 * noise.noise(Vector((p.x * 240, xx * 240, p.y * 100 + 7 * i)))
+            rij.append(bm.verts.new(vlak(xx, z, o)))
+        ringen.append(rij)
+    for A, B in zip(ringen, ringen[1:] + ringen[:1]):
+        for k in range(8):
+            j = (k + 1) % 8
+            bm.faces.new((A[k], A[j], B[j], B[k]))
+    s.erbij(bm, m["grijs"] if i == 0 else m["staal"])
+    for z, soort in (((0.0130, "nagel"), (-0.0330, "nagel")), ((0.0262, "nagel"), (-0.0120, "nagel")))[i]:
+        kop(s, m["grijs"], soort, op_plaat(band_x(i, z), z, mid + dik / 2 - 0.0002), 0.0018, 0.0011)
+    diepst = max(v.co.y for v in s.bm.verts)
+    print(f"[report] 40_hand dwarsband {i + 1}: diepste punt aan de palmkant y_seg {diepst:.4f} (doos van de handring tot 0.0060)")
+    return s.klaar(f"40_dwarsband_{i + 1}", col, "hand_r")
+
+
+def duimkap(col, m):
+    """Gebogen plaatje van 12 mm breed: op de rand van de rugplaat geklonken, om de rand heen, naar het eerste duimgewricht."""
+    s, dik, breed = Stuk(), 0.0015, 0.0120
+    x0, nu, nv = 0.0367, 34, 14
+    eind = [Vector((0.0306, 0.0100, 0.0312)), Vector((0.0416, 0.0084, 0.0342))]                # de voorrand, van achter naar voren
+    bm, B, O = bmesh.new(), [], []
+    hart = []
+    for i in range(nu + 1):
+        u, rij = i / nu, []
+        for j in range(nv + 1):
+            w = j / nv
+            x = x0 + breed * w
+            za, ze = as_z("index", x) + 0.0027, as_z("index", x) + RAND
+            o = PLAAT_U + dik / 2 - 0.0002
+            if u < 0.30:
+                rij.append(vlak(x, za + (ze - za) * u / 0.30, o))
+                continue
+            f = (u - 0.30) / 0.70
+            p0 = vlak(x, ze, o)
+            t0 = (p0 - vlak(x, ze - 0.0010, o)).normalized() * 0.0125
+            p1 = eind[0].lerp(eind[1], w)
+            t1 = Vector((-0.0050, 0.0135, -0.0045))
+            p = p0 * (1 + 2 * f) * (1 - f) ** 2 + t0 * f * (1 - f) ** 2 + p1 * f * f * (3 - 2 * f) + t1 * f * f * (f - 1)
+            p += Vector((0, 0, 0.0016)) * math.sin(math.pi * f) * (1 - (2 * w - 1) ** 2)         # bol gehamerd
+            rij.append(p)
+        hart.append(rij)
+    # afgeronde hoeken aan het eind: schuif de buitenste punten van de laatste rijen terug
+    for i in range(nu + 1):
+        for j in range(nv + 1):
+            pu = (hart[min(i + 1, nu)][j] - hart[max(i - 1, 0)][j]).normalized()
+            pw = (hart[i][min(j + 1, nv)] - hart[i][max(j - 1, 0)]).normalized()
+            n = pu.cross(pw).normalized()
+            if n.dot(Vector((0.0, -0.6, 0.8))) < 0:
+                n = -n
+            hoek = max(0.0, abs(2 * j / nv - 1) - 0.62) / 0.38
+            terug = 0.0024 * (hoek ** 2) * max(0.0, (i / nu - 0.80) / 0.20)
+            p = hart[i][j] - pu * terug + n * 0.00012 * noise.noise(hart[i][j] * 300)
+            rand = 1.0 if 0 < i < nu and 0 < j < nv else 0.62     # gebroken randen
+            B.append(bm.verts.new(p + n * dik / 2 * rand))
+            O.append(bm.verts.new(p - n * dik / 2 * rand))
+    W = nv + 1
+    for i in range(nu):
+        for j in range(nv):
+            a, b, c, d = i * W + j, i * W + j + 1, (i + 1) * W + j + 1, (i + 1) * W + j
+            bm.faces.new((B[a], B[b], B[c], B[d]))
+            bm.faces.new((O[d], O[c], O[b], O[a]))
+    om = [j for j in range(nv)] + [i * W + nv for i in range(nu)] + [nu * W + nv - j for j in range(nv)] + [(nu - i) * W for i in range(nu)]
+    for a, b in zip(om, om[1:] + om[:1]):
+        bm.faces.new((B[a], O[a], O[b], B[b]))
+    s.erbij(bm, m["staal"])
+    for w, soort in ((0.24, "nagel"), (0.78, "nagel")):
+        x = x0 + breed * w
+        kop(s, m["grijs"], soort, op_plaat(x, as_z("index", x) + 0.0047, PLAAT_U + dik - 0.0004), 0.0018, 0.0011)
+    v = [q for q in s.bm.verts]
+    print(f"[report] 40_hand duimkap: kleinste x_seg {min(q.co.x for q in v):.4f} (grens 0.030), breed {breed * 1000:.0f} mm, dik {dik * 1000:.1f} mm")
+    return s.klaar("40_duimkap", col, "hand_r")
+
+
 def build(ctx):
     col = ctx.col()
     m = dict(staal=eigen("roest_staal", rough=0.40, base="#403527", wear="#ab9674", wear_amount=0.8, tint="#4b2f18", tint_amount=0.4), zwaar=eigen("roest_zwaar", base="#3f2b1b", rough=0.52, metallic=0.95, wear="#8d6c4c", wear_amount=0.5), grijs=eigen("staal_grijs"), messing=eigen("messing_dof"),
-             koper=eigen("koper_roest", base="#54301b", wear="#94602f", wear_amount=0.3), rubber=eigen("rubber_oud", base="#1a1613", wear="#3a3027", wear_amount=0.2))
+             koper=eigen("koper_roest", base="#54301b", wear="#94602f", wear_amount=0.3), rubber=eigen("rubber_oud", "40_dop_oud", base="#66523f", wear="#8a7259", wear_amount=0.3))
     obs = [pols(col, m), handring(col, m), duimsteun(col, m)]
     stangen = [middenhand(v, col, m, 1.0 + 1.3 * i) for i, v in enumerate(("index", "middle", "ring", "pinky"))]
+    obs += [rugplaat(col, m), dwarsband(0, col, m), dwarsband(1, col, m), duimkap(col, m)]
     kootjes = [kootje(b, col, m, 0.7 + 1.9 * i) for i, b in enumerate(sorted(KOOTJES))]
     pinkstomp(col, m)
     pennen = 1 + len(stangen) + sum("schacht" in k for k in KOOTJES.values())

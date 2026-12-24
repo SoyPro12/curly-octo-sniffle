@@ -1308,7 +1308,7 @@
       "r": 0.0126,
       "randen": 2
      },
-     "note": "v5: dikker (was r 0.009). Buiten, vooraan in de bundel: grijs staal met lasnaad, putjes, een schuurplek en een deuk van 1.5 mm op de buitenkant. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.017: op X 0.236 mag -0.0217 (buigkantregel), in de boring van klem 1 blijft 1.4 mm.",
+     "note": "v5: dikker (was r 0.009). Buiten, vooraan in de bundel: grijs staal met lasnaad, putjes, een schuurplek en een deuk van 1.5 mm op de buitenkant. Steekt 0.006 in de kraag en eindigt in het brugblok (X 0.226 tot 0.236). Voorste punt Y -0.017: op X 0.236 mag -0.0217 (buigkantregel), in de boring van klem 1 blijft 1.4 mm. Gebouwd: de spleet tussen A en B is 3.5 mm, maar recht langs Z staat buis C erachter; je kijkt er alleen schuin doorheen.",
      "deuk": {
       "x": 0.17,
       "kant": "buiten (-Z)",
@@ -1338,13 +1338,14 @@
      "note": "v5: dikker (was r 0.008). Buiten, achteraan: roestige buis met een messing huls en een opgelaste lap. Van buiten gezien (langs Z) blijft tussen A en B een spleet van 3.5 mm; 3.6 mm lucht tot buis A, 2 mm bij de huls van A. Achterste punt Y 0.0295.",
      "lap": {
       "x": [
-       0.092,
-       0.11
+       0.0735,
+       0.0915
       ],
       "kant": "buiten-achter (tussen -Z en +Y)",
       "breed_langs_de_omtrek": 0.012,
       "dik": 0.0015,
-      "las": "een rups rondom, hoogstens 0.001 hoog"
+      "las": "een rups rondom, hoogstens 0.001 hoog",
+      "note": "gebouwd 18.5 mm dichter bij de kraag dan eerst opgegeven: op X 0.092 tot 0.110 ligt de lap onder klem 0"
      }
     },
     {
@@ -1397,7 +1398,7 @@
        0.16
       ]
      },
-     "note": "Aan de voorkant, van het ondervlak van de kraag (X 0.066) langs klem 0 tot op de wand van klem 1 (bovenvlak, X 0.196). v5: stang 250 is krom: een knik van 3 graden op X 0.120, hoogstens 0.004 uit de lijn, naar voren (-Y), weg van buis A (anders 3.8 mm lucht tot A, 1.8 mm bij de spanner). Bij klem 0 lopen ze door twee bulten in de band (zie klem_0)."
+     "note": "Aan de voorkant, van het ondervlak van de kraag (X 0.066) langs klem 0 tot op de wand van klem 1 (bovenvlak, X 0.196). v5: stang 250 is krom: een knik van 3 graden op X 0.120, 0.004 uit de lijn onder 45 graden (naar -Y en +Z), weg van buis A; zuiver naar voren komt het eind naast de wand van klem 1 (anders 3.8 mm lucht tot A, 1.8 mm bij de spanner). Bij klem 0 lopen ze door twee bulten in de band (zie klem_0)."
     },
     {
      "id": "klem_0",
@@ -1419,7 +1420,7 @@
       "om": "een as evenwijdig aan Z door (0.106, 0, 0)",
       "richting": "de voorkant (-Y) zakt 4.5 mm naar de elleboog, de achterkant komt omhoog"
      },
-     "opbouw": "twee halve schalen van gebogen plaat, 14 mm breed, met aan elke naad twee flenzen (0.004 dik, tot r 0.041 van het klemmidden) die met een bout en een moer op elkaar getrokken zijn; de naden op hoek 80 en 200 om het klemmidden (achter en buiten, niet voor). De spleet tussen de flenzen is ongelijk: 0.002 bij de ene naad, 0.004 bij de andere. Aan de voorkant is de band om de twee dunne stangen heen geklopt: twee bulten (binnenmaat r 0.0045 om elke stang, de band daar tot r 0.037 van het klemmidden), want de stangen liggen op r 0.032 van het klemmidden, precies in de wand.",
+     "opbouw": "twee halve schalen van gebogen plaat, 14 mm breed, met aan elke naad twee flenzen (0.004 dik, tot r 0.041 van het klemmidden) die met een bout en een moer op elkaar getrokken zijn; de naden op hoek 80 en 215 om het klemmidden (op 200 snijden de flenzen bus_A_eind) (achter en buiten, niet voor). De spleet tussen de flenzen is ongelijk: 0.002 bij de ene naad, 0.004 bij de andere. Aan de voorkant is de band om de twee dunne stangen heen geklopt: twee bulten (binnenmaat r 0.0042 om elke stang, de band daar tot r 0.038 van het klemmidden), want de stangen liggen op r 0.032 van het klemmidden, precies in de wand.",
      "zadels": "drie kleine blokjes tussen de band en de buizen A, B en C (0.9 tot 3.5 mm lucht zonder zadel)",
      "klinknagels": {
       "count": 3,

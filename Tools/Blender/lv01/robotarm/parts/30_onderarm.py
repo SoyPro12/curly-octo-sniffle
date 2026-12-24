@@ -1,4 +1,4 @@
-"""30_onderarm: tong, tonghals, draagbuis, zijstangen, drie dunne stangen, klem 2 en 3, polsklem A en B, polskegel, polskom.
+"""30_onderarm: tong, tonghals, draagbuis, zijstangen, drie dunne stangen, klem 2 (gehamerd) en 3 (slangklem), een spalk, polsklem A en B, polskegel, polskom.
 
 Alles hangt aan bot lowerarm_r en is rechtstreeks in de bouwruimte gebouwd (elke mesh draagt zijn plaats zelf, alle
 objectmatrices zijn de eenheid). De getallen komen uit parts.json -> 30_onderarm.
@@ -141,6 +141,8 @@ def snij(ob, messen):
     dg = bpy.context.evaluated_depsgraph_get()
     dg.update()
     nieuw = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    if len(nieuw.polygons) < 50:
+        raise RuntimeError(f"snij: van {ob.name} blijft niets over; liggen de messen door elkaar?")
     ob.modifiers.clear()
     ob.data = nieuw
     bpy.data.objects.remove(mes)
@@ -210,6 +212,47 @@ def indeuken(ob, hoek, breed, diep, x, lang, c=(0.0, 0.0), rmin=0.0):
         v.co.y -= y * k
         v.co.z -= z * k
     return ob
+
+
+def hameren(ob, c, x0, x1, ru, vrij=(), zaad=0):
+    """Hamerslagen in de buitenwand: vlakjes van 6 tot 10 mm, elk een vlak stuk dat 0.3 tot 0.6 mm dieper ligt dan de
+    ruggen ertussen. Alles gaat NAAR BINNEN: geen punt komt buiten de straal die het had. vrij: (x, hoek) waar een kop zit."""
+    rng = random.Random(zaad)
+    slagen = []
+    for rij, kx in enumerate((x0 + 0.002, x0 + 0.0095, x0 + 0.0175, x0 + 0.0255, x1 + 0.001)):
+        a = rij * 7.0
+        while a < 355 + rij * 7.0:
+            slagen.append((kx + rng.uniform(-0.0016, 0.0016), a, rng.uniform(0.0003, 0.0006), rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)))
+            a += rng.uniform(10.5, 15.5)                # 6.6 tot 9.7 mm op r 0.036
+    for v in ob.data.vertices:
+        y, z = v.co.y - c[0], v.co.z - c[1]
+        r = math.hypot(y, z)
+        if r < ru - 0.0015:
+            continue
+        a = math.degrees(math.atan2(y, z))
+        (d0, q), (d1, _) = sorted((math.hypot(v.co.x - q[0], ru * math.radians((a - q[1] + 180) % 360 - 180)), q) for q in slagen)[:2]
+        w = ru * math.radians((a - q[1] + 180) % 360 - 180)
+        k = q[2] + q[3] * (v.co.x - q[0]) + q[4] * w - w * w / (2 * ru)       # vlak: de bolling van de ring gaat eruit
+        k *= min(1.0, 0.25 + (d1 - d0) / 0.0016)       # rug tussen twee slagen
+        for vx, va in vrij:
+            dd = math.hypot(v.co.x - vx, ru * math.radians((a - va + 180) % 360 - 180))
+            k = min(k, 0.00025 + max(0.0, dd - 0.0034) * 0.25)
+        k = min(0.0007, max(0.00015, k))
+        v.co.y -= y / r * k
+        v.co.z -= z / r * k
+    return ob
+
+
+def strook(name, xs, baan, dik, col, mat):
+    """Bandstaal: xs(i) geeft de twee randen in X op punt i, baan is een lijst (straal van de binnenkant, hoek)."""
+    verts, faces, n = [], [], len(baan)
+    for i, (r, a) in enumerate(baan):
+        xa, xb = xs(i)
+        verts += [punt(xa, r, a), punt(xb, r, a), punt(xb, r + dik, a), punt(xa, r + dik, a)]
+    for i in range(n - 1):
+        faces += [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for k in range(4)]
+    faces += [(3, 2, 1, 0), tuple(4 * (n - 1) + k for k in range(4))]
+    return kit.mesh(name, verts, faces, col, mat, smooth=True)
 
 
 def veeg(name, pad, straal, col, mat, seg=8, dicht=False):
@@ -566,7 +609,11 @@ def build(ctx):
     x0, x1, r = ds["x"][0], ds["x"][1], ds["r"]
     dun_op = {}
     for q in ds["as_op"]:
-        dun_op[q["hoek"]] = lijn(q["hoek"], *q["as_r_van_tot"], x0, x1, 0.0018 if q["hoek"] == 325 else 0.0)
+        dun_op[q["hoek"]] = lijn(q["hoek"], *q["as_r_van_tot"], x0, x1, 0.0022 if q["hoek"] == 325 else 0.0)
+    # v5: stang 325 is krom gebogen (0.0022) EN geknikt: 3 graden op X 0.405; samen onder 0.004 uit de lijn
+    recht, xn = dun_op[325], 0.405
+    kn_ = math.tan(math.radians(3.0)) / (1 / (xn - x0) + 1 / (x1 - xn))
+    dun_op[325] = lambda x: recht(x) + buitenwaarts(325) * kn_ * max(0.0, min((x - x0) / (xn - x0), (x1 - x) / (x1 - xn)))
     ro = ds["as_op"][0]["as_r_van_tot"][0]
     mid = 0.4470                                       # de breuk: onder klem 3, want halverwege zit nu de band
 
@@ -613,12 +660,32 @@ def build(ctx):
     # --- klem 2 ---
     k = I["klem_2"]
     c, (x0, x1), (ri, ru) = tuple(k["middelpunt_yz"]), k["x"], k["r"]
-    xs, wand = band(x0, x1, ru, 0.0032)
-    hoeken = [a for a in range(0, 360, 2) if a != 90]
+    xs, wand = band(x0, x1, ru, 0.0032, stap=0.0010)
+    xs = [x0 + 0.0008 * i for i in range(4)] + xs[2:-2] + [x1 - 0.0008 * i for i in (3, 2, 1, 0)]
+    hoeken = [a for a in range(0, 360) if a not in (89, 90, 91)]
     spleet = hoeken.index(88)
     ob = poolblok("klem_2_ring", xs, [ri, ri + 0.004, ru - 0.004, ru], hoeken, lambda i, j: j != spleet, col, roest, c, buiten=wand)
-    deuk(ob, 0.00045, c, ru - 0.002, 75, 0.0002, zaad=2)
-    indeuken(ob, 186, 11, 0.0013, x1, 0.011, c, ru - 0.0025)
+    xm = (x0 + x1) / 2
+    hameren(ob, c, x0, x1, ru, [(xm, a) for a in k["klinknagels"]["hoeken_om_het_ringmidden"]], zaad=5)
+    deuk(ob, 0.00012, c, ru - 0.002, 110, 0.0002, zaad=2)
+    # omgeslagen rand aan de polskant: de wand ligt daar dieper, de teruggeslagen strook vult die diepte tot binnen r 0.036
+    om = (138, 194)
+    for v in ob.data.vertices:
+        y, z = v.co.y - c[0], v.co.z - c[1]
+        r_, a = math.hypot(y, z), math.degrees(math.atan2(y, z)) % 360
+        if r_ > ru - 0.002 and v.co.x > x1 - 0.0072 and om[0] - 1 <= a <= om[1] + 1:
+            v.co.y, v.co.z = c[0] + y * (ru - 0.0022) / r_, c[1] + z * (ru - 0.0022) / r_
+    slag = poolblok("klem_2_omslag", [x1 - 0.0062 + 0.0061 * i / 6 for i in range(7)], [ru - 0.0024, ru - 0.0003],
+                    [om[0] + (om[1] - om[0]) * i / 56 for i in range(57)], lambda i, j: True, col, roest, c, rond=False)
+    for v in slag.data.vertices:
+        a = math.degrees(math.atan2(v.co.y - c[0], v.co.z - c[1])) % 360
+        los = (x1 - v.co.x) / 0.0062                   # 1 aan de losse kant van de strook
+        eind = max(0.0, min(1.0, (a - om[0]) / 7, (om[1] - a) / 7))
+        v.co.x += los * (0.0012 * noise.noise(Vector((a * 0.11, 3, 0))) + 0.0028 * (1 - eind))
+    deuk(slag, 0.0003, c, ru - 0.001, 130, 0.0002, zaad=21)
+    for ob_ in (ob, slag):
+        indeuken(ob_, 186, 11, 0.0010, x1, 0.011, c, ru - 0.0030)
+    erbij(kit.bevel(slag, 0.0005, 2))
     for v in ob.data.vertices:                         # de spleet heeft evenwijdige wanden, 2 mm uit elkaar
         if v.co.y > 0.02 and abs(v.co.z) < 0.0016:
             v.co.z = math.copysign(0.0010, v.co.z)
@@ -698,56 +765,55 @@ def build(ctx):
     erbij(las("las_naad_klem_2", [punt(x0 + 0.0125 + 0.0145 * i / 60, ru - 0.0011 + 0.0002 * noise.noise(Vector((i * 0.3, 0, 0))), 232 + 0.8 * noise.noise(Vector((i * 0.2, 5, 0))), c) for i in range(61)],
               0.0010, col, f_grijs, zaad=50))
 
-    # --- klem 3: smalle band van gebogen plaat, scheef om de bundel ---
+    # --- klem 3: slangklem met wormschroef, scheef om de bundel ---
     k = I["klem_3"]
     (x0, x1), (ri, ru), c = k["x"], k["r"], (0.0, 0.0)
-    xm = (x0 + x1) / 2
-    hel = math.tan(math.radians(k["scheef"]["graden"]))
-    kantel = Matrix.Translation((xm, 0, 0)) @ Matrix.Rotation(-math.radians(k["scheef"]["graden"]), 4, "Z") @ Matrix.Translation((-xm, 0, 0))
-    xs, wand = band(x0, x1, ru, 0.0020, 0.0004, 0.0012)
-    ob = poolblok("klem_3_band", xs, [ri, (ri + ru) / 2, ru], hoeken, lambda i, j: j != spleet, col, roest, c, buiten=wand)
-    deuk(ob, 0.0004, c, ru - 0.001, 95, 0.0002, zaad=12)
-    indeuken(ob, 287, 13, 0.0015, x1, 0.009, c, 0.0)
-    indeuken(ob, 226, 10, 0.0010, x0, 0.007, c, 0.0)
-    for v in ob.data.vertices:
-        if v.co.y > 0.02 and abs(v.co.z) < 0.0014:
-            v.co.z = math.copysign(0.0010, v.co.z)
-        h = math.atan2(v.co.y, v.co.z)                 # met de hand geknipt: de randen lopen niet recht
-        v.co.x += 0.00035 * noise.noise(Vector((math.sin(h) * 2.2, math.cos(h) * 2.2, 4.0 if v.co.x > xm else 1.0)))
-    kit.bevel(ob, 0.0005, 2)
-    zet(snij(ob, [gat(xm + dx, ru, a, r0, 0.0060) for a, dx, r0 in ((222, 0.0004, 0.0017), (252, -0.0008, 0.0021), (271, 0.0012, 0.0014), (308, 0.0, 0.0021), (180, 0.0006, 0.0018), (52, 0, 0.0019))] +
-             bramen("mes", x0, x1, ru, ((0, 243, 0.003, 0.0009), (1, 318, 0.0035, 0.0009), (0, 170, 0.003, 0.0008), (1, 200, 0.003, 0.0007)), col, f_roest)), kantel)
-    erbij(ob)
-    oor, yt = k["oor"], k["oor"]["tot_y"]
-    for s in (1, -1):
-        sch = 0.0030 if s > 0 else 0.0042
-        poly = [(x0 + 0.0003, 0.0282), (x1 - 0.0003, 0.0282), (x1 - 0.0003, yt - sch), (x1 - 0.0003 - sch, yt), (x0 + 0.0003 + sch, yt), (x0 + 0.0003, yt - sch)]
-        za, zb_ = sorted((s * 0.001, s * 0.005))
-        verts = [(x, y, za) for x, y in poly] + [(x, y, zb_) for x, y in poly]
-        n = len(poly)
-        faces = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-        naam = "binnen" if s > 0 else "buiten"
-        erbij(kit.bevel(zet(kit.mesh(f"klem_3_oor_{naam}", verts, faces, col, roest), kantel), 0.0005, 2))
-        erbij(zet(las(f"las_oor_3_{naam}", [(x0 + 0.0012 + (x1 - x0 - 0.0024) * i / 40, 0.0299, s * 0.0052) for i in range(41)], 0.0009, col, f_roest, zaad=60 + s), kantel))
-    bt = oor["bout"]
-    yb = yt - 0.0044
-    prof = [(-0.005, 0), (-0.005, bt["r"])]
-    for i in range(18):
-        z = -0.0018 + 0.0006 * i
-        prof += [(z, bt["r"]), (z + 0.0003, bt["r"] - 0.0003)]
-    prof += [(0.0100, bt["r"] - 0.0005), (0.0100, 0)]
-    bout = [prisma("kop", zeskant(bt["kop_r"]), bt["kop_hoog"], kader((xm, yb, -0.005), (0.02, 0, -1), 8), col, f_grijs, 0.0004),
-            prisma("moer", zeskant(bt["kop_r"]), bt["kop_hoog"] - 0.0004, kader((xm, yb, 0.005), (0, 0, 1), 25), col, f_zwaar, 0.0004),
-            zet(kit.lathe("steel", prof, col, f_grijs, 20), kader((xm, yb, 0), (0, 0, 1)))]
-    zet(bijeen(bout, "klembout_3", 1), kantel)
-    lijst = []
-    for i, a in enumerate(k["klinknagels"]["hoeken"]):
-        p = punt(xm + rng.uniform(-0.0008, 0.0008), wand(xm) - 0.0002, a)
-        if i == 1:
-            lijst += gleufschroef(p, buitenwaarts(a), 0.0021, 0.0019, col, f_grijs, rng, ring=1.4)
-        else:
-            lijst.append(klinknagel(p, buitenwaarts(a), k["klinknagels"]["kop_r"], k["klinknagels"]["kop_hoog"] + 0.0004, col, f_zwaar, rng, ring=1.45))
-    zet(bijeen(lijst, "klinknagels_klem_3", len(k["klinknagels"]["hoeken"])), kantel)
+    xm, scheef, slot = (x0 + x1) / 2, math.radians(k["scheef"]["graden"]), k["slot"]["hoek"]
+    hel = math.tan(scheef)
+    # gedraaid om Z en in Y teruggerekt: een band die scheef om dezelfde bundel ligt, wordt een ellips
+    kantel = Matrix.Translation((xm, 0, 0)) @ Matrix.Diagonal((1, 1 / math.cos(scheef), 1, 1)) @ Matrix.Rotation(-scheef, 4, "Z") @ Matrix.Translation((-xm, 0, 0))
+    xs, wand = band(x0, x1, ru, 0.0009, 0.0003, 0.0011)
+    ob = poolblok("klem_3_band", xs, [ri, ru], list(range(0, 360, 2)), lambda i, j: True, col, grijs, c, buiten=wand)
+    indeuken(ob, 238, 8, 0.0009, x0, 0.007, c, 0.0)    # hier ligt niets onder de band
+    deuk(ob, 0.0002, c, ru - 0.0006, 95, 0.00015, zaad=12)
+    kit.bevel(ob, 0.0003, 2)
+
+    def groefje(a, r_):                                # dwars sleufje waar de worm in grijpt
+        e_ = buitenwaarts(a)                           # eigen assen: kader() draait een langwerpig mes per hoek anders
+        m_ = Matrix(((0, 0, -1, 0), (e_.y, e_.z, 0, 0), (e_.z, -e_.y, 0, 0), (0, 0, 0, 1)))
+        return zet(kit.box("mes", (0.0060, 0.0012, 0.0056), col, f_roest), Matrix.Translation(punt(xm, r_, a)) @ m_)
+    steek = math.degrees(0.003 / ru)
+    sleufjes = [slot + 15 + steek * i for i in range(int(90 / steek) + 1)]      # een kwart van de omtrek, vanaf het huis
+    erbij(zet(snij(ob, [groefje(a, (ri + ru) / 2) for a in sleufjes]), kantel))
+    # de staart: het vrije eind komt onder het huis vandaan, 14 mm lang, en staat aan het eind 3 mm van de band
+    a0, a1 = slot + 1, slot + math.degrees((0.0065 + 0.014) / ru)
+    baan = [(ru - 0.0003 + 0.0033 * (i / 33) ** 1.7, a0 + (a1 - a0) * i / 33) for i in range(34)]
+    ob = strook("klem_3_staart", lambda i: (x0 + 0.0006 + max(0, i - 29) * 0.0008, x1 - 0.0006 - max(0, i - 29) * 0.0003), baan, 0.0009, col, grijs)
+    kit.bevel(ob, 0.0002, 2)
+    erbij(zet(snij(ob, [groefje(baan[i][1], baan[i][0] + 0.0004) for i in (17, 22, 27)]), kantel))
+    # het huisje: zadel over de band, tunnel met de worm erin (langs de band), zeskantkop met gleuf aan de achterkant
+    e, lg = buitenwaarts(slot), Vector((0, math.cos(math.radians(slot)), -math.sin(math.radians(slot))))
+    basis = Matrix(((1, 0, 0, 0), (0, e.y, lg.y, 0), (0, e.z, lg.z, 0), (0, 0, 0, 1)))      # lokaal: X armas, Y buiten, Z langs de band
+    hart = ru + 0.0035
+
+    def lok(h, l):
+        return Matrix.Translation(Vector((xm, 0, 0)) + e * h + lg * l) @ basis
+
+    def om_worm(l):
+        return kader(Vector((xm, 0, 0)) + e * hart + lg * l, lg, 13)
+    slotje = [kit.bevel(zet(kit.box("zadel", (0.0100, 0.0030, 0.0130), col, f_grijs), lok(ru, 0)), 0.0005, 2)]
+    boogje = [(0.0044, -0.0030)] + [(0.0044 * math.cos(math.pi * i / 16), 0.0035 * math.sin(math.pi * i / 16)) for i in range(17)] + [(-0.0044, -0.0030)]
+    n = len(boogje)
+    verts = [lok(hart, l) @ Vector((a, b, 0)) for l in (-0.0055, 0.0055) for a, b in boogje]
+    slotje.append(kit.bevel(kit.mesh("tunnel", verts, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)], col, f_grijs), 0.0005, 2))
+    slotje.append(zet(kit.lathe("worm", [(0, 0), (0, 0.0021), (0.0005, 0.0026), (0.0010, 0.0026), (0.0014, 0.0021), (0.0040, 0.0021), (0.0040, 0)], col, f_zwaar, 28), om_worm(-0.0072)))
+    slotje.append(zet(kit.lathe("kraag", [(0, 0), (0, 0.0037), (0.0016, 0.0037), (0.0016, 0)], col, f_zwaar, 32), om_worm(0.0053)))
+    slotje.append(prisma("kop", zeskant(0.0035), 0.0033, om_worm(0.0068), col, f_zwaar, 0.0003))
+    for s in (1, -1):                                  # het eind van de kop in twee helften: de sleuf ertussen
+        helft = [(s * 0.0005, -0.0030), (s * 0.0005, 0.0030), (s * 0.0018, 0.0029), (s * 0.0033, 0.0), (s * 0.0018, -0.0029)]
+        slotje.append(prisma("kop", helft[::s], 0.0015, om_worm(0.0100), col, f_zwaar, 0.0002))
+    zet(bijeen(slotje, "klem_3_wormslot", 1), kantel)
+    tel["sleufjes klem 3"] = len(sleufjes)
     # bruggetjes van plaat: een kraagje om elke dunne stang met een voet tegen de binnenkant van de band
     for hk, op in dun_op.items():
         e = buitenwaarts(hk)
@@ -762,8 +828,46 @@ def build(ctx):
     tel["bruggetjes"] = len(dun_op)
     for hk, op in zij_op.items():                      # de zijstangen liggen tegen de band en zijn er vastgelast
         for s in (1, -1):
-            x = xm + hel * buitenwaarts(hk).y * ri + s * 0.0060
+            x = xm + hel * buitenwaarts(hk).y * ri + s * (x1 - x0) / 2
             erbij(las(f"las_band_{hk}", boog(x, ri - 0.0003, hk - 11, hk + 11, n=24), 0.0010, col, f_roest, zaad=80 + hk + s))
+
+    # --- de reparatie: een spalk van hoekijzer, met ijzerdraad tegen zijstang 135 gebonden (v5, niet in parts.json) ---
+    # Hij rust op zijstang 135 (bij X 0.389) en op de band van klem 3, ligt 3 graden scheef, en het eind bij klem 2 is verbogen.
+    e = buitenwaarts(135)
+    dw = Vector((0, e.z, -e.y))                        # langs de omtrek, naar de buitenkant (-Z)
+    sx0, sx1, xb = 0.3715, 0.4655, 0.3875
+
+    def ligt(x):                                       # (dwars, straal) van de voet van het profiel
+        return -0.0020 + 0.050 * (x - sx0) + 0.0004 * math.sin(x * 160), 0.02825 + 0.029 * (x - 0.421) + 0.40 * max(0.0, xb - x)
+    L_poly = [(-0.0042, 0), (0.0060, 0), (0.0060, 0.0118), (0.0045, 0.0118), (0.0045, 0.0015), (-0.0042, 0.0015)]
+
+    def hoekpunt(x, q):
+        dt, h_ = ligt(x)
+        kort = 1 - 0.55 * max(0.0, (x - 0.4585) / (sx1 - 0.4585))      # schuin afgezaagd aan de polskant
+        return Vector((x, 0, 0)) + dw * (dt + q[0]) + e * (h_ + q[1] * (kort if q[1] > 0.002 else 1))
+    verts = [hoekpunt(sx0 + (sx1 - sx0) * i / 46, q) for i in range(47) for q in L_poly]
+    faces = [tuple(range(6))[::-1], tuple(46 * 6 + i for i in range(6))]
+    faces += [(6 * i + j, 6 * i + (j + 1) % 6, 6 * i + 6 + (j + 1) % 6, 6 * i + 6 + j) for i in range(46) for j in range(6)]
+    ob = kit.mesh("spalk_hoekijzer", verts, faces, col, oud("roest_zwaar"), smooth=True)
+    kit.bevel(ob, 0.0004, 2)
+    messen = []
+    for x in (0.3790, 0.4060, 0.4235, 0.4510):         # oude boutgaten in het staande been
+        messen.append(zet(kit.lathe("mes", [(-0.004, 0), (-0.004, 0.0021), (0.004, 0.0021), (0.004, 0)], col, f_roest, 24), kader(hoekpunt(x, (0.0052, 0.0072)), dw)))
+    erbij(snij(ob, messen))
+
+    def omspan(naam, xa, xe, slagen, rd, kant):        # draad strak om stang en hoekijzer samen
+        pad, per = [], 72
+        for i in range(slagen * per + 1):
+            s_ = i / per
+            x, w = xa + (xe - xa) * s_ / slagen + 0.0004 * math.sin(s_ * 2.1 + kant), math.tau * s_
+            n_ = dw * math.cos(w) + e * math.sin(w)
+            p, rr = max([(hoekpunt(x, q), 0.0) for q in L_poly] + [(zij_op[135](x), zs["r"])], key=lambda q: q[0].dot(n_) + q[1])
+            pad.append(p + n_ * (rr + rd * 0.85))
+        top = hoekpunt((xa + xe) / 2, (0.0060, 0.0118)) + e * rd
+        bijeen([veeg(naam, pad, rd, col, f_zwaar, 8)] + getwist(naam, top, e + dw * 0.5, (kant, 0, 0), rd, 0.0075, col, f_zwaar), naam)
+    omspan("spalkdraad_boven", 0.3890, 0.3975, 6, 0.00062, 1)
+    omspan("spalkdraad_onder", 0.4312, 0.4380, 5, 0.00062, -1)
+    tel["spalk hoekijzer"], tel["bindingen spalk"] = 1, 2
 
     # --- polsklem A ---
     k = I["polsklem_A"]
@@ -881,7 +985,7 @@ def build(ctx):
             voorste[vak] = (p.y, p.x)
     for vak in sorted(voorste):
         y, x = voorste[vak]
-        print(f"[report] voorste punt X {0.26 + 0.02 * vak:.2f}-{0.28 + 0.02 * vak:.2f}: Y {y:.4f} op X {x:.4f}")
+        print(f"[report] voorste punt X {0.26 + 0.02 * vak:.2f}-{0.28 + 0.02 * vak:.2f}: Y {y:.5f} op X {x:.4f}")
     slecht = [p for _, p in kit._eval_points(objs) if math.hypot(p.x - ex, p.y) > 0.0363 and p.x > ex and -p.y > 0.52 * (p.x - ex) + 1e-5]
     zij = max(abs(p.z) for _, p in kit._eval_points(objs) if math.hypot(p.x - ex, p.y) < 0.055)
     print(f"[report] buigkantregel: {len(slecht)} punten erover (buiten 0.0363 van de pen); grootste |Z| binnen 0.055 van de elleboog: {zij:.4f}")
