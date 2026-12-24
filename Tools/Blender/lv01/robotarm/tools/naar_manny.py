@@ -3,8 +3,8 @@
   python tools/bl.py --log logs/naar_manny.log --extra tools/naar_manny.py -- --views none
 
 Elk object met ob["bone"] gaat naar  F[bot] @ inverse(G[bot]) @ matrix_in_bouwruimte  (kaders.json): Manny's
-rustpose in Blender-ruimte, meters, het personage kijkt langs -Y. Een kabel met ob["bones"] volgt hier zijn eerste
-bot en moet later geskind worden; het script telt ze. Schrijft out/robotarm_manny.blend met één collectie
+rustpose in Blender-ruimte, meters, het personage kijkt langs -Y. Een kabel met ob["bones"] is hier al
+gebogen en draagt zijn gewichten als vertexgroepen; het script telt ze. Schrijft out/robotarm_manny.blend met één collectie
 LV01_robotarm_hoog, en out/robotarm_manny.json met per object zijn bot. UIT=pad kiest een andere uitvoermap.
 """
 import json
@@ -25,6 +25,28 @@ inv = root.matrix_world.inverted()
 doel = bpy.data.collections.new("LV01_robotarm_hoog")
 bpy.context.scene.collection.children.link(doel)
 lijst, kabels, zonder = {}, 0, 0
+
+
+def buig(ob, botten, m0):
+    """Een kabel over een gewricht staat in Manny's rustpose gebogen (de bouwruimte heeft een gestrekte elleboog). Elk punt
+    volgt beide botten met een zachte overgang tussen flex_van en flex_tot; dezelfde gewichten staan als vertexgroepen op
+    het object, zodat de rig ze kan overnemen."""
+    a, b = botten
+    Ma, Mb = (armkit.F(x) @ armkit.G(x).inverted() for x in (a, b))
+    x0 = armkit.oorsprong(b).x
+    v0, v1 = float(ob.get("flex_van", x0 - 0.06)), float(ob.get("flex_tot", x0 + 0.06))
+    ga, gb = ob.vertex_groups.new(name=a), ob.vertex_groups.new(name=b)
+    for v in ob.data.vertices:
+        q = m0 @ v.co
+        t = min(max((q.x - v0) / (v1 - v0), 0), 1)
+        t = t * t * (3 - 2 * t)
+        v.co = Ma.inverted() @ (Ma @ q).lerp(Mb @ q, t)
+        ga.add([v.index], 1 - t, "REPLACE")
+        gb.add([v.index], t, "REPLACE")
+    ob.data.update()
+    return Ma
+
+
 for c in list(bpy.data.collections):
     if not (c.name[:2].isdigit() and 10 <= int(c.name[:2]) < 80):
         continue
@@ -40,6 +62,8 @@ for c in list(bpy.data.collections):
             zonder += 1
             continue
         m = armkit.F(bot) @ armkit.G(bot).inverted() @ (inv @ ob.matrix_world)
+        if "bones" in ob.keys():
+            m = buig(ob, [x.strip() for x in ob["bones"].split(",")][:2], inv @ ob.matrix_world)
         ob.parent = None
         ob.matrix_world = m
         ob.name = "LV01_arm_" + ob.name

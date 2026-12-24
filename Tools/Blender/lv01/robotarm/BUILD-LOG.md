@@ -158,3 +158,29 @@ De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen vo
 - Vier rondes (2 tot 5) staat de arm op 6 à 7 tegen 7,5 à 8. Volgens `SCORE.md` verandert dan de aanpak. De arm is vastgezet op v6b (commit `9528fa0`), op keuze van de coördinator terwijl Jonas weg was; een Tripo-arm als basis of een ronde op de drie vormpunten (bundel, hand, kooi) kan later nog. Putten en slijtage horen bij de textures.
 - Open voor de rig: kabel A raakt de bovenbalk binnen bus A (26 driehoekparen); de busjes `bus_D_340`, `bus_D_eind_340` en de twee busjes E in ring B staan leeg; `pose_check` toetst kabels over twee botten niet.
 - `parts.json` heeft het juk nu als item van de onderarm. Nog te doen: de arm met `tools/naar_manny.py` op Manny zetten.
+
+## 24 dec, 14:30: v7, arm B op het Tripo-lichaam
+
+- Aanleiding: Jonas koos arm A (Tripo) en vroeg om B ook uit te werken. B moest op dit lichaam naast A en de referentie kunnen staan. v6b staat in `review/parts-v6b.json` en in commit `9528fa0`. Alle delen van 10 tot 70 zijn herschreven op een nieuwe vormbibliotheek, `smeed.py`.
+- **Schouder**: `tools/romp_uit_tripo.py` haalt de schouder van het lichaam naar de bouwruimte (`refs/romp_tripo.json`, niet in git). Deel 10 maakt er een hoogteveld van en bewaart dat in `ondergrond.json`, zodat het ook zonder lichaam bouwt. Een leren lap met plaatijzer dekt het gat. Om het gewricht liggen drie schillen: naaf binnen r 56,5 mm, kooi tot 80,5, vast werk vanaf 83,5.
+- **Dikte**: drie buizen (r 12,5, 11,8 en 11,2) in gegoten klembanden, voor en na de elleboog.
+- **Hand**: handblok met rugplaat, dikkere kootjes met gaffel en pen, duim en drie vingers, pink als stomp.
+- **Kleur**: materialen opnieuw opgebouwd in `70_afwerking.py`, beoordeeld in `Standard`.
+- Breedte in mm (voor/zij), referentie, A, v6b, v7:
+  - schouder 92/113, 142/124, 85/121, 118/109
+  - midden bovenarm 67/72, 71/81, 47/59, 76/74
+  - elleboog 72/76, 59/77, 86/52, 82/48
+  - midden onderarm 58/56, 58/66, 43/53, 60/57
+  - pols 55/51, 55/62, 43/47, 56/57
+- Kleur (sRGB-gemiddelde), referentie, A, v7: schouder 121/93/68, 113/90/72, 122/94/73; buis bovenarm 144/110/83, 120/95/77, 124/94/73; band 1 139/103/72, 145/108/83, 144/117/95.
+- Drie verbeterrondes na de eerste versie. Ronde 1: naafplaten, elleboogkap, lichtere metalen; te geel, en de naaf leek een gezicht. Ronde 2: banden over donkere platen, bruiner brons. Ronde 3: elleboogkap verder door, kraagring 1,5 mm verder van de kooi.
+- Controles op de laatste versie:
+  - `[check] sections 6; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`
+  - `[bot] 167 objecten, 0 fouten` (v6b had er 245; klein spul zit nu per bot samen)
+  - `[pose] totaal: 0 botparen door elkaar in 0 standen`
+  - pols schoon tot 56,0 graden (doel 55)
+  - `tools/lichaam_check.py` (nieuw): 8 van 8 standen schoon; vanuit de A-pose omhoog tot 70 graden, vooruit 140, achteruit 90
+- `pose_check` telt 9 cellen van het schouderraster niet meer mee, omdat de bovenarm daar in de romp zelf steekt. `LIJF=0` zet dat uit. `schouder_zijwaarts_90` (boven de grens) botst nu; bij v6b was die stand schoon.
+- `naar_manny.py` buigt kabels over een gewricht nu mee in de rustpose en schrijft vertexgroepen.
+- Nog anders dan de referentie: tussen kooi en grondplaat is van voren de naaf te zien, waar de referentie dicht is; de lap ligt over het hemd; de elleboog is van opzij smal; de hand is korter omdat Manny's botten vastliggen; er blijft een donkere holte in de oksel.
+- Open voor de rig: batterijslang en flankstrook hangen star aan `clavicle_r` en horen aan de ribbenkast. Kabels over een gewricht zijn niet op botsing getest. UE-import, skinning en het bakken van textures zijn niet geprobeerd.

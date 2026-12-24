@@ -244,7 +244,26 @@ if not kies:
     for naam, pose in INFO.items():
         check(naam, pose, per)
 
-def raster(bot, per_deel, hoeken, rollen, kop):
+def lijf():
+    """De schouder van het Tripo-lichaam (refs/romp_tripo.json) als boom, of None. Alleen voor het schouderraster: een
+    cel waarin de buizen of het basisraam van de bovenarm in de romp zelf steken, kan het personage niet innemen."""
+    import json
+    pad = os.path.join(HERE, "refs", "romp_tripo.json")
+    if not os.path.exists(pad) or os.environ.get("LIJF", "1") == "0":
+        return None
+    d = json.load(open(pad))
+    return BVHTree.FromPolygons([Vector(v) for v in d["verts"]], [tuple(t) for t in d["tris"]], epsilon=0.0)
+
+
+def in_lijf(boom, pose, per_deel):
+    D = delta(pose)["upperarm_r"]
+    for nm, verts, tris in per_deel.get("upperarm_r", []):
+        if re.search(r"20_(buis_[ABC]|basisraam|band_1)$", nm) and boom.overlap(BVHTree.FromPolygons([D @ v for v in verts], tris, epsilon=0.0)):
+            return True
+    return False
+
+
+def raster(bot, per_deel, hoeken, rollen, kop, boom=None):
     """Kantelen (hoek t om een as in richting f: 0 = om Z, 90 = om Y) en daarna draaien om de lengteas van het bot.
     Zo komt elke oriëntatie één keer voor. Geeft het aantal cellen waarin botten door elkaar gaan."""
     import contextlib
@@ -260,6 +279,10 @@ def raster(bot, per_deel, hoeken, rollen, kop):
                 with contextlib.redirect_stdout(io.StringIO()) as buf:
                     n, _ = check("raster", pose, per_deel)
                 wie = ""
+                if n and boom and in_lijf(boom, pose, per_deel):
+                    rij.append(f"{t}:LIJF")
+                    raster.lijf += 1
+                    continue
                 if n:
                     fout += 1
                     m = re.search(r": ([^:]*? x [^ ]*) \(", buf.getvalue().splitlines()[0].split("o.a. bij")[-1])
@@ -267,6 +290,9 @@ def raster(bot, per_deel, hoeken, rollen, kop):
                 rij.append(f"{t}:{'schoon' if not n else 'BOTST' + wie}")
             print(f"[pose] raster {bot} draai {r:+d} richting {f:3d}: " + "  ".join(rij))
     return fout
+
+
+raster.lijf = 0
 
 
 def getallen(naam, standaard):
@@ -283,8 +309,8 @@ if not kies and os.environ.get("RASTERS", "1") != "0":
                      "=== polsraster (standaard): 55 graden kantelen in twaalf richtingen, rol -60, 0, +60 ===")
     schouder = {b: o for b, o in per.items() if b in ("clavicle_r", "upperarm_r")}
     cellen += raster("upperarm_r", schouder, [30, 60], [-60, 0, 60],
-                     "=== schouderraster (standaard): 30 en 60 graden zwaaien in twaalf richtingen, draai -60, 0, +60 ===")
-    print(f"[pose] rasters: {cellen} cellen met botten door elkaar")
+                     "=== schouderraster (standaard): 30 en 60 graden zwaaien in twaalf richtingen, draai -60, 0, +60 ===", lijf())
+    print(f"[pose] rasters: {cellen} cellen met botten door elkaar" + (f"; {raster.lijf} schoudercellen vervallen: daar steekt de bovenarm in de romp zelf" if raster.lijf else ""))
 if os.environ.get("POLS_RASTER"):
     pols = {b: o for b, o in per.items() if b not in ("clavicle_r", "upperarm_r")}
     raster("hand_r", pols, getallen("KANTELEN", "20,30,40,50"), getallen("ROLLEN", "-60,-30,0,30,60"),
