@@ -650,8 +650,9 @@ def lamp(b, it, staal, zwaar):
 
 
 def gloei(m, midden, r):
-    """Zwak gloeiende lens: een kleine geel-oranje kern iets uit het midden, dieporanje aan de vuile rand. De kern krijgt
-    60 procent van de sterkte van parts.json en de rand 7: een lampje achter vuil glas, geen oranje knop."""
+    """Gloeiende lens: een hete gele kern iets uit het midden, dieporanje aan de vuile rand. De kern krijgt 90 procent van
+    de sterkte van parts.json en de rand 15 procent: een lampje achter vuil glas, geen egale oranje knop. (Tot de
+    tweede keuring was de kern 60 procent van 2.5: naast de sheet las de lens dan als doffe zalmroze verf.)"""
     tree = m.node_tree
     if any(n.name == "20_gloei" for n in tree.nodes):
         return
@@ -668,13 +669,13 @@ def gloei(m, midden, r):
     K.new(rek.outputs["Vector"], dist.inputs[0])
     mr = N.new("ShaderNodeMapRange")
     mr.interpolation_type = "SMOOTHSTEP"
-    for k, v in (("From Min", 0.0), ("From Max", r * 0.9), ("To Min", sterk * 0.60), ("To Max", sterk * 0.07)):
+    for k, v in (("From Min", 0.0), ("From Max", r * 0.9), ("To Min", sterk * 0.9), ("To Max", sterk * 0.15)):
         next(i for i in mr.inputs if i.name == k and i.enabled).default_value = v
     K.new(dist.outputs["Value"], mr.inputs["Value"])
     K.new(next(o for o in mr.outputs if o.enabled), bs.inputs["Emission Strength"])
     kl = N.new("ShaderNodeValToRGB")
-    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.10, (1.0, 0.44, 0.035, 1)
-    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.95, (0.95, 0.20, 0.010, 1)
+    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.10, (1.0, 0.62, 0.03, 1)
+    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.95, (1.0, 0.34, 0.012, 1)
     schaal = N.new("ShaderNodeMath")
     schaal.operation = "DIVIDE"
     schaal.inputs[1].default_value = r
@@ -754,7 +755,7 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
     b.klaar(huls(oB, prof, messing), "bovenarm_messing_huls")
     for x, g in ((h0 + 0.0027, 95), (h1 - 0.0036, 118), (h1 - 0.0036, 20)):
         schroeven += b.sleuf(oB + polar(x, rh - 0.0002, g), polar(0, 1, g), 0.0015, 0.0009, zwaar)
-    o = b.zeskant(oB + Vector((xk - 0.0009, 0, 0)), (1, 0, 0), 0.0110, 0.0058, staal, onder=0.0)       # wartelmoer op de kraag
+    o = b.zeskant(oB + Vector((xk - 0.0009, 0, 0)), (1, 0, 0), r + 0.0020, 0.0058, staal, onder=0.0)       # wartelmoer op de kraag
     # slangklem met schroef, bij klem 1
     xs = 0.1815
     o.append(huls(oB, [(xs - 0.0028, r - 0.0004), (xs - 0.0028, r + 0.0005), (xs - 0.0022, r + 0.0008), (xs + 0.0022, r + 0.0008), (xs + 0.0028, r + 0.0005), (xs + 0.0028, r - 0.0004)], grijs, 48))
@@ -775,7 +776,7 @@ def buizen(b, it, polar, staal, zwaar, grijs, messing):
     o = [b.draai("wartel", [(w0, r - 0.0004), (w0, rw * 0.93), (w0 + 0.0008, rw), (w0 + 0.0066, rw), (w0 + 0.0072, rw * 0.92), (w0 + 0.0072, r2)], messing, oC, seg=6, closed=True, rol=0.3),
          b.draai("wartel", [(w0 + 0.0068, r2 - 0.0002), (w0 + 0.0068, 0.0070), (w1 - 0.0008, 0.0068), (w1, 0.0060), (w1, r2 - 0.0002)], messing, oC, seg=40, closed=True)]
     b.klaar(o, "bovenarm_wartel")
-    b.klaar([huls(oC, [(xk - 0.0012, r - 0.0004), (xk - 0.0012, 0.0100), (xk + 0.0020, 0.0100), (xk + 0.0026, 0.0094), (xk + 0.0026, r - 0.0004)], grijs, 48)], "bovenarm_flens_C")
+    b.klaar([huls(oC, [(xk - 0.0012, r - 0.0004), (xk - 0.0012, r + 0.0025), (xk + 0.0020, r + 0.0025), (xk + 0.0026, r + 0.0019), (xk + 0.0026, r - 0.0004)], grijs, 48)], "bovenarm_flens_C")
     lassen.append(b.las(lambda u: oC + polar(xb - 0.0002, r2 + 0.0004, 360 * u), math.tau * r2, 0.0010, zwaar))
     b.klaar(lassen, "bovenarm_buislassen")
     b.klaar(schroeven, "bovenarm_hulsschroeven")
@@ -867,7 +868,7 @@ def klem_0(b, it, polar, staal, zwaar, grijs):
     b.klaar(scheef(o), "bovenarm_klem0_klinknagels")
     # zadels: van net in de buiswand tot in de band
     o = []
-    for nm, hoek, br in (("buis_A", 200.6, 0.011), ("buis_B", 78.0, 0.0085), ("buis_C", 330.5, 0.0075)):
+    for nm, hoek, br in (("buis_A", 222.0, 0.0085), ("buis_B", 105.0, 0.0085), ("buis_C", 337.0, 0.0075)):
         d, dz = polar(0, 1, hoek), polar(0, 1, hoek + 90)
         as_ = Vector((0, *it[nm]["as_yz"]))
         dwars = as_.dot(dz)
@@ -887,15 +888,18 @@ def klem_0(b, it, polar, staal, zwaar, grijs):
 
 
 def zadelplaat(b, it, polar, staal, zwaar):
-    """Plaat in de boring van klem 1: draagt buis B, die daar vrij staat. Drie extra gaten houden haar open."""
+    """Plaat in de boring van klem 1: draagt de drie buizen, die daar vrij staan. Drie extra gaten houden haar open."""
     K = it["klem_1"]
     x0, x1 = K["zadelplaat"]["x"]
     cy, r = K["middelpunt_yz"][0], K["r"][0] + 0.0004
     ob = b.draai("bovenarm_zadelplaat", [(x0, 0), (x0, r), (x1, r), (x1, 0)], staal, (0, cy, 0), seg=72)
-    ob = gaten(b, ob, [b.draai("snij", [(x0 - 0.002, 0), (x0 - 0.002, rg), (x1 + 0.002, rg), (x1 + 0.002, 0)], staal, (0, y, z), seg=24) for y, z, rg in ((0.0245, -0.0085, 0.0058), (0.0215, 0.0175, 0.0030), (0.0055, 0.0185, 0.0030))])
+    ob = gaten(b, ob, [b.draai("snij", [(x0 - 0.002, 0), (x0 - 0.002, rg), (x1 + 0.002, rg), (x1 + 0.002, 0)], staal, (0, y, z), seg=24) for y, z, rg in ((0.0080, 0.0145, 0.0055), (0.0245, 0.0115, 0.0045), (0.0060, -0.0195, 0.0050))])
     b.klaar(ob, bev=0.0004)
-    oB = Vector((0, *it["buis_B"]["as_yz"]))
-    b.klaar([b.las(lambda u: oB + polar(x0 - 0.0002, 0.0093, 360 * u), 0.056, 0.0010, zwaar)], "bovenarm_zadelplaatlas")
+    o = []
+    for nm, rb in (("buis_A", it["buis_A"]["r"]), ("buis_B", it["buis_B"]["r"]), ("buis_C", it["buis_C"]["r_na_de_stap"])):
+        m = Vector((0, *it[nm]["as_yz"]))
+        o.append(b.las(lambda u, m=m, rb=rb: m + polar(x0 - 0.0002, rb + 0.0003, 360 * u), math.tau * rb, 0.0010, zwaar))
+    b.klaar(o, "bovenarm_zadelplaatlas")
 
 
 # ---------------------------------------------------------------- klem 1
@@ -1068,7 +1072,9 @@ def meet(b, S):
                "lamp (ring en lens)": ("lamp_",), "kooimechaniek": ("mechaniek_",)}
     maat = {g: [9.0, 0.0, 0.0] for g in groepen}
     buis = {"A": ("buis_A",), "B": ("buis_B",), "C": ("buis_C", "stang_C"), "A+huls": ("buis_A", "huls_A"), "B+huls": ("buis_B", "messing_huls"), "C+wartel": ("buis_C", "stang_C", "wartel"),
-            "strook 92": ("strook_92",), "bus_B_eind": ("bus_B_eind",)}
+            "strook 92": ("strook_92",), "bus_B_eind": ("bus_B_eind",), "bus_A_eind": ("bus_A_eind",),
+            "voetlippen en beugel": ("strook_92", "strook_134", "strook_180", "strook_222", "strook_268", "mechaniek_beugel", "mechaniek_as", "kooi_bouten"),
+            "stang 250": ("dunne_stang_250",), "stang 290": ("dunne_stang_290",)}
     for ob in b.alle:
         ev = ob.evaluated_get(dg)
         me = ev.to_mesh()
@@ -1099,7 +1105,9 @@ def meet(b, S):
     print(f"[part] 20: materiaalslots leeg of ongebruikt: {', '.join(leeg) or 'geen'}")
     for g, (lo, hi, a) in maat.items():
         print(f"[part] 20: {g}: r van het gewricht {lo:.4f} tot {hi:.4f}, tot {a:.1f} graden van k")
-    for p, q in (("A", "B"), ("A", "C"), ("B", "C"), ("A+huls", "B+huls"), ("A+huls", "C+wartel"), ("B+huls", "C+wartel"), ("strook 92", "bus_B_eind")):
+    for p, q in (("A", "B"), ("A", "C"), ("B", "C"), ("A+huls", "B+huls"), ("A+huls", "C+wartel"), ("B+huls", "C+wartel"), ("strook 92", "bus_B_eind"),
+                 ("A+huls", "bus_A_eind"), ("A", "voetlippen en beugel"), ("B", "voetlippen en beugel"), ("C", "voetlippen en beugel"),
+                 ("A+huls", "stang 250"), ("C+wartel", "stang 290")):
         t = BVHTree.FromPolygons(*boom[q])
         print(f"[part] 20: kleinste lucht {p} tot {q}: {min(t.find_nearest(v)[3] for v in boom[p][0]) * 1000:.2f} mm")
     hoeken = sorted(S)

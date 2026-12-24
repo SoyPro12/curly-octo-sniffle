@@ -91,13 +91,13 @@ HANDKIJK = tuple(float(x) for x in os.environ.get("HANDKIJK", "0.12,-0.60,0.75")
 HANDROL = float(os.environ.get("HANDROL", "18"))
 # naam: (stand, doel, camera vanuit, boven in beeld, beeldhoogte in m, verhouding breed:hoog, rol)
 BEELDEN = {
-    "schouder": (stand(20, 0, (0, 0, 0), (0, 0, 0)), (0.105, -0.005, 0.0), (0.05, -0.80, -0.60), (-1, 0, 0), 0.31, 1263 / 855, -42),
+    "schouder": (stand(20, 0, (0, 0, 0), (0, 0, 0)), (0.105, -0.005, 0.0), (0.05, -0.62, -0.78), (-1, 0, 0), 0.31, 1263 / 855, -42),
     # de hand zoals op het handdetail van de sheet: schuin van boven op de handrug, de vingers hangen ongelijk en naast
     # elkaar in beeld, de duim ligt eronder. ("vinger", (x, y, z)) = kijkrichting in de ruimte van de middelvinger:
     # x naar de top, -y de handrug, z de scharnieras. In ronde 1 stond de camera recht op de scharnieras: de vingers
     # lagen achter elkaar en vinger en duim lazen samen als een gesloten haak.
-    "hand": (stand(0, 18, {"index": (18, 38, 24), "middle": (28, 48, 30), "ring": (38, 56, 36)}, (8, 20, 20)),
-             (0.625, -0.020, 0.0), ("vinger", HANDKIJK), None, 0.19, 1263 / 690, HANDROL),
+    "hand": (stand(0, 18, {"index": (18, 38, 24), "middle": (28, 48, 30), "ring": (38, 56, 36)}, (-8, -6, -4)),
+             (0.630, -0.024, 0.0), ("vinger", HANDKIJK), None, 0.195, 1263 / 690, HANDROL),
     "arm_zij": (HANG, (0.37, -0.02, 0.0), (0, -0.12, -1), (-1, 0, 0), 0.80, 540 / 1470, 0),
     "arm_voor": (HANG, (0.37, -0.02, 0.0), (0, -1, -0.12), (-1, 0, 0), 0.80, 480 / 1440, 0),
 }
@@ -219,6 +219,7 @@ def main():
         if van[0] == "vinger":
             R = D["hand_r"].to_3x3() @ armkit.seg("middle_01_r").to_3x3()      # de as van de vinger in rust, meegedraaid met de hand
             van, op = R @ Vector(van[1]), R @ Vector((0, -1, 0))
+            focus = tuple(Vector(focus) - op.normalized() * 0.022)             # het doel 22 mm naar de palm: de duim hangt onder de hand
         bx, by = (lang, round(lang / verh)) if verh >= 1 else (round(lang * verh), lang)
         camera(scene, naam, focus, van, op, span, bx, by, rol)
         lampen = licht(scene, scene.camera, focus, span)

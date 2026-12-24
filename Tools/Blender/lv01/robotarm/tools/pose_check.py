@@ -71,7 +71,7 @@ POSES = {
     "hand_vuist": krom(60, 80, 55, (8, 11, 11)),
     "duim_alleen": krom(0, 0, 0, (60, 60, 60)),
     # de stand van het handbeeld in tools/keur_beelden.py: ongelijk hangende vingers, de duim eronder
-    "hand_hangend": {**krom(38, 56, 36, (8, 20, 20)), "hand_r": rot("Z", 18),
+    "hand_hangend": {**krom(38, 56, 36, (-8, -6, -4)), "hand_r": rot("Z", 18),
                      **{f"index_{s}_r": rot("Z", k) for s, k in zip(("01", "02", "03"), (18, 38, 24))},
                      **{f"middle_{s}_r": rot("Z", k) for s, k in zip(("01", "02", "03"), (28, 48, 30))}},
 }
