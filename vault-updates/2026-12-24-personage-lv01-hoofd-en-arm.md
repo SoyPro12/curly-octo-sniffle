@@ -43,6 +43,8 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Het MetaHuman-hoofd is afgewerkt: het rechteroor is hersteld (68,4 mm, versie 1 heeft 68,5) en de rimpels staan als normal map op de UV's van MetaHuman. Blinde keuring ronde 9: twee keer "dezelfde man", 7 en 7,5. Beide juryleden wijzen de ogen aan (te open, irissen samen 5 mm te dicht). Het hoofd gaat nu terug door MetaHuman op de desktop voor de gezichtsrig, echte ogen en een rustblik met zware oogleden.
 > - De Tripo-arm staat in 36 starre delen. Elleboog, pols, onderarm en vingers scharnieren schoon; de schouder kruist bij arm vooruit en omhoog.
 > - Jonas zag beide armen en koos de arm uit code. De Tripo-arm is gepauzeerd en bewaard. Opus zet de bevestiging van de arm aan het lichaam lager.
+> - De twee Tripo-batterijen zijn uit het lichaam; heup en hemd zijn dicht en de batterij uit code hangt los aan het bekken. In de hurkzit steekt de dij 53 mm in de kast: daar komt een hulpbot voor.
+> - Het afgewerkte hoofd past terug in MetaHuman tot op 0,001 mm. De rig van Epic vraagt een aanmelding en stuurt de vorm naar Epic: die keuze ligt bij Jonas. Een lokale proefrig toont knipperen, mond open, fronsen en een rustblik. De ogen staan te dicht bij elkaar en kijken naar buiten; Opus zet dat recht.
 
 ## Beslissingen
 
@@ -55,6 +57,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 - **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
 - **Robotarm: A, en B ook uitwerken** (Jonas, 24 dec 13:28): "A maar werk B ook uit". A is de Tripo-arm in starre delen, B de arm uit code.
 - **Robotarm: de arm uit code gaat verder** (Jonas, 24 dec 16:00, vervangt de keuze van 13:28): "nice work on the B (Opus) arm. Pauze work on the Tripo arm because i want to go furthe with the Opus code arm, the only thing is where its attached to the body with a plate, it sits too high up". De Tripo-arm is gepauzeerd en bewaard; de bevestiging aan het lichaam komt lager.
+- **Open bij Jonas** (24 dec 16:20): mag de gezichtsrig via de onlinedienst van Epic gemaakt worden? Dat vraagt zijn aanmelding en stuurt de vorm van het hoofd naar Epic. Aanbevolen is ja.
 - **Het haar beweegt mee** (Jonas, 24 dec 15:10): "ik zou ook graag het haar bewegend hebben bij beweging. minimaal maar wel iets". In het spel een paar plukken aan bladbotten met een veer, in de cutscenes strengen met een lichte simulatie.
 - **Lichtjes instelbaar** (Jonas, 24 dec 15:13): "de lichtjes van de arm en van de batterij moeten ook customizable zijn". Lamp en lichtstrepen krijgen een eigen materiaalvlak met een gloeimasker; kleur, sterkte en pulseren worden parameters, voor arm en batterij apart. Ze veranderen vanzelf (Jonas, 15:13: "veranderen vanzelf"): geen menu, de spelcode stuurt ze aan. Open: waarop ze reageren. Ook te verwerken in `Ontwerp` (robotmens, zichtbare progressie) en als nieuwe notitie bij Open vragen.
 - **Harde delen los en star** (Fable, 24 dec, na de bewegingsproef): robotarm, batterij, gespen en zakkleppen worden losse stukken aan één bot; huid en stof blijven één schil.
