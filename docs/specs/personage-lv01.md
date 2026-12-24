@@ -86,7 +86,7 @@ Voorstellen, bij te stellen na de eerste meting op de laptop (4 GB VRAM blijft d
 | LOD's | Vier, de laagste rond 8.000 | Eén of twee |
 | Textures | 4K als bron, 2K op de laptop | 4K, 8K voor hoofd en arm |
 | Materialen | Huid, kleding, leer en laarzen, metaal, haar | Zelfde indeling, plus ogen en tanden van MetaHuman |
-| Haar en baard | Haarkaarten | Strengen (groom) |
+| Haar en baard | Haarkaarten, in plukken aan enkele bladbotten die licht meeveren | Strengen (groom) met een lichte simulatie |
 | Gezicht | Een tiental morphs voor mimiek | Volledige MetaHuman-gezichtsrig, spraak via MetaHuman Animator |
 | Schort | Botten met fysica of Chaos Cloth, de proef beslist | Chaos Cloth |
 | Botten per vertex | Hoogstens 8 op LOD0, 4 op de lagere | Geen grens |
@@ -285,6 +285,7 @@ Uitslag ronde 5 (23 dec 2026), het hoofd uit Tripo zonder bewerking: niet geslaa
 - Het hoofd: optie A, het Tripo-hoofd dat Opus bewerkt, gaat verder naar ogen, huid en gezichtsrig.
 - Het lichaam: "Zullen we voor de body anders niet dezelfde weg gaan als het hoofd? Behoud wat je hebt gemaakt tot nu toe maar start een Tripo en bewerk het daarna met Opus". De textures zijn 4K (8K zit niet in het abonnement).
 - Robotarm (13:28): "A maar werk B ook uit". De Tripo-arm, in starre delen geknipt, gaat verder; de arm uit code wordt daarnaast uitgewerkt.
+- Het haar (15:10): "ik zou ook graag het haar bewegend hebben bij beweging. minimaal maar wel iets". Het haar beweegt dus licht mee, in het spel en in de cutscenes. Voor de spelversie: de haarkaarten in een paar plukken aan bladbotten onder `head`, met een goedkope veer per pluk (geen strengensimulatie, zodat het op de laptop draait). Voor de cutscenes: de strengen met een lichte simulatie. De baard blijft star aan de kaak.
 
 ## Open vragen
 

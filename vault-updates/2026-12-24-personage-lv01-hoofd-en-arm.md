@@ -49,6 +49,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 - **Lichaam uit Tripo** (Jonas, 24 dec 11:30): "Zullen we voor de body anders niet dezelfde weg gaan als het hoofd? Behoud wat je hebt gemaakt tot nu toe maar start een Tripo en bewerk het daarna met Opus". Textures in 4K.
 - **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
 - **Robotarm: A, en B ook uitwerken** (Jonas, 24 dec 13:28): "A maar werk B ook uit". A is de Tripo-arm in starre delen, B de arm uit code.
+- **Het haar beweegt mee** (Jonas, 24 dec 15:10): "ik zou ook graag het haar bewegend hebben bij beweging. minimaal maar wel iets". In het spel een paar plukken aan bladbotten met een veer, in de cutscenes strengen met een lichte simulatie.
 - **Harde delen los en star** (Fable, 24 dec, na de bewegingsproef): robotarm, batterij, gespen en zakkleppen worden losse stukken aan één bot; huid en stof blijven één schil.
 
 ## Techniek
