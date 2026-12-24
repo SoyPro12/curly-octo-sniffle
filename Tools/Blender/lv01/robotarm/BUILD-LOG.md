@@ -108,3 +108,16 @@ De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen vo
 - Drie gedeelde punten: een rechte stapel van bijna gelijke ringen op één as, met een bovenarm die dunner is dan de onderarm; één roest over alles; een hand als een hark zonder handrug.
 - Het lampje bleef bleek roze, wat de sterkte ook was. Oorzaak gemeten met een proefvlak: AgX maakt fel oranje bleek. `(1, 0.40, 0)` geeft bij sterkte 0.45 amber, bij 1.0 zalmroze en bij 2.7 bijna wit. De lens gloeit nu op 0.45 in de kern en 0.2 aan de rand, het glas zelf is bijna zwart, en `materials.lamp_oranje.emission_strength` staat op 1.0. De gloed op de plaat ernaast komt in de keuringsbeelden van een lichtje van 0,03 W voor de lens, dat de lens zelf overslaat (`gloed()` in `tools/keur_beelden.py`).
 - `HANG` in `keur_beelden.py` buigt de elleboog nu 18 graden in plaats van 12.
+
+## 24 dec, 05:19: v5 gebouwd, blinde keuring ronde 3, en de aanpak verandert (lead)
+
+- `parts.json` v5 (v4 in `review/parts-v4.json`), opdrachten in `briefs/v5_*.md`. Vier Opus-bouwers: bovenarm (dikkere bundel, deuk, lap, tweedelige klem 0 met bulten om de dunne stangen, lasrupsen), onderarm (slangklem met slot, gehamerde klem 2, spalk van geperforeerd hoekijzer), hand (rugplaat met vensters, dwarsbanden, duimkap, vingerhoedtoppen), en kabels met een afwerking per metaalsoort (blank waar iets schuift, vet in de gewrichten, strepen onder bouten).
+- Controles op het geheel (`logs/v5_keur_ronde3.log`, delen 06, 10, 20, 30, 40, 50, 70):
+  - `[check] sections 5; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`
+  - `[bot] 240 objecten, 0 fouten`
+  - `[pose] rasters: 0 cellen met botten door elkaar` en `[pose] totaal: 0 botparen door elkaar in 0 standen`
+  - De pols is in deze run niet opnieuw gemeten; de bouwers van onderarm en hand maten elk 61,0 graden (doel 55).
+- Afwijkingen die blijven staan: naden van klem 0 op 80 en 215 (op 200 sneden de flenzen de bus van kabel A), de stang op 250 knikt 4 mm uit de lijn onder 45 graden, dwarsband 2 van de hand steekt 0,5 mm buiten de doos aan de palmkant, de duimkap eindigt 4 mm voor de duimsteun. Boven de schone grens raken `elleboog_145`, `vuist_met_duim` en `vingers_80`.
+- Door de lead bijgesteld na het eerste beeld: de elleboogtong was helemaal zilver (de blanke zone is een straal, geen strook), blank metaal 22 procent donkerder en ruwer (0.36), en het lichtje voor de lens van 0,03 W naar 0,007 W omdat het de hele lampplaat zalmroze kleurde.
+- **Blinde keuring ronde 3: niet geslaagd en niet vooruit.** Beide juryleden "een stap verschil", de onze 6, de sheet 8, 85 en 80 procent zeker (ronde 2: 6,5 en 6 tegen 7,5 en 8, 65 en 70 procent). Silhouet 6 tegen 9, karakter 6 tegen 8 en 9. Rapporten: `review/keuring-ronde3-jury1.md`, `-jury2.md`, `-uitslag.md`.
+- Les: drie rondes lang stond hetzelfde punt bovenaan (een gedraaide kolom van trommels), en drie rondes lang kwamen er onderdelen bij op dezelfde opbouw. Ronde 2 vroeg een handrug als plaat, ronde 3 noemt die plaat een doos. Woorden van juryleden volgen levert geen silhouet op. De scores staan twee rondes stil, dus verandert de aanpak: eerst de omtrek van de sheet meten en met een grijs model halen, dan pas detail. Zie de uitslag.
