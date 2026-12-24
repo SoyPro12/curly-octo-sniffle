@@ -376,21 +376,24 @@ def beugel(naam, col, stang_p, r_stang, kabel_p, r_kabel, breed, fase, dik=0.000
     return zet(d, stand(stang_p, (1, 0, 0), v), naam)
 
 
-def zadel(naam, col, p, r_band, kabel_p, r_kabel, breed, dik=0.0008):
-    """Klemmetje op een klemband: een voetje plaat met een schroef op de band, een strook omhoog en een lus om de draad."""
+def zadel(naam, col, p, as_, r_band, kabel_p, r_kabel, breed, dik=0.0008):
+    """Klemmetje op een klemband: een voetje plaat met een schroef op de band, een strook omhoog en een lus om de draad.
+    p en as_: midden en as van de band. De slangklem staat scheef, het voetje staat in haar vlak."""
     pl = _mat("roest_staal")
+    as_ = V(as_).normalized()
     v = kabel_p - p
-    v.x = 0.0
+    v -= as_ * v.dot(as_)
     afst = v.length
-    d = [kit.bevel(_doos(naam + "_voet", (breed, dik, 0.0066), (0, r_band + dik * 0.25, 0.0026), col, pl, -0.09), 0.0002, 2),
-         kit.bevel(_doos(naam + "_strook", (breed * 0.92, afst - r_kabel - r_band + dik * 0.6, dik), (0, (r_band + afst - r_kabel) / 2, 0), col, pl), 0.0002, 2)]
-    lus = kit.bevel(kit.ring(naam + "_lus", -breed / 2, breed / 2, r_kabel - 0.0002, r_kabel + dik, col, pl, seg=32), 0.0002, 1)
+    d = [kit.bevel(_doos(naam + "_voet", (breed, dik, 0.0066), (0, r_band + dik * 0.52, 0.0026), col, pl, -0.09), 0.0002, 2),
+         kit.bevel(_doos(naam + "_strook", (breed * 0.92, afst - r_kabel - r_band - dik * 0.1, dik), (0, (r_band + afst - r_kabel) / 2 + dik * 0.05, 0), col, pl), 0.0002, 2)]
+    lus = kit.bevel(kit.ring(naam + "_lus", -breed / 2, breed / 2, r_kabel + 0.0001, r_kabel + dik + 0.0002, col, pl, seg=32), 0.0002, 1)
     lus.location = (0, afst, 0)
     d.append(lus)
-    for o in schroef(naam + "_s", col, _mat("staal_grijs"), 0.0016, 0.0011, 0.0022, 0.8):
-        o.matrix_basis = Matrix.Translation((0, r_band + dik * 0.6, 0.0036)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ o.matrix_basis
+    # de steel blijft in de band (1.8 mm dik): eronder zit het bruggetje van stang 325
+    for o in schroef(naam + "_s", col, _mat("staal_grijs"), 0.0016, 0.0011, 0.0009, 0.8):
+        o.matrix_basis = Matrix.Translation((0, r_band + dik * 0.85, 0.0036)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ o.matrix_basis
         d.append(o)
-    return zet(d, stand(p, (1, 0, 0), v), naam)
+    return zet(d, stand(p, as_, v), naam)
 
 
 # ---------- meten ----------
@@ -421,7 +424,8 @@ def build(ctx):
     # ---- A: schouderlus ----
     a = it["A"]
     flexA = a["bones"]
-    A = Lijn(a["van"], bus["bus_SA"]["wijst_naar"], a["via"], a["naar"], bus["bus_A_eind"]["wijst_naar"], 0.0007,
+    A = Lijn(a["van"], bus["bus_SA"]["wijst_naar"], a["via"], bus["bus_A_eind"]["op"],      # het eindpunt komt van de bus zelf (v5: op de grotere klem 0)
+             bus["bus_A_eind"]["wijst_naar"], 0.0007,
              golf=golf((0, 1, 0.3), (1, 0, 0), 0.0008, 0.7), knikken=[(0.70, (-0.3, 0.75, 0.6), 0.0046, 0.0075)])
     ka = A.knik_s[0] - A.in_bus
     alles.append(armkit.flex(zwaai("A_schouderlus", A.kabel(), rond(a["r"], 0.05, 0.4), col, koper, 24,
@@ -449,13 +453,13 @@ def build(ctx):
     alles.append(armkit.tag(knelhuls("B_knelhuls_eind", col, huls, b["r"], 0.0045, stand(p, -t, (1, 0, 0))), "upperarm_r"))
     # ijzerdraad van buis B van de bundel naar de hoepel: hij houdt hem in de boog (v3: vanaf de zijstang, die is weg)
     zs = next(i for i in ctx.P["parts"]["20_bovenarm"]["items"] if i["id"] == "buis_B")
-    st = V((0.1765, *zs["as_yz"]))
-    j = B.bij_x(0.1740)
+    st = V((0.1728, *zs["as_yz"]))                        # v5: boven het slangklemmetje van buis B (vanaf X 0.1787)
+    j = B.bij_x(0.1705)
     kp, kt = B.vol[j], _raak(B.vol, j)
     dw = 0.0006
     v = (kp - st).normalized()
-    delen = [zwaai("bd1", spoel(stand(st, (1, 0, 0), v), zs["r"] + dw * 0.85, dw, 3.0, 0.0014), rond(dw, 0.1), col, draad_m, 8),
-             zwaai("bd2", spoel(stand(kp, kt, -v), b["r"] + dw * 0.85, dw, 2.5, 0.0014), rond(dw, 0.1), col, draad_m, 8)]
+    delen = [zwaai("bd1", spoel(stand(st, (1, 0, 0), v), zs["r"] + dw * 1.35, dw, 3.0, 0.0014), rond(dw, 0.1), col, draad_m, 8),
+             zwaai("bd2", spoel(stand(kp, kt, -v), b["r"] + dw * 1.0, dw, 2.5, 0.0014), rond(dw, 0.1), col, draad_m, 8)]
     q0, q1 = st + v * (zs["r"] + dw * 0.5), kp - v * (b["r"] + dw * 0.5)
     e1 = v.orthogonal().normalized()
     e2 = v.cross(e1)
@@ -485,10 +489,10 @@ def build(ctx):
         lo, hi = (w, hi) if C.L < c["lengte"] else (lo, w)
     fijn = _herdeel(C.kabel(), 0.00022)
     Lk = _lengtes(fijn)[-1]
-    alles.append(armkit.flex(zwaai("C_elleboogslang", fijn, ribbel(c["r"], c["r"] - 0.0010, 0.0029, Lk, 0.0100), col, rubber, 26), c["bones"]))
-    p, t = C.punt(0.0130)
+    alles.append(armkit.flex(zwaai("C_elleboogslang", fijn, ribbel(c["r"], c["r"] - 0.0010, 0.0029, Lk, 0.0128), col, rubber, 26), c["bones"]))
+    p, t = C.punt(0.0158)                                # v5: vrij van de monding van de bus
     alles.append(armkit.tag(slangklem_worm("C_slangklem_boven", col, stand(p, t, (0, 0.55, -0.83)), c["r"]), "upperarm_r"))
-    p, t = C.punt(C.L - 0.0130)
+    p, t = C.punt(C.L - 0.0152)
     alles.append(armkit.tag(slangklem_oor("C_slangklem_onder", col, stand(p, t, (0, 0.75, -0.66)), c["r"]), "lowerarm_r"))
     print(f"[part] 50 C: halve breedte van de boog {w:.4f}")
     meet("C", C, c["r"], c["lengte"])
@@ -510,8 +514,10 @@ def build(ctx):
         if n == 0:
             alles.append(armkit.tag(wikkel("D_ijzerdraad_200", D, 0.040, 0.050, d["r"], 0.00045, col, draad_m, fase=0.4, staart=0.003), d["bone"]))
         else:
-            dp = D.vol[D.bij_x(k3x)]
-            alles.append(armkit.tag(zadel("D_klemmetje_340", col, V((dp.x, 0, 0)), k3["r"][1], dp, d["r"], 0.0052), d["bone"]))
+            sch = math.radians(k3["scheef"]["graden"])        # de voorkant (-Y) staat dichter bij de elleboog
+            k3m, k3a = V((k3x, *k3["middelpunt_yz"])), V((math.cos(sch), -math.sin(sch), 0))
+            dp = min(D.vol, key=lambda q: abs((q - k3m).dot(k3a)))
+            alles.append(armkit.tag(zadel("D_klemmetje_340", col, k3m, k3a, k3["r"][1], dp, d["r"], 0.0052), d["bone"]))
         meet(f"D{h}", D, d["r"], d["lengte"])
 
     # ---- E: twee polsdraden, met een lus: bij 55 graden kantelen en rol 60 liggen de busmonden 0.066 uit elkaar ----

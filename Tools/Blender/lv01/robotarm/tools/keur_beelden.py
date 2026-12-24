@@ -166,16 +166,16 @@ def romp_donker():
 
 
 def gloed(scene):
-    """Het lampje schijnt zwak op de plaat en de strips ernaast: een klein oranje lichtje 12 mm voor de lens. De lens
+    """Het lampje schijnt zwak op de plaat en de strips ernaast: een klein oranje lichtje 8 mm voor de lens (0,007 W: op 0,03 W kleurde de hele lampplaat zalmroze). De lens
     zelf krijgt dat licht niet (light linking): van zo dichtbij wordt ze anders wit, en AgX maakt daar zalmroze van.
     In het spel doet de gloed van het materiaal (bloom) of een lichtje aan upperarm_r hetzelfde."""
     lamp = next(i for i in kit.P["parts"]["20_bovenarm"]["items"] if i["id"] == "lampplaat")
     d = Vector(lamp["richting"]).normalized()
     L = bpy.data.lights.new("keur_gloed", "POINT")
-    L.energy, L.color, L.shadow_soft_size = float(os.environ.get("GLOED", "0.03")), (1.0, 0.36, 0.03), 0.004
+    L.energy, L.color, L.shadow_soft_size = float(os.environ.get("GLOED", "0.007")), (1.0, 0.36, 0.03), 0.004
     ob = bpy.data.objects.new("keur_gloed", L)
     scene.collection.objects.link(ob)
-    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(d * 0.0895)
+    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(d * 0.0855)
     wel = bpy.data.collections.new("keur_gloed_ontvangers")
     for o in scene.objects:
         if o.type == "MESH" and not any(sl.material and "lamp_oranje" in sl.material.name for sl in o.material_slots):

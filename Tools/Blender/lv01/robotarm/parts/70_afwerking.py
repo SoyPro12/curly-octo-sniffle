@@ -1,32 +1,49 @@
-"""Afwerking (v4): één laag oud metaal over elk metaalmateriaal van de arm, na de bouw van de delen. Maakt geen objecten.
+"""Afwerking (v5): één laag oud metaal over elk metaalmateriaal van de arm, na de bouw van de delen. Maakt geen objecten.
 
-De blinde keuring noemde de arm "één vlakke zalmroze poederlaag" met schone zilveren en gele stukken. De sheet toont
-donker bronsbruin metaal met vuil in de naden, blanke randen en koppen, en oranje roest in vlekken. Die vier dingen
-legt dit deel over wat de bouwers maakten, in deze volgorde (groep "afwerking", in elk materiaal hetzelfde patroon,
-per soort andere getallen in SOORT):
+De blinde keuring van ronde 2 noemde v4 "één roest over alles", met "slijtage alleen in de verf". De laag van v4 legde op
+elk metaal dezelfde drie dingen. Deze laag maakt verschil per soort, per plaats en per stuk (groep "afwerking"):
 
-  1. grond     het patroon van de bouwer (krassen, korrel) blijft als licht en donker; de kleur komt uit SOORT
-  2. vlekken   roest van donkerbruin tot bruinoranje in plekken van een halve tot twee centimeter, met putjes in het reliëf
-  3. vuil      donker en dof waar het oppervlak binnen enkele millimeters ingesloten ligt
-  4. sleet     blank en gladder metaal op een rand smaller dan een millimeter, en gepoetste plekken op de vlakken
+  1. grond     vijf metalen (SOORT): blank grijs staal, bronsbruin staal, oranje doorgeroest staal, geel messing, rood koper;
+               elk met zijn eigen ruwheid. Staal en ijzer roesten, messing en koper lopen aan (donker, met wat groen in naden)
+  2. tekening  per stuk (STUKKEN): gepoetst, zwart gebrand, met verfresten, roestiger of juist een later vervangstuk
+  3. roest     in vlekken en in strepen langs +X (zo loopt het water als de arm hangt); onder bouten een eigen streep
+  4. vuil      donker en dof in holtes en naden
+  5. blank     smalle gladde zones waar iets schuift: rond elk gewricht (GEWRICHT) en waar een klem op een buis zit (KLEMRANDEN)
+  6. sleet     blank metaal op een rand smaller dan een millimeter
+  7. vet       in de spleet van elk scharnier: bijna zwart, glanzend, met stof erin
 
-De plekken verschillen per object (Object Info Random), zodat twee gelijke bouten of kootjes nooit gelijk zijn.
-De kogel van de schouder krijgt de laag niet: zijn materiaal komt af uit 10_schouderbasis.
-Er is geen meting per materiaalnaam meer nodig: de kleur komt uit SOORT, ook voor een materiaal dat een bouwer net
-bijmaakte. Het doel in cijfers komt van de sheet: `tools/sheet_meting.py` schrijft dat, met onze beelden, naar
-afwerking_meting.json.
+Hoe de laag weet waar ze is: elke mesh krijgt het attribuut aw_pos (de plaats in de bouwruimte, dus ook juist als de arm
+in een andere stand staat) en elk object een paar eigenschappen aw_* (zijn gewrichten, de bouten boven een streep, zijn
+tekening). De groep leest die met Attribute-nodes. Een object zonder zo'n eigenschap krijgt nul: dan gebeurt er niets.
+De kogel van de schouder, de lamp en de rubber doppen (40_dop_oud) krijgen de laag niet.
+Doel in cijfers: tools/sheet_meting.py (helderheid van de sheet) en tools/kleur_meting.py (de soorten onderling).
 Alles procedureel en voor Cycles (de nodes Ambient Occlusion en Bevel). De spelversie krijgt later gebakken textures.
 """
-import bpy
+import math
+import re
 
-# Kleuren lineair. donker/licht: de grond; roest: hoeveel van het vlak (0 tot 1); metaal en ruw van de grond; sleet: hoe
-# blank de randen; blank: kleur van het blote metaal.
+import armkit
+import bpy
+import kit
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+# Kleuren lineair. donker/licht: de grond; metaal en ruw van de grond; blank: kleur van het blote metaal; sleet: hoe blank de
+# randen. vlek: hoeveel van het vlak roest (staal) of aanslag (messing, koper) draagt, met drie kleuren (rand, midden, kern),
+# de ruwheid en hoeveel metaal er doorheen schijnt. groen: aanslag in naden en rond bussen.
+IJZER = ((0.024, 0.0105, 0.005), (0.094, 0.041, 0.015), (0.230, 0.090, 0.021))
 SOORT = {
-    "roest_staal": dict(donker=(0.029, 0.0205, 0.0135), licht=(0.140, 0.099, 0.066), roest=0.46, metaal=0.90, ruw=0.43, sleet=0.85, blank=(0.36, 0.285, 0.21)),
-    "roest_zwaar": dict(donker=(0.034, 0.018, 0.010), licht=(0.140, 0.078, 0.040), roest=0.66, metaal=0.75, ruw=0.50, sleet=0.65, blank=(0.33, 0.25, 0.17)),
-    "staal_grijs": dict(donker=(0.040, 0.031, 0.023), licht=(0.150, 0.114, 0.083), roest=0.44, metaal=0.95, ruw=0.39, sleet=0.85, blank=(0.40, 0.33, 0.255)),
-    "messing_dof": dict(donker=(0.044, 0.026, 0.011), licht=(0.175, 0.108, 0.050), roest=0.36, metaal=0.90, ruw=0.44, sleet=0.80, blank=(0.38, 0.27, 0.145)),
-    "koper_roest": dict(donker=(0.060, 0.026, 0.011), licht=(0.170, 0.074, 0.029), roest=0.62, metaal=0.80, ruw=0.46, sleet=0.60, blank=(0.50, 0.28, 0.15)),
+    "staal_grijs": dict(donker=(0.042, 0.037, 0.031), licht=(0.185, 0.168, 0.147), metaal=1.0, ruw=0.28, blank=(0.42, 0.385, 0.335), sleet=0.75,
+                        vlek=0.20, vkleur=IJZER, vruw=0.60, vmetaal=0.30, groen=0.0),
+    "roest_staal": dict(donker=(0.032, 0.0225, 0.0145), licht=(0.130, 0.092, 0.060), metaal=0.92, ruw=0.47, blank=(0.40, 0.33, 0.255), sleet=0.85,
+                        vlek=0.34, vkleur=IJZER, vruw=0.74, vmetaal=0.25, groen=0.0),
+    "roest_zwaar": dict(donker=(0.034, 0.0160, 0.0075), licht=(0.098, 0.047, 0.0195), metaal=0.45, ruw=0.74, blank=(0.33, 0.235, 0.155), sleet=0.55,
+                        vlek=0.82, vkleur=((0.030, 0.0135, 0.006), (0.104, 0.048, 0.0175), (0.215, 0.092, 0.026)), vruw=0.86, vmetaal=0.15, groen=0.0),
+    "messing_dof": dict(donker=(0.053, 0.0325, 0.0105), licht=(0.208, 0.127, 0.042), metaal=1.0, ruw=0.35, blank=(0.44, 0.295, 0.125), sleet=0.80,
+                        vlek=0.36, vkleur=((0.021, 0.0165, 0.006), (0.062, 0.045, 0.014), (0.052, 0.044, 0.019)), vruw=0.50, vmetaal=0.75, groen=0.45),
+    "koper_roest": dict(donker=(0.056, 0.0190, 0.0090), licht=(0.205, 0.072, 0.031), metaal=1.0, ruw=0.38, blank=(0.46, 0.205, 0.110), sleet=0.70,
+                        vlek=0.48, vkleur=((0.026, 0.0095, 0.005), (0.070, 0.025, 0.011), (0.036, 0.058, 0.041)), vruw=0.55, vmetaal=0.70, groen=0.70),
 }
 # Gemiddelde helderheid van het patroon dat de bouwers per soort maken (gemeten in ronde 1). Zet dat patroon rond 1; het telt
 # maar voor een kwart mee in licht en donker, dus een bouwer die ernaast zit verschuift het beeld nauwelijks.
@@ -62,6 +79,91 @@ def bsdf_van(m):
     return next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m.node_tree else None
 
 
+# ---------- wat er per stuk anders is ----------
+# naam (regex) -> extra vlekken, glans (gepoetst in de lengte), helderheid van de grond; daarna verf: kleur en hoeveel er nog zit
+STUKKEN = [
+    (r"bovenarm_buis_A$", (0.16, 0.36, 0.78), None, 0),
+    (r"bovenarm_stang_C$", (0.0, 0.85, 1.05), None, 0),
+    (r"bovenarm_buis_C$", (-0.10, 0.60, 1.20), None, 0),
+    (r"bovenarm_huls_A$", (0.10, 0.10, 0.90), None, 0),
+    (r"^hoofdbuis$", (0.12, 0.45, 0.88), None, 0),
+    (r"^zijstang_135$", (-0.05, 0.75, 1.10), None, 0),
+    (r"^zijstang_45$", (0.10, 0.20, 0.90), None, 0),
+    (r"bovenarm_lampplaat$", (0.08, 0.0, 1.0), (0.026, 0.028, 0.019), 0.58),            # verfresten: ooit groenzwart
+    (r"bovenarm_kraag$", (0.12, 0.10, 0.85), None, 0),
+    (r"bovenarm_klem_0_voor$", (-0.22, 0.50, 1.45), None, 0),                            # later vervangen: lichter dan de achterhelft
+    (r"bovenarm_klem_0_achter$", (0.18, 0.0, 0.85), None, 0),
+    (r"bovenarm_klem_1$", (-0.04, 0.25, 1.05), None, 0),
+    (r"bovenarm_strook_(134|268)$", (0.16, 0.0, 0.90), None, 0),
+    (r"bovenarm_strook_(92|222)$", (-0.12, 0.35, 1.15), None, 0),
+    (r"bovenarm_vorkplaat", (-0.04, 0.20, 0.90), None, 0),
+    (r"bovenarm_naafschijf$", (-0.10, 0.40, 1.00), None, 0),
+    (r"^klem_2_(ring|omslag|oor)", (-0.05, 0.25, 0.80), (0.0125, 0.0118, 0.0125), 0.52),    # in het vuur gesmeed: zwarte huid, blank op de hamerslagen
+    (r"^klem_3_band$", (-0.05, 0.60, 1.15), None, 0),
+    (r"^polsklem_A$", (0.10, 0.15, 1.00), None, 0),
+    (r"^polsklem_B$", (-0.25, 0.10, 0.85), None, 0),
+    (r"^polskegel$", (-0.15, 0.35, 0.80), None, 0),
+    (r"^40_rugplaat$", (-0.10, 0.60, 1.10), None, 0),                                      # blank gewreven in het midden
+    (r"^40_dwarsband_1$", (0.05, 0.40, 1.00), None, 0),
+    (r"^40_duimkap$", (0.14, 0.0, 0.90), None, 0),
+    (r"^40_(index_02|middle_01|ring_02|thumb_02)$", (-0.14, 0.45, 1.15), None, 0),
+    (r"^40_(index_01|ring_01|middle_03)$", (0.08, 0.10, 0.90), None, 0),
+]
+BUIZEN = re.compile(r"bovenarm_(buis_[ABC]|stang_C|dunne_stang_\d+)$|^(hoofdbuis|zijstang_\d+|dunne_stang_\d+|polsas|polsstangen)$")
+PLATEN = re.compile(r"bovenarm_(kraag|lampplaat|klem_0_\w+|klem_1|vorkplaat_\w+|naafschijf|brugblok|strook_\d+)$|^(klem_2_ring|polsklem_[AB]|40_rugplaat|40_handring|10_basisflens|10_stompkom)$")
+BOUTEN = re.compile(r"nagel|bout|schroef|moer|las")
+NBRON = 5                    # zoveel strepen onder een bout per plaat
+
+
+def gewrichten():
+    """naam (regex) -> lijst van (midden, as, vet, blank). vet = (afstand langs de as, halve breedte, tot straal); blank = (straal,
+    halve breedte, tot afstand langs de as). Uit parts.json (botten, interfaces)."""
+    ex, px = armkit.oorsprong("lowerarm_r"), armkit.oorsprong("hand_r")
+    X, Z, O = Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, 0, 0))
+    vork = (ex, Z, (0.0225, 0.0018, 0.0240), (0.0202, 0.0026, 0.0238))
+    naaf = (ex, Z, (0.0318, 0.0016, 0.0290), (0.0128, 0.0020, 0.0500))
+    pen = (ex, Z, (0.0455, 0.0016, 0.0085), (0.0, 0.0, 0.0))
+    pols = (px, X, (0.0040, 0.0013, 0.0150), (0.0092, 0.0050, 0.0125))
+    tand = Vector((0.5, 0.45, -0.74)).normalized()
+    c = armkit.as_c()
+    # de tong zelf krijgt alleen vet: met de blanke zone erbij was haar hele vat zilver (de zone is een straal, geen strook)
+    g = [(r"^tong|las_tong", [(ex, Z, vork[2], (0.0, 0.0, 0.0))]),
+         (r"bovenarm_(vorkplaat|vork_verst|brugblok)", [vork]),
+         (r"bovenarm_(naaf|pen$|penmoer)", [naaf, pen]),
+         (r"bovenarm_kogelpan", [(O, X, (0.0325, 0.0020, 0.0240), (0.0210, 0.0030, 0.0420))]),
+         (r"bovenarm_mechaniek", [(O, tand, (0.0570, 0.0040, 0.0048), (0.0114, 0.0014, 0.0620))]),
+         (r"^10_tandwiel_groot", [(O, c, (0.0425, 0.0018, 0.0170), (0.0232, 0.0016, 0.0600))]),
+         (r"^10_tandwiel_klein", [(O, c, (0.0435, 0.0018, 0.0140), (0.0155, 0.0014, 0.0600))]),
+         (r"^10_steel", [(O, c, (0.0425, 0.0050, 0.0165), (0.0140, 0.0010, 0.0380))]),
+         (r"^40_polskogel|^polskom|^las_kom", [pols])]
+
+    def vinger(bot):
+        duim = bot.startswith("thumb")
+        as_ = armkit.seg(bot).to_3x3() @ Z
+        return (armkit.oorsprong(bot), as_, (0.0039, 0.0013, 0.0096) if duim else (0.0035, 0.0012, 0.0088),
+                (0.0077, 0.0012, 0.0074) if duim else (0.0067, 0.0011, 0.0066))
+    for f in ("index", "middle", "ring", "thumb"):
+        for i in (1, 2, 3):
+            g.append((rf"^40_{f}_0{i}$", [vinger(f"{f}_0{k}_r") for k in (i, i + 1) if k < 4]))
+    for f in ("index", "middle", "ring", "pinky"):
+        g.append((rf"^40_middenhand_{f}$", [vinger(f"{f}_01_r")]))
+    g += [(r"^40_pinkstomp", [vinger("pinky_01_r")]), (r"^40_(duimsteun|handring|duimkap)", [vinger("thumb_01_r")])]
+    return [(re.compile(p), v) for p, v in g]
+
+
+def klemranden():
+    """(richting, plaats langs die richting) van elke rand waar een klem of ring op een buis zit, 1 mm ernaast."""
+    B, D = ({i["id"]: i for i in kit.P["parts"][d]["items"]} for d in ("20_bovenarm", "30_onderarm"))
+    uit = [((1, 0, 0), x) for x in (B["kraag"]["x"][1] + 0.002, B["klem_1"]["x"][0] - 0.0015, B["klem_1"]["x"][1] + 0.0015,
+                                    D["klem_2"]["x"][1] + 0.002, D["polsklem_A"]["x"][0] - 0.002, D["polsklem_A"]["x"][1] + 0.002)]
+    for k, teken in ((B["klem_0"], 1), (D["klem_3"], -1)):
+        h = math.radians(k["scheef"]["graden"])
+        r = (math.cos(h), teken * math.sin(h), 0)
+        m, b = sum(k["x"]) / 2 * r[0], (k["x"][1] - k["x"][0]) / 2
+        uit += [(r, m - b - 0.0015), (r, m + b + 0.0025)]
+    return uit
+
+
 # ---------- de groep ----------
 def groep():
     g = bpy.data.node_groups.get("afwerking")
@@ -69,11 +171,11 @@ def groep():
         return g
     g = bpy.data.node_groups.new("afwerking", "ShaderNodeTree")
     N, L = g.nodes, g.links
-    for naam, st in (("Patroon", "NodeSocketFloat"), ("Donker", "NodeSocketColor"), ("Licht", "NodeSocketColor"), ("Blank", "NodeSocketColor"),
-                     ("Roest", "NodeSocketFloat"), ("Metaal", "NodeSocketFloat"), ("Ruw", "NodeSocketFloat"), ("Sleet", "NodeSocketFloat"),
-                     ("Normal", "NodeSocketVector")):
+    F, K_, V_ = "NodeSocketFloat", "NodeSocketColor", "NodeSocketVector"
+    for naam, st in (("Patroon", F), ("Donker", K_), ("Licht", K_), ("Blank", K_), ("Metaal", F), ("Ruw", F), ("Sleet", F), ("Vlek", F),
+                     ("Vlekrand", K_), ("Vlekmidden", K_), ("Vlekkern", K_), ("Vlekruw", F), ("Vlekmetaal", F), ("Groen", F), ("Normal", V_)):
         g.interface.new_socket(naam, in_out="INPUT", socket_type=st)
-    for naam, st in (("Kleur", "NodeSocketColor"), ("Metaal", "NodeSocketFloat"), ("Ruw", "NodeSocketFloat"), ("Normal", "NodeSocketVector")):
+    for naam, st in (("Kleur", K_), ("Metaal", F), ("Ruw", F), ("Normal", V_)):
         g.interface.new_socket(naam, in_out="OUTPUT", socket_type=st)
     IN, UIT = N.new("NodeGroupInput").outputs, N.new("NodeGroupOutput").inputs
 
@@ -90,6 +192,15 @@ def groep():
         vul(n.inputs[1], b)
         return n.outputs[0]
 
+    def maal(a, b):
+        return reken("MULTIPLY", a, b)
+
+    def plus(a, b, klem=False):
+        return reken("ADD", a, b, klem)
+
+    def min_(a, b, klem=False):
+        return reken("SUBTRACT", a, b, klem)
+
     def bereik(x, a, b, c=0.0, d=1.0, zacht=True):
         n = N.new("ShaderNodeMapRange")
         n.interpolation_type = "SMOOTHSTEP" if zacht else "LINEAR"
@@ -104,89 +215,187 @@ def groep():
             vul(n.inputs[i], w)
         return n.outputs["Color"]
 
-    def ruis(schaal, detail=5.0, ruw=0.6, vervorm=0.0):
+    def naar(f, a, b):
+        """a wordt b waar f 1 is (getallen)."""
+        return bereik(f, 0.0, 1.0, a, b, False)
+
+    def vec(op, a, b=None, uit=0, schaal=None):
+        n = N.new("ShaderNodeVectorMath")
+        n.operation = op
+        vul(n.inputs[0], a)
+        if b is not None:
+            vul(n.inputs[1], b)
+        if schaal is not None:
+            vul(n.inputs["Scale"], schaal)
+        return n.outputs[uit]
+
+    def eigen(naam, uit="Vector", soort_="OBJECT"):
+        n = N.new("ShaderNodeAttribute")
+        n.attribute_type, n.attribute_name = soort_, naam
+        return n.outputs[uit]
+
+    def delen(v):
+        n = N.new("ShaderNodeSeparateXYZ")
+        L.new(v, n.inputs[0])
+        return n.outputs
+
+    def ruis(schaal, detail=5.0, ruw=0.6, vervorm=0.0, waar=None):
         n = N.new("ShaderNodeTexNoise")
         n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = schaal, detail
         n.inputs["Roughness"].default_value, n.inputs["Distortion"].default_value = ruw, vervorm
-        L.new(plek, n.inputs["Vector"])
+        L.new(waar or plek, n.inputs["Vector"])
         return next(o for o in n.outputs if o.name in ("Fac", "Factor"))
 
-    # plaats: objectcoördinaat plus een sprong per object
-    info, tc, sprong = N.new("ShaderNodeObjectInfo"), N.new("ShaderNodeTexCoord"), N.new("ShaderNodeVectorMath")
+    # plaats: objectcoördinaat plus een sprong per object; bouw = de plaats op de arm in de bouwruimte
+    toeval = N.new("ShaderNodeObjectInfo").outputs["Random"]
+    sprong = N.new("ShaderNodeVectorMath")
     sprong.operation = "MULTIPLY_ADD"
-    L.new(info.outputs["Random"], sprong.inputs[0])
+    L.new(toeval, sprong.inputs[0])
     sprong.inputs[1].default_value = (7.0, 5.0, 3.0)
-    L.new(tc.outputs["Object"], sprong.inputs[2])
+    L.new(N.new("ShaderNodeTexCoord").outputs["Object"], sprong.inputs[2])
     plek = sprong.outputs[0]
-    toeval = info.outputs["Random"]
+    bouw = eigen("aw_pos", soort_="GEOMETRY")
+    lang = vec("ADD", vec("MULTIPLY", bouw, (0.07, 1.0, 1.0)), vec("SCALE", (0.0, 3.0, 5.0), schaal=toeval))
 
-    grof = ruis(70.0, 7.0, 0.62, 0.6)         # vlekken van ongeveer een halve tot twee centimeter
-    midden = ruis(330.0, 6.0, 0.65)
-    fijn = ruis(1500.0, 3.0, 0.6)             # putjes van een halve millimeter
-    veeg = ruis(38.0, 4.0, 0.55, 0.8)         # grote, zachte wisseling
+    grof = ruis(70.0, 6.0, 0.62, 0.6)         # vlekken van ongeveer een halve tot twee centimeter
+    midden = ruis(330.0, 5.0, 0.65)
+    fijn = ruis(1500.0, 2.0, 0.6)             # putjes van een halve millimeter
+    veeg = ruis(38.0, 3.0, 0.55, 0.8)         # grote, zachte wisseling
+    streep = ruis(420.0, 3.0, 0.6, 0.0, lang)         # banen van 2 tot 4 mm breed die langs de arm lopen
+    kras = ruis(2300.0, 2.0, 0.6, 0.0, lang)          # trekkrassen in de lengte
+    wiebel = min_(midden, 0.5)
+
+    tek = delen(eigen("aw_tek"))                      # extra vlekken, glans, helderheid - 1
 
     # insluiting op millimeters: een wijde holte (7 mm) en de naad zelf (AO kijkt dichterbij door de macht)
     ao = N.new("ShaderNodeAmbientOcclusion")
     ao.samples = 6
     ao.inputs["Distance"].default_value = 0.007
-    dicht = reken("SUBTRACT", 1.0, ao.outputs["AO"])
-    holte = bereik(reken("ADD", dicht, reken("MULTIPLY", reken("SUBTRACT", midden, 0.5), 0.35)), 0.12, 0.62)
+    dicht = min_(1.0, ao.outputs["AO"])
+    holte = bereik(plus(dicht, maal(wiebel, 0.35)), 0.12, 0.62)
 
     # rand: verschil tussen de afgeronde en de echte normaal
-    bev, geo, dot = N.new("ShaderNodeBevel"), N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeVectorMath")
+    bev, geo = N.new("ShaderNodeBevel"), N.new("ShaderNodeNewGeometry")
     bev.samples = 6
     bev.inputs["Radius"].default_value = 0.0008
-    dot.operation = "DOT_PRODUCT"
-    L.new(bev.outputs["Normal"], dot.inputs[0])
-    L.new(geo.outputs["Normal"], dot.inputs[1])
-    rand = bereik(dot.outputs["Value"], 0.992, 0.925)
-    rand = reken("MULTIPLY", rand, bereik(reken("ADD", midden, reken("MULTIPLY", veeg, 0.5)), 0.56, 0.78))     # onderbroken, niet als een lijn getrokken
-    rand = reken("MULTIPLY", rand, reken("SUBTRACT", 1.0, reken("MULTIPLY", holte, 0.9)))
+    rand = bereik(vec("DOT_PRODUCT", bev.outputs["Normal"], geo.outputs["Normal"], "Value"), 0.992, 0.925)
+    rand = maal(rand, bereik(plus(midden, maal(veeg, 0.5)), 0.56, 0.78))          # onderbroken, niet als een lijn getrokken
+    rand = maal(rand, min_(1.0, maal(holte, 0.9)))
     rand = reken("MULTIPLY", rand, IN["Sleet"], True)
 
+    # blank en vet rond de gewrichten van dit object
+    blank, vet = None, None
+    for i in (1, 2):
+        d = vec("SUBTRACT", bouw, eigen(f"aw_c{i}"))
+        as_ = eigen(f"aw_a{i}")
+        h = vec("DOT_PRODUCT", d, as_, "Value")
+        straal = vec("LENGTH", vec("SUBTRACT", d, vec("SCALE", as_, schaal=h)), uit="Value")
+        h = reken("ABSOLUTE", h)
+        v, b = delen(eigen(f"aw_v{i}")), delen(eigen(f"aw_b{i}"))
+        s = maal(reken("MULTIPLY", min_(v[1], reken("ABSOLUTE", min_(h, v[0]))), 2200.0, True),
+                 reken("MULTIPLY", min_(v[2], plus(straal, maal(wiebel, 0.004))), 900.0, True))
+        k = maal(reken("MULTIPLY", min_(b[1], reken("ABSOLUTE", min_(straal, b[0]))), 1600.0, True), reken("MULTIPLY", min_(b[2], h), 1600.0, True))
+        vet, blank = (s, k) if vet is None else (reken("MAXIMUM", vet, s), reken("MAXIMUM", blank, k))
+    # blank waar een klem op een buis zit: de buis is er ooit in verschoven
+    schuif = None
+    for r, x in klemranden():
+        s = min_(0.0036, reken("ABSOLUTE", min_(vec("DOT_PRODUCT", bouw, r, "Value"), x)))
+        schuif = s if schuif is None else reken("MAXIMUM", schuif, s)
+    schuif = maal(reken("MULTIPLY", plus(schuif, maal(wiebel, 0.0035)), 700.0, True), eigen("aw_buis", "Fac"))
+    blank = maal(reken("MAXIMUM", blank, schuif), bereik(plus(maal(kras, 0.6), maal(streep, 0.4)), 0.38, 0.54, 0.30, 1.0))
+
     # 1. grond: het patroon van de bouwer samen met de grote wisseling
-    toon_ = reken("ADD", reken("MULTIPLY", IN["Patroon"], 0.30), bereik(veeg, 0.30, 0.72, -0.05, 0.50))
-    toon_ = reken("ADD", toon_, bereik(midden, 0.35, 0.68, -0.14, 0.18))
-    toon_ = reken("ADD", toon_, reken("MULTIPLY", reken("SUBTRACT", toeval, 0.5), 0.26), True)
+    toon_ = plus(maal(IN["Patroon"], 0.26), bereik(veeg, 0.30, 0.72, -0.05, 0.48))
+    toon_ = plus(toon_, bereik(midden, 0.35, 0.68, -0.12, 0.16))
+    toon_ = plus(toon_, maal(min_(toeval, 0.5), 0.26))
+    toon_ = plus(toon_, maal(tek[2], 0.8), True)
     kleur = meng(toon_, IN["Donker"], IN["Licht"])
-    poets = bereik(veeg, 0.52, 0.68)
-    ruw = reken("ADD", IN["Ruw"], bereik(midden, 0.35, 0.70, 0.12, -0.06))
-    ruw = reken("SUBTRACT", ruw, reken("MULTIPLY", poets, 0.07))
+    ruw = plus(IN["Ruw"], bereik(midden, 0.35, 0.70, 0.05, -0.04))
+    # 2. tekening: gepoetst in de lengte, met trekkrassen
+    poets = maal(tek[1], bereik(plus(maal(streep, 0.45), maal(veeg, 0.55)), 0.40, 0.58))
+    poets = maal(poets, bereik(kras, 0.30, 0.52, 0.55, 1.0))
+    kleur = meng(maal(poets, 0.55), kleur, IN["Blank"])
+    ruw = min_(ruw, maal(poets, 0.09))
+    metaal = IN["Metaal"]
+    #    verfresten: bladdert af in schilfers, met een donkere rand eromheen
+    zit = eigen("aw_verfs", "Fac")
+    schil = plus(maal(grof, 0.66), maal(midden, 0.34))
+    schil = plus(schil, maal(bereik(ao.outputs["AO"], 0.97, 0.80), 0.05))
+    gr = min_(0.72, maal(zit, 0.40))
+    verf = maal(bereik(schil, gr, plus(gr, 0.012)), reken("GREATER_THAN", zit, 0.01))
+    bijna = maal(bereik(schil, min_(gr, 0.035), gr), reken("GREATER_THAN", zit, 0.01))
+    kleur = meng(maal(bijna, 0.65), kleur, IN["Vlekrand"])
+    kleur = meng(verf, kleur, meng(bereik(veeg, 0.35, 0.65, 0.0, 0.5), eigen("aw_verf", "Color"), (0.055, 0.050, 0.041, 1)))
+    ruw = naar(verf, ruw, 0.50)
+    metaal = maal(metaal, min_(1.0, maal(verf, 0.95)))
 
-    # 2. roest in vlekken: kruipt uit de holtes, verschilt per object
-    grens = reken("SUBTRACT", 0.70, reken("MULTIPLY", IN["Roest"], 0.36))
-    grens = reken("SUBTRACT", grens, reken("MULTIPLY", reken("SUBTRACT", toeval, 0.5), 0.07))
-    bron = reken("ADD", reken("ADD", reken("MULTIPLY", grof, 0.78), reken("MULTIPLY", midden, 0.22)), reken("MULTIPLY", dicht, 0.13))
-    vlek = bereik(bron, grens, reken("ADD", grens, 0.085))
-    kern = bereik(bron, reken("ADD", grens, 0.05), reken("ADD", grens, 0.20))
-    rk = meng(bereik(midden, 0.36, 0.66), (0.030, 0.0125, 0.0055, 1), (0.105, 0.047, 0.017, 1))
-    rk = meng(reken("MULTIPLY", kern, bereik(fijn, 0.40, 0.62)), rk, (0.240, 0.098, 0.024, 1))
+    # 3. roest of aanslag in vlekken: kruipt uit de holtes en loopt in strepen langs de arm
+    grens = min_(0.70, maal(plus(IN["Vlek"], tek[0]), 0.36))
+    grens = min_(grens, maal(min_(toeval, 0.5), 0.05))
+    bron = plus(plus(maal(grof, 0.62), maal(midden, 0.16)), maal(streep, 0.22))
+    bron = plus(bron, maal(dicht, 0.13))
+    bron = min_(bron, maal(verf, 0.10))
+    vlek = bereik(bron, grens, plus(grens, 0.055))
+    kern = bereik(bron, plus(grens, 0.05), plus(grens, 0.19))
+    #    onder een bout of een las: een streep naar +X, die smaller en lichter wordt
+    loop = None
+    for i in range(NBRON):
+        d = vec("SUBTRACT", bouw, eigen(f"aw_s{i}"))
+        dx = delen(d)[0]
+        zij = vec("LENGTH", vec("MULTIPLY", d, (0.0, 1.0, 1.0)), uit="Value")
+        s = maal(reken("MULTIPLY", min_(0.0031, plus(zij, maal(dx, 0.07))), 700.0, True), reken("MULTIPLY", plus(dx, 0.0004), 900.0, True))
+        s = maal(s, reken("MULTIPLY", min_(0.020, dx), 75.0, True))
+        loop = s if loop is None else reken("MAXIMUM", loop, s)
+    loop = maal(loop, bereik(streep, 0.34, 0.56, 0.25, 1.0))
+    rk = meng(bereik(midden, 0.36, 0.66), IN["Vlekrand"], IN["Vlekmidden"])
+    rk = meng(maal(kern, bereik(fijn, 0.40, 0.62)), rk, IN["Vlekkern"])
     put = bereik(fijn, 0.56, 0.68)
-    rk = meng(reken("MULTIPLY", put, 0.75), rk, (0.010, 0.006, 0.004, 1))
+    rk = meng(maal(put, 0.70), rk, (0.010, 0.006, 0.004, 1))
     kleur = meng(vlek, kleur, rk)
-    metaal = reken("MULTIPLY", IN["Metaal"], bereik(vlek, 0.0, 1.0, 1.0, 0.22, False))
-    ruw = bereik(vlek, 0.0, 1.0, ruw, 0.80, False)
+    kleur = meng(maal(loop, 0.85), kleur, meng(bereik(streep, 0.45, 0.65), IN["Vlekrand"], IN["Vlekkern"]))
+    vuil = reken("MAXIMUM", vlek, maal(loop, 0.85))
+    metaal = maal(metaal, naar(vuil, 1.0, IN["Vlekmetaal"]))
+    ruw = naar(vuil, ruw, IN["Vlekruw"])
+    #    groen op koper en messing: alleen waar het vocht blijft staan
+    groen = maal(IN["Groen"], maal(bereik(dicht, 0.16, 0.42), bereik(grof, 0.46, 0.60)))
+    kleur = meng(groen, kleur, meng(bereik(midden, 0.35, 0.65), (0.012, 0.020, 0.014, 1), (0.050, 0.098, 0.070, 1)))
+    metaal = maal(metaal, min_(1.0, maal(groen, 0.9)))
+    ruw = naar(groen, ruw, 0.75)
 
-    # 3. vuil in de holtes: 35 procent donkerder in de wijde holte, bijna zwart vet in de naad zelf
-    kleur = meng(holte, kleur, (0.60, 0.54, 0.48, 1), "MULTIPLY")
-    naad = bereik(dicht, 0.42, 0.80)
-    kleur = meng(reken("MULTIPLY", naad, 0.88), kleur, (0.0125, 0.0092, 0.0068, 1))
-    metaal = reken("MULTIPLY", metaal, reken("SUBTRACT", 1.0, reken("MULTIPLY", naad, 0.85)))
-    ruw = reken("ADD", ruw, reken("MULTIPLY", holte, 0.18), True)
+    # 4. vuil in de holtes: donkerder in de wijde holte, zwart in de naad zelf
+    kleur = meng(holte, kleur, (0.70, 0.64, 0.57, 1), "MULTIPLY")
+    naad = bereik(dicht, 0.44, 0.82)
+    kleur = meng(maal(naad, 0.86), kleur, (0.0210, 0.0155, 0.0115, 1))
+    metaal = maal(metaal, min_(1.0, maal(naad, 0.85)))
+    ruw = plus(ruw, maal(holte, 0.10), True)
 
-    # 4. sleet
-    kleur = meng(rand, kleur, IN["Blank"])
-    metaal = reken("ADD", metaal, reken("MULTIPLY", rand, 0.9), True)
-    ruw = reken("SUBTRACT", ruw, reken("MULTIPLY", rand, 0.22))
-    ruw = reken("MAXIMUM", ruw, 0.22)
+    # 5 en 6. blank waar het schuift, en sleet op de randen
+    bloot = reken("MAXIMUM", rand, maal(blank, 0.92))
+    kleur = meng(bloot, kleur, meng(maal(blank, bereik(kras, 0.35, 0.60)), IN["Blank"], (0.82, 0.80, 0.77, 1), "MULTIPLY"))
+    metaal = plus(metaal, maal(bloot, 0.9), True)
+    ruw = naar(maal(rand, 0.6), ruw, 0.24)
+    ruw = naar(blank, ruw, 0.36)          # satijn, geen spiegel: op 0.25 lichtten banden en buizen wit op in de armbeelden
 
-    # reliëf: de roest staat iets op en is geput; het blote metaal heeft ondiepe deukjes
-    h = reken("ADD", reken("MULTIPLY", vlek, 0.35), reken("MULTIPLY", reken("MULTIPLY", put, vlek), -0.8))
-    h = reken("ADD", h, reken("MULTIPLY", reken("MULTIPLY", midden, bereik(vlek, 0, 1, 0.35, 0.8)), 1.0))
+    # 7. vet: bijna zwart en glanzend, met stof erin
+    vet = maal(vet, bereik(midden, 0.28, 0.44, 0.45, 1.0))
+    stof = maal(bereik(fijn, 0.55, 0.66), bereik(grof, 0.40, 0.60))
+    kleur = meng(maal(vet, 0.95), kleur, meng(maal(stof, 0.7), (0.0060, 0.0050, 0.0042, 1), (0.060, 0.047, 0.034, 1)))
+    metaal = maal(metaal, min_(1.0, vet))
+    ruw = naar(vet, ruw, naar(stof, 0.16, 0.65))
+    ruw = reken("MAXIMUM", ruw, 0.14)
+
+    # reliëf: de roest staat iets op en is geput; het blote metaal heeft ondiepe deukjes; verf ligt erbovenop
+    ho = plus(maal(vlek, 0.35), maal(maal(put, vlek), -0.8))
+    ho = plus(ho, maal(midden, naar(vlek, 0.30, 0.8)))
+    ho = plus(ho, maal(verf, 0.35))
     b = N.new("ShaderNodeBump")
-    b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 0.55, 0.00035
-    L.new(h, b.inputs["Height"])
-    L.new(IN["Normal"], b.inputs["Normal"])
+    vul(b.inputs["Strength"], naar(reken("MAXIMUM", blank, maal(poets, 0.7)), 0.55, 0.10))
+    b.inputs["Distance"].default_value = 0.00035
+    L.new(ho, b.inputs["Height"])
+    #    de deukjes en korrel van de bouwer verdwijnen waar het metaal glad geschuurd is
+    glad = reken("MAXIMUM", maal(blank, 0.85), maal(poets, 0.70))
+    basis = vec("ADD", vec("SCALE", IN["Normal"], schaal=min_(1.0, glad)), vec("SCALE", geo.outputs["Normal"], schaal=glad))
+    L.new(vec("NORMALIZE", basis), b.inputs["Normal"])
 
     for naam, w in (("Kleur", kleur), ("Metaal", metaal), ("Ruw", ruw), ("Normal", b.outputs["Normal"])):
         L.new(w, UIT[naam])
@@ -221,10 +430,10 @@ def leg(m, s):
     else:
         geo = nt.nodes.new("ShaderNodeNewGeometry")
         nt.links.new(geo.outputs["Normal"], g.inputs["Normal"])
-    for naam, sleutel in (("Donker", "donker"), ("Licht", "licht"), ("Blank", "blank")):
-        g.inputs[naam].default_value = (*d[sleutel], 1.0)
-    for naam in ("Roest", "Metaal", "Ruw", "Sleet"):
-        g.inputs[naam].default_value = d[naam.lower()]
+    for naam, w in (("Donker", d["donker"]), ("Licht", d["licht"]), ("Blank", tuple(v * 0.78 for v in d["blank"])), *zip(("Vlekrand", "Vlekmidden", "Vlekkern"), d["vkleur"])):
+        g.inputs[naam].default_value = (*w, 1.0)
+    for naam, w in (("Metaal", "metaal"), ("Ruw", "ruw"), ("Sleet", "sleet"), ("Vlek", "vlek"), ("Vlekruw", "vruw"), ("Vlekmetaal", "vmetaal"), ("Groen", "groen")):
+        g.inputs[naam].default_value = d[w]
     for uit, naar in (("Kleur", "Base Color"), ("Metaal", "Metallic"), ("Ruw", "Roughness"), ("Normal", "Normal")):
         nt.links.new(g.outputs[uit], b.inputs[naar])
 
@@ -252,6 +461,97 @@ def rubber(m):
         nt.links.new(mx.outputs["Color"], sock)
 
 
+# ---------- per object ----------
+def eilanden(me, P):
+    """Middens en maten van de losse stukken in een mesh (een samengevoegd object vol bouten is er een per bout)."""
+    n = len(P)
+    e = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", e)
+    a, b = e[::2], e[1::2]
+    lab = np.arange(n)
+    while True:
+        m = np.minimum(lab[a], lab[b])
+        nieuw = lab.copy()
+        np.minimum.at(nieuw, a, m)
+        np.minimum.at(nieuw, b, m)
+        nieuw = nieuw[nieuw]
+        if (nieuw == lab).all():
+            break
+        lab = nieuw
+    _, w = np.unique(lab, return_inverse=True)
+    k = w.max() + 1
+    lo, hi = np.full((k, 3), 9.0), np.full((k, 3), -9.0)
+    np.minimum.at(lo, w, P)
+    np.maximum.at(hi, w, P)
+    return (lo + hi) / 2, (hi - lo).max(1)
+
+
+def kaal(naam):
+    return re.sub(r"\.\d+$", "", naam)
+
+
+def merk():
+    """Geeft elke metalen mesh haar plaats in de bouwruimte mee en elk object wat het van zichzelf moet weten."""
+    bpy.context.view_layer.update()
+    inv = kit.root().matrix_world.inverted()
+    gw = gewrichten()
+    metaal = [o for o in bpy.data.objects if o.type == "MESH" and any(s.material and s.material.get("afgewerkt") in SOORT for s in o.material_slots)]
+    plaats, tel = {}, dict(gewricht=0, stuk=0, buis=0, streep=0)
+    for o in metaal:
+        if o.data.users > 1:                                # kopieën van kit.radial delen een mesh, maar niet hun plaats
+            o.data = o.data.copy()
+        me, M = o.data, inv @ o.matrix_world
+        P = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", P)
+        P = P.reshape(-1, 3) @ np.array(M.to_3x3()).T + np.array(M.translation)
+        plaats[o.name] = P
+        at = me.attributes.get("aw_pos") or me.attributes.new("aw_pos", "FLOAT_VECTOR", "POINT")
+        at.data.foreach_set("vector", P.astype(np.float32).ravel())
+        naam = kaal(o.name)
+        for p, lijst in gw:
+            if p.search(naam):
+                for i, (c, a, v, b) in enumerate(lijst, 1):
+                    o[f"aw_c{i}"], o[f"aw_a{i}"], o[f"aw_v{i}"], o[f"aw_b{i}"] = ([float(x) for x in w] for w in (c, a, v, b))
+                tel["gewricht"] += 1
+                break
+        for p, t, vk, vs in STUKKEN:
+            if re.search(p, naam):
+                o["aw_tek"] = [t[0], t[1], t[2] - 1.0]
+                if vk:
+                    o["aw_verf"], o["aw_verfs"] = list(vk), float(vs)
+                tel["stuk"] += 1
+                break
+        if BUIZEN.search(naam):
+            o["aw_buis"] = 1.0
+            tel["buis"] += 1
+    # strepen: zoek boven elke plaat de bouten waaronder nog plaat ligt, en neem er hoogstens NBRON die ver uit elkaar staan
+    bouten = []
+    for o in metaal:
+        if BOUTEN.search(o.name) or PLATEN.search(kaal(o.name)):
+            mid, maat = eilanden(o.data, plaats[o.name])
+            bouten += [tuple(m) for m, g in zip(mid, maat) if 0.0015 < g < 0.011]
+    for o in metaal:
+        if not PLATEN.search(kaal(o.name)):
+            continue
+        P = plaats[o.name]
+        me = o.data
+        boom = BVHTree.FromPolygons([Vector(p) for p in P], [tuple(p.vertices) for p in me.polygons])
+        lo, hi = P.min(0) - 0.003, P.max(0) + 0.003
+        kan = [b for b in bouten if all(lo[i] < b[i] < hi[i] for i in range(3))]
+        kan = [b for b in kan if boom.find_nearest(b, 0.003)[0] and boom.find_nearest((b[0] + 0.005, b[1], b[2]), 0.0028)[0]]
+        kies = []
+        while kan and len(kies) < NBRON:                      # eerst de buitenkant, dan telkens de verste
+            b = min(kan, key=lambda q: q[2]) if not kies else max(kan, key=lambda q: min(math.dist(q, k) for k in kies))
+            if kies and min(math.dist(b, k) for k in kies) < 0.004:
+                break
+            kies.append(b)
+            kan.remove(b)
+        for i, b in enumerate(kies):
+            o[f"aw_s{i}"] = [float(x) for x in b]
+        tel["streep"] += len(kies)
+    return tel
+
+
 def build(ctx):
     ctx.scene.view_settings.exposure = BELICHTING
     tel, niet = {}, []
@@ -271,3 +571,5 @@ def build(ctx):
         tel[s] = tel.get(s, 0) + 1
     print(f"[report] 70_afwerking: laag op {sum(v for k, v in tel.items() if k in SOORT)} metaalmaterialen; alles per soort: "
           f"{', '.join(f'{k} {v}' for k, v in sorted(tel.items()))}; onaangeraakt: {', '.join(niet) or 'geen'}")
+    n = merk()
+    print(f"[report] 70_afwerking: objecten met een gewricht {n['gewricht']}, met een eigen tekening {n['stuk']}, buizen met schuurplekken {n['buis']}, strepen onder bouten {n['streep']}")
