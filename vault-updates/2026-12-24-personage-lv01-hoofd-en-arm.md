@@ -1,7 +1,7 @@
 ---
 type: vault-update
 project: Robot Roguelite
-onderwerp: Personage LV 01, het Tripo-hoofd slaagt, de robotarm in ronde 3
+onderwerp: Personage LV 01, het Tripo-hoofd slaagt, de robotarm vastgezet, kleren gestart
 datum: 2026-12-24
 repo: soypro12/curly-octo-sniffle
 branch: claude/project-thread-h7cawh
@@ -21,10 +21,16 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Ronde 3 van de arm (dikkere buizen, drie soorten klemmen, een rugplaat op de hand, gesloten vingertoppen, een afwerking per metaalsoort) gaf in de blinde keuring 6 tegen 8: niet vooruit. De aanpak is omgegooid: eerst de omtrek van de sheet meten en met een grijs model halen, dan pas detail.
 > - De tweede versie van het Tripo-hoofd slaagde opnieuw ("dezelfde man", 8 en 7), zonder hoger te scoren. Kaak en kin gingen vooruit; oogleden, lippen, neusgaten en oren worden in versie 3 per onderdeel geboetseerd.
 
+> [!note] 24 dec 2026, voormiddag
+> - Versie 3 van het Tripo-hoofd (oogleden, lippen, neus, oren en hals per onderdeel geboetseerd) zakte in de blinde keuring naar 6 en 6,5. Versie 1 blijft het beste hoofd; de volgende stap is versie 1 door MetaHuman.
+> - De robotarm is herbouwd vanuit de omtrek van de sheet (v6) en haalde 7 tegen 8 en 7 tegen 7,5. Een herstelronde (v6b) gaf 6 tegen 8 en 7 tegen 7,5. De arm is vastgezet op v6b; alle controles zijn schoon.
+> - De kleren zijn gestart: vier Opus-bouwers in de cloud maken de broek met de riem, de laarzen, het onderhemd met het borststuk en de bretellen, en de batterij met de sigaret.
+
 ## Beslissingen
 
 - **Hoofd: A en C proberen, ronde 4 bewaren** (Jonas, 23 dec 22:51): "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C". A is het Tripo-hoofd dat Opus aanpast, C het hoofd van ronde 4 door MetaHuman.
 - **Open bij Jonas** (voorgelegd op 24 dec): welk hoofd verdergaat naar ogen, huid en gezichtsrig. Aanbevolen is A.
+- **Robotarm vastgezet op v6b** (coördinator, 24 dec, voorlopig): Jonas was weg en de keuze is terug te draaien. Open bij Jonas: de arm zo laten, een Tripo-arm als basis proberen (raming 80 credits) of nog een ronde op de vorm.
 
 ## Techniek
 
@@ -35,9 +41,13 @@ Voor de notitie `Techniek/Personage LV 01`:
 - Groene controles zeggen dat het model klopt met het maatbestand, niet dat het maatbestand klopt met de referentie. Voor de arm ligt er nu eerst een beeld van het geheel naast de sheet, voor het detail.
 - De woorden van een jury volgen werkt niet als stuurmiddel. Ronde 1 vond het lampje te groot, ronde 3 vond het anderhalf tot twee keer te klein; ronde 2 vroeg een handrug als plaat, ronde 3 noemde die plaat een doos. Meet de referentie zelf en gebruik de jury alleen als toets.
 - Blijven de cijfers twee rondes staan, dan verandert de aanpak en niet de lat. Bij de arm is dat van "onderdelen bijbouwen" naar "silhouet eerst", bij het hoofd van "de omtrek bijtrekken" naar "per onderdeel boetseren".
+- Boetseren met code op een gegenereerd hoofd haalt de omtrek en de grote vorm binnen 1 à 2 mm. Elke ingreep op oogleden, lippen en oren maakte nieuwe fouten. Fijne organische vorm komt beter uit MetaHuman of uit een scan.
+- Een onderdeel opruimen en strak maken kost karakter. De jury noemde de arm na de herstelronde "een net ontwerp met roest erop".
+- Twee aanzichten waarin de omtrek klopt, zeggen niets over diepte: de volgende keuring van het hoofd krijgt een driekwartbeeld erbij.
+- De meetscripts renderen ook zonder beeldscherm, met Cycles op de processor (`LV01_ENGINE=CYCLES`). Zo kunnen de kleren in de cloud gebouwd worden terwijl de desktop uit staat.
 - Onder AgX verbleekt een felle, verzadigde kleur. Een gloeiend lampje hou je onder een sterkte van ongeveer 0,6; de gloed op de omgeving komt van een apart lichtje.
 
 ## Hub
 
-- Status personage LV 01: taak 2 (hoofd) wacht op Jonas' keuze van het hoofd, met het Tripo-hoofd twee keer geslaagd in de blinde keuring en een derde versie in de maak; taak 4 (robotarm) is na drie rondes niet geslaagd (6 tegen 8) en wordt vanuit het silhouet van de sheet herbouwd.
-- Nog geen PR: de branch `claude/project-thread-h7cawh` loopt door tot de arm de keuring haalt.
+- Status personage LV 01: taak 2 (hoofd) gaat verder met versie 1 van het Tripo-hoofd door MetaHuman, zodra de desktop aan staat; taak 4 (robotarm) is na vijf rondes vastgezet op v6b (6 à 7 tegen 7,5 à 8), met de keuze voor een andere basis nog open bij Jonas; taak 5 (kleren) is gestart in de cloud.
+- Nog geen PR: de branch `claude/project-thread-h7cawh` loopt door.
