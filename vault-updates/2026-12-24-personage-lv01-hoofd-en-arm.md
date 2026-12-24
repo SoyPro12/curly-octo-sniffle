@@ -56,6 +56,9 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Om 19:15 stuurde Unreals foutrapportage vanzelf een rapport naar Epic (geheugendump, editorlogboek met mapnamen en de weergavenaam van de Epic-login). Niet de bedoeling. De startscripts zetten die rapportage nu uit; in Unreal zelf staat ze nog aan.
 > - Mond en hals raken geen gemeenschappelijke punten (4.020 en 1.255 punten, nul overlap, zelf nagerekend). De gezamenlijke doelvorm staat in `hoofd/mh_v5_doel/doel_mond_hals.txt`.
 > - Huid van het gezicht: voorlopig de mengvorm (Epics huid als basis, kleur en vlekken van onze kaart, zonder de geschilderde schaduwen). Dat is een keuze van de coördinator op mijn aanbeveling, niet van Jonas; de drie varianten en het vergelijkingsblad blijven bewaard zodat hij kan wisselen.
+> - Mengvorm gemaakt (`kleur_mengvorm.png`, drie rondes): helderheid en poriën van Epic, kleurtoon en ouderdomsvlekken van onze kaart. Lippen niet meer roze, geen dubbele rimpels. Nog minder warm dan het portret, resten geschilderde schaduw onder de jukbeenderen, en de voorhoofdsrimpels zijn die van Epic. Onze eigen normal map geeft wel de lange voorhoofdsgroeven van het portret, maar ook harde groeven en ribbels onderaan de hals.
+> - De vorm met de mond van v4 en de nieuwe hals staat lokaal in MetaHuman (`MHC_tripo_v1_v5`, zonder rig): elk punt binnen 0,001 mm van het doel. De halsrand heeft bij de rechterschouder een inham en een knik; dat moet glad voor er een rig aangevraagd wordt.
+> - De editor met venster zoekt bij elke start contact met Epics onlinedienst via de Fab-plugin, ook met foutrapporten uit. Zonder venster en met Fab uit ging er in 464 controles niets naar buiten. Voor dit werk draait de editor voortaan zo.
 
 ## Beslissingen
 
