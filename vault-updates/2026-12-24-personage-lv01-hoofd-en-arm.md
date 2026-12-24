@@ -55,6 +55,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Epics huid op 4K staat op het hoofd en het personage is compleet gebouwd in het proefproject (`/Game/Proef/LV01_huid`, 624 MB). De rimpels bewegen mee met het gezicht. Epics kleur is roziger dan het portret; onze kleurkaart zit dichter bij het portret maar heeft geschilderde schaduwen en rimpels die niet samenvallen met die van Epic. Volledig geladen vragen de textures 583 MB videogeheugen; voor de laptop hoogstens 2K (berekend 255 MB).
 > - Om 19:15 stuurde Unreals foutrapportage vanzelf een rapport naar Epic (geheugendump, editorlogboek met mapnamen en de weergavenaam van de Epic-login). Niet de bedoeling. De startscripts zetten die rapportage nu uit; in Unreal zelf staat ze nog aan.
 > - Mond en hals raken geen gemeenschappelijke punten (4.020 en 1.255 punten, nul overlap, zelf nagerekend). De gezamenlijke doelvorm staat in `hoofd/mh_v5_doel/doel_mond_hals.txt`.
+> - Huid van het gezicht: voorlopig de mengvorm (Epics huid als basis, kleur en vlekken van onze kaart, zonder de geschilderde schaduwen). Dat is een keuze van de coördinator op mijn aanbeveling, niet van Jonas; de drie varianten en het vergelijkingsblad blijven bewaard zodat hij kan wisselen.
 
 ## Beslissingen
 
