@@ -47,7 +47,12 @@ HUID_WEG = (((-0.022, 0.055), (1.30, 1.368)),  # y en z: het vlakke lapje en de 
 STAP = 0.0016  # maat van een driehoek in de kap
 ONDER_LAP = 0.0012  # huid onder de binnenkant van het leer
 UITLOOP = 0.075  # afstand waarover de gewichten rond de lap overgaan
-HALS = (1.45, 0.12)  # boven deze z en binnen deze |x| werkt de andere modelleur: blijft af
+HALS = (1.45, 0.12)  # boven deze z en binnen deze |x| werkt de andere modelleur: blijft af (None: gewichten lopen ook daar door, zie samen_geheel.py)
+VLAKBIJ = 0.006  # tot zover van de lap hangt de huid helemaal aan het sleutelbeen
+SCHOUDER = 0.195  # verder van J dan dit veranderen er geen gewichten
+ONDER_KAP = None  # npz met v1 en f van het nieuwe hoofd: de kap blijft er KAP_BOVEN boven
+KAP_BOVEN = 0.0008
+STANDEN_NIEUW = ()  # standen uit lichaam_rig.STANDEN waarvan de actie in de blend opnieuw gezet wordt
 KAP = "LV01_T_schouderkap"
 KAPTEX = 1024
 HUID, HEMD, REST = L.HUID, L.HEMD, L.REST
@@ -261,6 +266,11 @@ def stap_dicht(p):
         return coo_matrix((w.ravel(), (np.repeat(np.arange(len(q)), 4), k.ravel())), shape=(len(q), gn[0] * gn[1])).tocsr()
 
     Br, Bh, Bi = B(rand[:, :2]), B(ring[:, :2]), B(vlak)
+    plafond = np.full(N, np.inf)  # dieper mag de kap niet: daar ligt het nieuwe hoofd
+    if ONDER_KAP:
+        hf = np.load(ONDER_KAP)
+        r = L.Straal(loc(hf["v1"]), hf["f"]).scene.run(np.c_[vlak, np.full(N, -0.4)].astype(np.float32), np.tile(np.float32([0, 0, 1]), (N, 1)), output=1)
+        plafond = np.where(r["primID"] >= 0, r["tfar"] - 0.4 - KAP_BOVEN, np.inf)
     doel, gew = np.where(onder, leer + ONDER_LAP, 0.0), np.where(onder, 0.05, 0.0)
     for _ in range(12):  # waar de huid toch boven het leer uit zou komen, telt de lap zwaarder
         M = (K + 1.0 * Br.T @ Br + 0.6 * Bh.T @ Bh + Bi.T @ diags(gew) @ Bi + 1e-9 * eye(K.shape[0])).tocsc()
@@ -268,6 +278,8 @@ def stap_dicht(p):
         d = Bi @ H
         fout = onder & (d < np.nan_to_num(leer, nan=-1) + 0.0004)
         gew = np.where(fout, np.minimum(gew * 2.5, 20), gew)
+        diep = d > plafond
+        doel, gew = np.where(diep, plafond - 0.0004, doel), np.where(diep, np.minimum(np.maximum(gew, 0.05) * 2.5, 20), gew)
     # op de rand zelf exact, net ernaast uitlopend
     ver = np.zeros(N)
     ver[:n] = rand[:, 2] - d[:n]
@@ -278,8 +290,13 @@ def stap_dicht(p):
     LAP = L.laplace(t, N)
     for _ in range(6):
         q[n:] -= 0.5 * (LAP @ q)[n:]
+        if ONDER_KAP:
+            q[n:, 2] = np.minimum(q[n:, 2], plafond[n:])
+            q[n:, 2] = np.where(onder[n:], np.maximum(q[n:, 2], np.nan_to_num(leer[n:], nan=-1) + 0.0002), q[n:, 2])
     P = J + q @ A.T
     P[:n] = x[lus]
+    if ONDER_KAP:
+        print("  kap boven het hoofd:", int((plafond < 0.2).sum()), "punten liggen erboven; ondieper dan het leer:", int((q[n:, 2] < np.nan_to_num(leer[n:], nan=-1)).sum()), flush=True)
     # Van buiten gezien (kijkrichting C) staat de plattegrond gespiegeld of niet: normalen naar buiten.
     if (L.vlaknormaal(P, t) @ C).sum() > 0:
         t = t[:, ::-1]
@@ -299,7 +316,9 @@ def stap_dicht(p):
     lapboom = cKDTree(lap["co"])
 
     def lapdeel(pt, nieuw=False):
-        f = 1 - R.glad((lapboom.query(pt)[0] - 0.006) / UITLOOP)
+        f = 1 - R.glad((lapboom.query(pt)[0] - VLAKBIJ) / UITLOOP)
+        if HALS is None:
+            return f * R.glad((-0.015 - pt[:, 0]) / 0.05)
         hals = R.glad((-HALS[1] - pt[:, 0]) / 0.03)  # 0 bij |x| = 0,12
         if nieuw:  # punten van de kap zelf zijn van dit script, ook dicht bij de hals
             return f
@@ -311,15 +330,15 @@ def stap_dicht(p):
         return W
 
     f = np.where(onder, 1.0, lapdeel(P, True))
-    in_hals = lambda q: (q[:, 2] > HALS[0]) & (np.abs(q[:, 0]) < HALS[1])
+    in_hals = lambda q: (q[:, 2] > HALS[0]) & (np.abs(q[:, 0]) < HALS[1]) if HALS else np.zeros(len(q), bool)
     bot, gew_ = R.rond_af(meng(np.maximum(W, 0) / np.maximum(W, 0).sum(1, keepdims=True), f))
     # randpunten in het gebied van de hals houden de gewichten van het lichaam daar: die punten mag dit script niet wijzigen
     h_ = np.flatnonzero(in_hals(P[:n]))
     bot[h_], gew_[h_] = k["gewicht_bot"][oud[h_]], k["gewicht"][oud[h_]]
     # bestaande punten rond de lap (binnen 20 cm van het gewricht)
     co = z["co"].astype(float)
-    streek = np.flatnonzero((np.linalg.norm(co - J, axis=1) < 0.195) & (co[:, 0] < -0.02) & ~((co[:, 2] > HALS[0]) & (np.abs(co[:, 0]) < HALS[1])))
-    fs = lapdeel(co[streek]) * R.glad((0.195 - np.linalg.norm(co[streek] - J, axis=1)) / 0.04)
+    streek = np.flatnonzero((np.linalg.norm(co - J, axis=1) < SCHOUDER) & (co[:, 0] < -0.015) & ~in_hals(co))
+    fs = lapdeel(co[streek]) * R.glad((SCHOUDER - np.linalg.norm(co[streek] - J, axis=1)) / 0.04)
     # Een klein gaatje in de voering achter de armsboord (het omgeslagen flapje) krijgt een waaier rond zijn midden.
     bij, rand_i, rand_p, i0 = o["bij"].astype(int), [np.arange(n)], [lus], 0
     while i0 < len(bij) and bij[i0]:
@@ -617,7 +636,10 @@ def stap_arm(p):
     rust = h["rust"]
     from mathutils import Matrix
 
-    for naam, P in extra_standen(p, h).items():
+    nieuw = {n: R.maak_stand(R.STANDEN[n], namen, h["ouder"], h["kop"]) for n in STANDEN_NIEUW}
+    for naam in nieuw:
+        bpy.data.actions.remove(bpy.data.actions["ST_" + naam])
+    for naam, P in {**nieuw, **extra_standen(p, h)}.items():
         act = bpy.data.actions.new("ST_" + naam)
         act.use_fake_user = True
         skelet.animation_data.action = act
@@ -677,12 +699,46 @@ def _ringmidden(ob):
     return m if m[0, 2] > m[-1, 2] else m[::-1]
 
 
-def slanggewicht(q, pad, lang, kd, bot, gew, namen):
-    """Onderaan star aan het bekken, bovenaan aan het sleutelbeen, ertussen zoals de stof ernaast. Het stuk dat naar het sleutelbeen
-    overgaat is lang: heft hij de schouder, dan rekt de slang over 10 cm en niet over 5."""
+METAAL_TOP = ("wartelmoer_boven", "huls_boven", "slangklem_boven")  # star aan het sleutelbeen, net als de tuit
+METAAL_LAAG = ("slangklem_worm", "slangklem_tong")  # klemt halverwege: een vaste mengeling van botten voor het hele deel
+
+
+def slangverloop(p, pad, lang, vast):
+    """Aandeel van het sleutelbeen langs de slang, zo verdeeld dat de rek bij armen omhoog overal even groot is.
+    `vast` = stukken (van, tot) in meter waar het aandeel gelijk blijft: daar zit een metalen deel omheen."""
+    from scipy.ndimage import gaussian_filter1d
+
+    h = np.load(p.rigpunten)
+    namen = h["namen"].tolist()
+    P = R.maak_stand(R.STANDEN["armen_omhoog"], namen, h["ouder"], h["kop"])
+    v = np.c_[pad, np.ones(len(pad))]
+    ver = (v @ P.D("clavicle_r").T - v @ P.D("spine_02").T)[:, :3]
+    T, ds = np.gradient(pad, lang, axis=0), np.gradient(lang)
+    vrij = np.ones(len(pad))
+    for a, b in vast:
+        vrij[(lang > a - 0.002) & (lang < b + 0.002)] = 0
+    td, dd = (T * ver).sum(1), (ver**2).sum(1)
+    laag, hoog = 1.0, 6.0
+    for _ in range(50):
+        m = (laag + hoog) / 2
+        w = vrij * np.maximum((-td + np.sqrt(np.maximum(td**2 + dd * (m**2 - 1), 0))) / dd, 0)
+        laag, hoog = (m, hoog) if (w * ds).sum() < 1 else (laag, m)
+    print("  slang: rek bij armen omhoog over", round(float((vrij * ds).sum() * 1e3)), "mm verdeeld:", round(m, 2), flush=True)
+    f = np.cumsum(gaussian_filter1d(w, 6) * ds)
+    return np.clip(f / f[-1], 0, 1)
+
+
+RINGEN = {"slang": 24, "tape": 56}  # punten per ring: een hele ring krijgt hetzelfde gewicht
+
+
+def slanggewicht(q, pad, lang, f, kd, bot, gew, namen, ring=1):
+    """Onderaan star aan het bekken, dan zoals de stof ernaast, en daarbovenop het aandeel `f` van het sleutelbeen."""
     from scipy.spatial import cKDTree
 
     k = cKDTree(pad).query(q)[1]
+    if ring > 1:
+        m = len(q) // ring
+        k[: m * ring] = np.repeat(np.median(k[: m * ring].reshape(m, ring), 1).astype(int), ring)
     u, plek = np.unique(k, return_inverse=True)
     ver, b = kd.query(pad[u], 40)
     g = 1 / (ver + 0.01) ** 2
@@ -691,11 +747,15 @@ def slanggewicht(q, pad, lang, kd, bot, gew, namen):
     for j in range(b.shape[1]):
         for m in range(bot.shape[1]):
             np.add.at(W, (np.arange(len(u)), bot[b[:, j], m]), g[:, j] * gew[b[:, j], m])
-    s = lang[u]
-    onder, boven = R.glad(1 - (s - 0.02) / 0.05), R.glad((s - lang[-1] + 0.10) / 0.09)
-    W *= ((1 - onder) * (1 - boven))[:, None]
+    cl = namen.index("clavicle_r")
+    W[:, cl] = 0
+    W[:, [i for i, n in enumerate(namen) if not n.startswith(("spine", "pelvis"))]] = 0
+    W /= W.sum(1, keepdims=True)
+    onder = R.glad(1 - (lang[u] - 0.005) / 0.150)
+    W = W * (1 - onder)[:, None]
     W[:, namen.index("pelvis")] += onder
-    W[:, namen.index("clavicle_r")] += boven * (1 - onder)
+    W *= (1 - f[u])[:, None]
+    W[:, cl] += f[u]
     i, w = R.rond_af(W)
     return i[plek.ravel()], w[plek.ravel()]
 
@@ -765,6 +825,11 @@ def _slang(p, d, col_arm, lijn, skelet, namen, Vector, BVHTree):
     hoogtes = np.array([d["co"][:, 0] < 0, d["co"][:, 2] > 1.0, d["co"][:, 2] < 1.40]).all(0)
     rechts = np.flatnonzero(hoogtes)
     kd = cKDTree(d["co"][rechts])
+    # waar zit het metaal op de slang?
+    plek_ = {n_: lang[cKDTree(pad).query(np.asarray(q))[1]] for n_, (q, _), *_ in nieuw}
+    top_ = min(plek_[n_].min() for n_ in METAAL_TOP)
+    worm = plek_[METAAL_LAAG[0]]
+    f = slangverloop(p, pad, lang, [(top_, lang[-1]), tuple(np.percentile(worm, [10, 90])), (0.0, 0.004)])
     for naam, (punten, vlakken), mt, ruw, vol in nieuw:
         o = oude.pop(vol, None)
         if o:
@@ -772,11 +837,16 @@ def _slang(p, d, col_arm, lijn, skelet, namen, Vector, BVHTree):
         o = K.zet(vol, punten, vlakken, mt, col, np.array([-0.15, 0.0, 1.2]), ruw, zaden)
         zaden += 7
         o.parent = skelet
-        o["bones"] = K.BOTTEN_SLANG
         bpy.context.view_layer.update()
-        q, t = drie(o)
-        b, g = slanggewicht(q, pad, lang, kd, d["bot"][rechts], d["gewicht"][rechts], namen)
-        L._groepen(o, b, g, namen, R.STAPJES)
+        kort = vol.replace("LV01_K_batterij_", "")
+        if kort in METAAL_TOP:
+            o["bone"] = "clavicle_r"
+            o.vertex_groups.new(name="clavicle_r").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+        else:
+            o["bones"] = K.BOTTEN_SLANG
+            q, t = drie(o)
+            b, g = slanggewicht(np.tile(np.median(q, 0), (len(q), 1)) if kort in METAAL_LAAG else q, pad, lang, f, kd, d["bot"][rechts], d["gewicht"][rechts], namen, RINGEN.get(kort, 1))
+            L._groepen(o, b, g, namen, R.STAPJES)
         o.modifiers.new("Armature", "ARMATURE").object = skelet
     assert not oude, f"overgebleven slangdelen: {list(oude)}"
     o = K.zet(ARM + "10_slangtuit", *tuit, "staal", col_arm, pad[-1], 0.0, 1)
@@ -908,8 +978,8 @@ def stap_standen(p, alleen=None):
     lijf_q, lijf_t = A_[lijf_n][:2]
     c0 = lijf_q[lijf_t].mean(1)
     isbat = lambda n: n.startswith("LV01_K_")
-    # Het metaal bovenaan de slang hangt aan twee botten maar is hard: het telt bij de batterij, niet bij de slang.
-    metaal = ["LV01_K_batterij_" + n for n in ("wartelmoer_boven", "huls_boven", "slangklem_boven")]
+    # Het metaal op de slang is hard: het telt bij de batterij, niet bij de slang.
+    metaal = ["LV01_K_batterij_" + n for n in METAAL_TOP + METAAL_LAAG]
     slang = [n for n in A_ if isbat(n) and A_[n][2].shape[1] > 1 and n not in metaal]
     kast = [n for n in A_ if isbat(n) and n not in slang]
     armn = [n for n in A_ if n.startswith(ARM)]
@@ -978,7 +1048,7 @@ def stap_standen(p, alleen=None):
         rq = np.concatenate([A_[n][0] for n in slang])
         rek_ = R.rek(A_["LV01_K_batterij_slang"][0], W["LV01_K_batterij_slang"], A_["LV01_K_batterij_slang"][1])
         rij["slang"] = {"tot_arm_mm": round(float(i0.min() * 1e3), 1), "tot_arm_op_rust": rq[i0.argmin()].round(3).tolist(), "snijdt_arm": int(sum(len(snijdt(W[n], A_[n][1], L.Straal(*_samen([(W[m], A_[m][1]) for m in hard])[:2]))[0]) for n in slang)) if i0.min() < 0.004 else 0,
-                        "tot_lichaam_mm": round(float(np.where(erin, -af, af).min() * 1e3), 1), "punten_in_lichaam": int(erin.sum()), "van": len(sq), "sterkste_rek_99": round(float(np.percentile(rek_[2], 99)), 2)}
+                        "tot_lichaam_mm": round(float(np.where(erin, -af, af).min() * 1e3), 1), "punten_in_lichaam": int(erin.sum()), "van": len(sq), "rek_midden": round(float(np.median(rek_[2])), 2), "sterkste_rek_99": round(float(np.percentile(rek_[2], 99)), 2)}
         rij["rek_slangmetaal_min_max"] = {}
         for n in metaal:
             r_ = R.rek(A_[n][0], W[n], A_[n][1])
@@ -1069,7 +1139,7 @@ def opstelling(p):
     import bpy
 
     namen = R.OBJECTEN
-    R.OBJECTEN = namen[:2]
+    R.OBJECTEN = namen[:1]
     try:
         sc, neem, bewaar, skelet = R.opstelling(types.SimpleNamespace(blend=p.blend, werk=p.werk, beelden=p.beelden))
     finally:

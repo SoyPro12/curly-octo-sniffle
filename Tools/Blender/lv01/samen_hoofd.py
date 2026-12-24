@@ -41,9 +41,11 @@ RIG_GEWICHT = "/mnt/project-files/personage-lv01/lichaam/rig/gewichten.npz"  # g
 HAAR = np.array([0.0, -0.006, 0.0])  # het oude hoofd stond 6 mm verder naar achter
 IRIS, PUPIL = 0.52, 0.17  # halve openingshoek van iris en pupil, in radialen
 ZOOM, KRAAG = 0.004, 0.008  # hoe diep de stofrand door de huid van het hoofd steekt; breedte van de verborgen kraag
+KRAAG_VRIJ, KRAAG_DIEPST = ARMSGAT, 0.012  # rechts hiervan (x) wordt de kraag niet dieper gelegd; en hoogstens zoveel dieper
 STROOK = 0.0035  # breedte van de nieuwe strook tussen de onderrand van het hoofd en de huid van het lichaam
 HUIDKANT, STOFKANT = 0.013, 0.008  # zover mag de lijn van de labelgrens liggen, aan de kant van de huid en van de stof
 HOOFD = "/mnt/project-files/personage-lv01/hoofd"
+VASTE_HALS = None  # pad van een bestaande doel_hals.txt: de hals wordt dan niet opnieuw vervormd maar daaruit gelezen (zie samen_geheel.py)
 
 
 class Paden:
@@ -78,15 +80,37 @@ def _beeld(im, naam, p):
     np.save(p.w(naam), (np.clip(px.reshape(im.size[1], im.size[0], 4)[:, :, :3], 0, 1) * 255 + 0.5).astype(np.uint8))  # rij 0 = onder, zoals v
 
 
+def is_atlas(im):
+    """De grote kaarten van het lichaam, niet die van de huidkap onder de schouder."""
+    return im.name.split("_")[0] in ("Color", "NormalGL", "ORM") and "schouderkap" not in im.name
+
+
+def _arm_in_delen(p):
+    import bpy
+
+    co, tri, n = [], [], 0
+    for o in sorted((o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("LV01_arm_")), key=lambda o: o.name):
+        o.data.calc_loop_triangles()
+        q = _haal(o.data.vertices, "co", 3, np.float32).astype(float)
+        M = np.array(o.matrix_world)
+        co.append(q @ M[:3, :3].T + M[:3, 3])
+        tri.append(np.array([d.vertices for d in o.data.loop_triangles], np.int32) + n)
+        n += len(q)
+    np.savez(p.w("robotarm.npz"), co=np.concatenate(co).astype(np.float32), tri=np.concatenate(tri), uv=np.zeros((0, 3, 2), np.float32))
+
+
 def stap_haal(p):
     import bpy
 
     bpy.ops.wm.open_mainfile(filepath=p.lichaam)
     for naam in ("lichaam", "hoofd", "robotarm"):
+        if "LV01_T_" + naam not in bpy.data.objects:  # arm B: losse delen, met eigen materialen en dus geen plek in de atlas
+            _arm_in_delen(p)
+            continue
         me = bpy.data.objects["LV01_T_" + naam].data
-        np.savez(p.w(f"{naam}.npz"), cn=_haal(me.corner_normals, "vector", 3, np.float32).reshape(-1, 3, 3), **_mesh(me))
+        np.savez(p.w(f"{naam}.npz"), mat=_haal(me.polygons, "material_index", 1, np.int32), cn=_haal(me.corner_normals, "vector", 3, np.float32).reshape(-1, 3, 3), **_mesh(me))
     for im in bpy.data.images:
-        if im.name.split("_")[0] in ("Color", "NormalGL", "ORM"):
+        if is_atlas(im):
             _beeld(im, "tex_" + im.name.split("_")[0] + ".npy", p)
     arm = bpy.data.objects["Armature"]
     b = arm.data.bones
@@ -203,35 +227,30 @@ def randlus(f):
     return np.array(rij)
 
 
-def stap_vorm(p):
-    """Zet het hoofd op zijn plaats, legt hals en bovenborst onder de kleren en maakt de rand van het lichaam."""
+def hals_uit_lijst(v0):
+    """De punten van het hoofd op het lichaam, uit een bestaande doel_hals.txt (personage in MetaHuman, cm)."""
+    st = np.load(os.path.join(HOOFD, "mh_v2_terug", "stand.npz"))
+    oud, nieuw = (np.loadtxt(b)[: len(v0)] for b in (os.path.join(HOOFD, "mh_v3_ogen", "doel_ogen.txt"), VASTE_HALS))
+    anders = np.abs(nieuw - oud).max(1) > 0
+    v1 = v0 + PLAATS
+    v1[anders] = (nieuw[anders] - st["t"]) @ st["R"] / 100 + PLAATS
+    print("  hals uit %s: %d punten" % (VASTE_HALS, anders.sum()), flush=True)
+    return v1, np.zeros(len(v0))
+
+
+def duw_hals(p, z, v0, f, kl, hu, lijnboom, rand):
+    """Verschuift hals en bovenborst van het hoofd tot ze onder de kleren liggen en op de huid van de borst aansluiten."""
     from scipy.sparse import coo_matrix, diags
     from scipy.sparse.csgraph import dijkstra
     from scipy.sparse.linalg import splu
-    from scipy.spatial import cKDTree
 
-    z = lees_lichaam(p)
-    x, t = z["x"], z["t"]
-    v0, _, f, _ = lees_hoofd()
-    v = v0 + PLAATS
+    x, t, v = z["x"], z["t"], v0 + PLAATS
     u = np.maximum(ARMSGAT - v[:, 0], 0) * (v[:, 2] < VAST_VANAF)  # rechts stak de onderrand door het armsgat naar buiten
     v[:, 0] += u - INKORT * (1 - np.exp(-u / INKORT))
-    binnen = np.zeros(len(t), bool)
-    binnen[p.lees("lijn")["binnen"]] = True
-    streek = x[t].mean(1)[:, 2] > 1.36
-    kl, hu = np.flatnonzero(streek & ~binnen), np.flatnonzero(binnen)
-    # snijlijn: randen tussen stof en huid
-    ek, eh = randenrij(t[kl]), randenrij(t[hu])
-    lijn = np.intersect1d(ek[:, 0] * (1 << 32) + ek[:, 1], eh[:, 0] * (1 << 32) + eh[:, 1])
-    lijn = np.stack([lijn >> 32, lijn & 0xFFFFFFFF], 1)
-    lijnboom = cKDTree(x[lijn].mean(1))
-
-    # ---- hals en bovenborst onder de kleren
     n = puntnormaal(v, f)
     L = laplace(f, len(v))
     e = randenrij(f)
     G = coo_matrix((np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1), e.T), shape=(len(v),) * 2).tocsr()
-    rand = randlus(f)
     van_rand = dijkstra(G, directed=False, indices=rand, min_only=True)
     for _ in range(12):
         n = eenheid(n - 0.7 * (L @ n))
@@ -325,6 +344,27 @@ def stap_vorm(p):
     print("  proefplekken van het hoofd die onder de kleren nog te zien zijn: %d van %d" % (bloot.sum(), proef.sum()), waar[:: max(1, len(waar) // 8)].round(3).tolist(), flush=True)
     print("  hoofd: %d punten verschoven, grootste %.1f mm, mediaan %.1f; hoogste verschoven punt z %.3f; onderrand grootste %.1f mm" % (
         (g > 1e-5).sum(), g.max() * 1e3, np.median(g[g > 1e-5]) * 1e3, v1[g > 1e-4][:, 2].max(), g[rand].max() * 1e3), flush=True)
+    return v1, h
+
+
+def stap_vorm(p):
+    """Zet het hoofd op zijn plaats, legt hals en bovenborst onder de kleren en maakt de rand van het lichaam."""
+    from scipy.spatial import cKDTree
+
+    z = lees_lichaam(p)
+    x, t = z["x"], z["t"]
+    v0, _, f, _ = lees_hoofd()
+    binnen = np.zeros(len(t), bool)
+    binnen[p.lees("lijn")["binnen"]] = True
+    streek = x[t].mean(1)[:, 2] > 1.36
+    kl, hu = np.flatnonzero(streek & ~binnen), np.flatnonzero(binnen)
+    # snijlijn: randen tussen stof en huid
+    ek, eh = randenrij(t[kl]), randenrij(t[hu])
+    lijn = np.intersect1d(ek[:, 0] * (1 << 32) + ek[:, 1], eh[:, 0] * (1 << 32) + eh[:, 1])
+    lijn = np.stack([lijn >> 32, lijn & 0xFFFFFFFF], 1)
+    lijnboom = cKDTree(x[lijn].mean(1))
+    rand = randlus(f)
+    v1, h = hals_uit_lijst(v0) if VASTE_HALS else duw_hals(p, z, v0, f, kl, hu, lijnboom, rand)
     nh = puntnormaal(v1, f)
 
     # ---- de huid onder de onderrand blijft; wat het hoofd bedekt gaat weg
@@ -437,6 +477,9 @@ def stap_rand(p):
         uitw[b_] += richt
     uitw = eenheid(uitw)
     kraag_x = v1[los] + KRAAG * uitw[los] - 0.004 * nh[los]
+    if KRAAG_VRIJ < ARMSGAT:  # met een kap in het armsgat: daar gaat de kraag recht het lijf in, want de onderrand van het hoofd is er gekreukt
+        m_ = v1[los][:, 0] < ARMSGAT + 0.035
+        kraag_x[m_] = v1[los][m_] + KRAAG * np.array([0.95, 0.0, -0.31])
     # nergens door de kleren heen: minstens 5 mm eronder, ook tussen de punten
     from lichaam_batterij import Straal
 
@@ -447,7 +490,7 @@ def stap_rand(p):
         s_ = S.scene.run((fijn + 0.03 * nf).astype(np.float32), -nf.astype(np.float32), output=1)
         tekort = np.where(s_["primID"] >= 0, np.clip(0.005 - (0.03 - s_["tfar"]), 0, 0.03), 0).reshape(4, -1).max(0)
         omlaag = np.maximum(np.r_[tekort, 0], np.r_[0, tekort])
-        omlaag[(omlaag > 0.012) | (v1[los][:, 0] < ARMSGAT)] = 0  # rechts raakt de straal de resten in het armsgat
+        omlaag[(omlaag > KRAAG_DIEPST) | (v1[los][:, 0] < (ARMSGAT + 0.035 if KRAAG_VRIJ < ARMSGAT else KRAAG_VRIJ))] = 0  # rechts raakt de straal de resten in het armsgat
         kraag_x -= omlaag[:, None] * nh[los]
     kraag = []
     for j in range(len(los) - 1):
@@ -650,7 +693,8 @@ def stap_kleur(p):
     lijnboom = cKDTree(x[V["lijn"]].mean(1))
     c = x[t[kl]].mean(1)
     ver = lijnboom.query(c)[0]
-    fout = kl[((z["lab"][kl] == HUID) & (ver < 0.016)) | ((z["lab"][kl] == 1) & (ver < 0.013))]
+    atlas = z["mat"][kl] == 0  # de huidkap onder de schouder heeft haar eigen kaart
+    fout = kl[atlas & (((z["lab"][kl] == HUID) & (ver < 0.016)) | ((z["lab"][kl] == 1) & (ver < 0.013)))]
     hemd = kl[(z["lab"][kl] == 1) & (ver > 0.012) & (ver < 0.045)]
     kf = lin(bilineair(tex["Color"], z["uv"][fout].mean(1)) / 255)
     kh = lin(bilineair(tex["Color"], z["uv"][hemd].mean(1)) / 255)
@@ -931,7 +975,7 @@ def nieuw_lichaam(p):
     bot = np.concatenate([K["gewicht_bot"][gebruikt], G["bot"][rand], K["gewicht_bot"][gebruikt][zb], G["bot"][Q["kraag_rand"]]])
     gew = np.concatenate([K["gewicht"][gebruikt], G["gewicht"][rand], K["gewicht"][gebruikt][zb], G["gewicht"][Q["kraag_rand"]]])
     leeg = lambda k: np.full(k, -1)
-    return dict(co=co, tri=t, uv=uv, cn=cn, lab=np.concatenate([lab[houd], nl]).astype(np.int8), bot=bot, gewicht=gew,
+    return dict(co=co, tri=t, uv=uv, cn=cn, mat=np.concatenate([z["mat"][houd], np.zeros(len(nl), np.int32)]), lab=np.concatenate([lab[houd], nl]).astype(np.int8), bot=bot, gewicht=gew,
                 punt_oud=np.concatenate([K["punt_oud"][gebruikt], leeg(len(nieuw_x))]).astype(np.int32),
                 driehoek_oud=np.concatenate([K["driehoek_oud"][houd], leeg(len(nl))]).astype(np.int32),
                 punt_in=np.concatenate([gebruikt, leeg(len(nieuw_x))]).astype(np.int32), driehoek_in=np.concatenate([houd, leeg(len(nl))]).astype(np.int32),
@@ -1024,7 +1068,9 @@ def stap_blend(p):
     oud = ob.data
     me = _maak("LV01_T_lichaam_hoofd_v1", d["co"], d["tri"], d["uv"], d["cn"])
     me.attributes.new("lv01_deel", "INT", "FACE").data.foreach_set("value", d["lab"].astype(np.int32))
-    me.materials.append(oud.materials[0])
+    for m in oud.materials:
+        me.materials.append(m)
+    me.polygons.foreach_set("material_index", d["mat"].astype(np.int32))
     assert not me.validate(), "mesh is niet geldig"
     ob.data = me
     bpy.data.meshes.remove(oud)
@@ -1032,7 +1078,7 @@ def stap_blend(p):
     _groepen(ob, d["bot"], d["gewicht"], namen, STAPJES)
     for im in list(bpy.data.images):
         soort = im.name.split("_")[0]
-        if soort in ("Color", "NormalGL", "ORM"):
+        if is_atlas(im):
             nieuw = np.load(p.w(f"nieuw_{soort}.npy"))
             px = np.ones((*nieuw.shape[:2], 4), np.float32)
             px[:, :, :3] = nieuw / 255.0
@@ -1099,7 +1145,7 @@ def stap_blend(p):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=p.blend, compress=True)
     np.savez_compressed(p.kaart, punt_oud=d["punt_oud"], driehoek_oud=d["driehoek_oud"], label=d["lab"], gewicht_bot=d["bot"], gewicht=d["gewicht"], botnamen=d["botnamen"],
-                        punt_in=d["punt_in"], driehoek_in=d["driehoek_in"], onderrand=d["onderrand"], hoofd_bot=G["bot"], hoofd_gewicht=G["gewicht"])  # fmt: skip
+                        punt_in=d["punt_in"], driehoek_in=d["driehoek_in"], onderrand=d["onderrand"], hoofd_bot=G["bot"], hoofd_gewicht=G["gewicht"], materiaal=d["mat"])  # fmt: skip
     json.dump({"draaiing_graden": [0, 0, 0], "schaal": 1.0, "verplaatsing_m": PLAATS.tolist(), "uitleg": "punt_op_lichaam = punt_in_OBJ + verplaatsing (meter, Z omhoog); daarna de verschoven halspunten, zie doel_hals.txt",
                "naar_personage_metahuman_cm": {"R": st["R"].tolist(), "t": st["t"].tolist(), "uitleg": "punt_personage_cm = 100 * punt_in_OBJ @ R.T + t"},
                "randpunten_hoofd": V["rand"].tolist(), "randpunten_lichaam": d["onderrand"].tolist(), "randpunten_plaats_m": np.round(V["v1"][V["rand"]], 6).tolist()}, open(os.path.join(p.uit, "plaatsing.json"), "w"), indent=1)
