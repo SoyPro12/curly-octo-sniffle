@@ -936,7 +936,8 @@ def stangen(b, it, polar, zwaar, grijs, koper, messing):
     b.klaar(o, "bovenarm_koper_beugel", bev=0.0003)
 
 
-KERN = float(os.environ.get("LAMPKERN", "1.6"))        # sterkte van de kern tegenover parts.json; geel bleekt onder AgX naar lichtgeel, niet naar roze
+KERN = float(os.environ.get("LAMPKERN", "1.3"))
+RAND_R = float(os.environ.get("LAMPRAND", "0.42"))      # v6b: kleine hete kern, de rest van de lens diep oranje (ronde 4: "te helder en te schoon")        # sterkte van de kern tegenover parts.json; geel bleekt onder AgX naar lichtgeel, niet naar roze
 
 
 def gloei(m, midden, r):
@@ -960,13 +961,13 @@ def gloei(m, midden, r):
     K.new(rek.outputs["Vector"], dist.inputs[0])
     mr = N.new("ShaderNodeMapRange")
     mr.interpolation_type = "SMOOTHSTEP"
-    for k, v in (("From Min", r * 0.08), ("From Max", r * 0.62), ("To Min", sterk * KERN), ("To Max", sterk * 0.13)):
+    for k, v in (("From Min", r * 0.08), ("From Max", r * RAND_R), ("To Min", sterk * KERN), ("To Max", sterk * 0.11)):
         next(i for i in mr.inputs if i.name == k and i.enabled).default_value = v
     K.new(dist.outputs["Value"], mr.inputs["Value"])
     K.new(next(o for o in mr.outputs if o.enabled), bs.inputs["Emission Strength"])
     kl = N.new("ShaderNodeValToRGB")
     kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.08, (1.0, 0.60, 0.12, 1)     # lead, v6: een hete, gele kern zoals op de sheet
-    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.60, (1.0, 0.27, 0.0, 1)
+    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = RAND_R, (1.0, 0.24, 0.0, 1)
     schaal = N.new("ShaderNodeMath")
     schaal.operation = "DIVIDE"
     schaal.inputs[1].default_value = r
