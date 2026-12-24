@@ -46,6 +46,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - De bevestiging van de arm uit code zit lager (v7b): het schild over de schoudertop is weg, hemdband, bretel en huid zijn weer te zien. Alle controles zijn schoon.
 > - De twee Tripo-batterijen zijn uit het lichaam; heup en hemd zijn dicht en de batterij uit code hangt los aan het bekken. In de hurkzit steekt de dij 53 mm in de kast: daar komt een hulpbot voor.
 > - Het afgewerkte hoofd past terug in MetaHuman tot op 0,001 mm. De rig van Epic vraagt een aanmelding en stuurt de vorm naar Epic: die keuze ligt bij Jonas. Een lokale proefrig toont knipperen, mond open, fronsen en een rustblik. De ogen staan te dicht bij elkaar en kijken naar buiten; Opus zet dat recht.
+> - De ogen staan recht (`hoofd_ogen.py`). Op het portret gemeten met een gepaste camera liggen de irissen 62,7 mm uit elkaar voor dit hoofd (tussen 61,5 en 64,2); de 67 mm van de jury was te ruim. De oogbollen kijken nu recht vooruit en liggen 62,0 mm uit elkaar (was 57,4), het ooggebied is 2,0 mm per kant naar buiten geschoven. In de lokale proefrig sluiten de ogen beter. Het hoofd staat op de desktop klaar; Opus zet het daar in MetaHuman en vraagt de rig bij Epic aan.
 
 ## Beslissingen
 
