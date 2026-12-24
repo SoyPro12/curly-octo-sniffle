@@ -1,4 +1,4 @@
-"""40_hand (v6): polskogel, polsring B, duimsteun, vier eerste vingerleden die uit de ring komen, twaalf kootjes met
+"""40_hand (v6b): polskogel, polsring B, duimsteun, vier eerste vingerleden die uit de ring komen, twaalf kootjes met
 gesloten vingertoppen en de afgebroken pink. Er is geen handpalm en geen handrug.
 
 Alles wordt per bot gebouwd in de segmentruimte van dat bot (armkit.seg: oorsprong in het gewricht, +X langs het bot,
@@ -18,12 +18,15 @@ import armkit
 import kit
 
 RINGETJE = 0.0015
-# lip/h: schijf van de lip; hals/rh: ronde hals; r: schacht; terug: zo ver voor het gewricht stopt de schacht;
-# ring/kraag: stralen; wang, z0, z1: schijven om de scharnieras; pen: straal van de pen
-VINGER = dict(lip=0.0064, h=0.0032, hals=0.0075, rh=0.0032, r=0.0044, terug=0.0080, ring=0.0048, kraag=0.0050,
-              wang=0.0068, z0=0.0038, z1=0.0064, pen=0.0022, top=0.0050, hoed=0.0120)
-DUIM = dict(lip=0.0072, h=0.0036, hals=0.0085, rh=0.0036, r=0.0046, terug=0.0090, ring=0.0056, kraag=0.0058,
-            wang=0.0078, z0=0.0042, z1=0.0072, pen=0.0025, top=0.0054, hoed=0.0140)
+# lip/h: schijf van de lip; hals/rh: ronde hals; r, r1: schacht, van de knokkel naar de volgende knokkel; terug: zo ver voor
+# het gewricht stopt de schacht; ring, ring1/kraag: stralen; wang, z0, z1: schijven om de scharnieras; pen: straal van de pen;
+# bol, nek, voorbij: het bolletje van de vingertop, de hals ervoor en hoe ver de top voorbij het eind van het bot komt
+VINGER = dict(lip=0.0064, h=0.0032, hals=0.0075, rh=0.0032, r=0.0040, r1=0.0030, terug=0.0080, ring=0.0046, ring1=0.0037, kraag=0.0048,
+              wang=0.0072, z0=0.0038, z1=0.0066, pen=0.0022, bol=0.0042, nek=0.0028, voorbij=0.0060)
+DUIM = dict(lip=0.0072, h=0.0036, hals=0.0085, rh=0.0036, r=0.0042, r1=0.0032, terug=0.0090, ring=0.0050, ring1=0.0040, kraag=0.0054,
+            wang=0.0080, z0=0.0042, z1=0.0074, pen=0.0025, bol=0.0046, nek=0.0030, voorbij=0.0060)
+LID = dict(VINGER, r=0.0036, r1=0.0030, ring=0.0043)              # de eerste vingerleden: iets slanker
+LID_WANG = 0.0070                                                 # hun knokkelschijven bij ring B
 
 
 # ---------- materialen: dezelfde tinten als parts.json, met randen, vuil en ruis op de maat van een vinger ----------
@@ -355,7 +358,7 @@ def scharnier(s, m, J, d, soort="gleuf", kant=1, zaad=0.0, stijl=0, wang_mat=Non
                     (z1 - 0.0007, r * 0.71), (z1 - 0.0004, r * 0.64), (z1, r * 0.46), (z1, 0)]
         s.erbij(rev(rond(prof, 0.00035), "Z", 48, deuk=0.00010, zaad=zaad + k), metaal, S)
         if lepels:
-            s.erbij(ovalen([(-(w + 0.0006), zm - 0.0024, 0.0028, hz), (-(w - 0.0003), zm - 0.0012, 0.0038, hz + 0.0001), (-(r + 0.0002), zm, 0.0046, hz),
+            s.erbij(ovalen([(-(w + 0.0004), zm - 0.0026, 0.0024, hz * 0.9), (-(w - 0.0003), zm - 0.0013, 0.0036, hz), (-(r - 0.0001), zm, 0.0046, hz),
                             (-(r - 0.0014), zm, 0.0051, hz), (-(r - 0.0032), zm, 0.0046, hz), (-0.0012, zm, 0.0030, hz * 0.9)]), metaal, S)
         if met_kop:
             kop(s, m["grijs"], soort, S @ T((0, 0, z1 - (0.0005 if stijl == 1 else 0.0))), 0.0025, 0.00095, 0.4 + zaad)
@@ -451,54 +454,63 @@ def gewricht(richting, volgend, bot):
     return M
 
 
+def taps(d, x0, x1):
+    """De straal van een schacht die van r bij x0 naar r1 bij x1 verjongt."""
+    return lambda x: d["r"] + (d["r1"] - d["r"]) * max(0.0, min(1.0, (x - x0) / (x1 - x0)))
+
+
 def kraageind(s, m, d, L, zaad, M=None, mat=None, ring_mat=None):
     """Einde van een schacht: ringetje tot L - terug, dan de kraag; die stopt 0.0007 voor de lip van het volgende deel."""
     e = L - d["terug"]
-    kraag(s, ring_mat or m["staal"], e - RINGETJE, e - 0.0002, d["ring"], 0.0004, zaad, M)
+    kraag(s, ring_mat or m["staal"], e - RINGETJE, e - 0.0002, d["ring1"], 0.0004, zaad, M)
     kraag(s, mat or m["staal"], e - 0.0002, L - d["lip"] - 0.0007, d["kraag"], 0.0003, zaad + 3, M)
 
 
 # ---------- kootjes ----------
 def top(s, m, d, L, soort, zaad):
-    """Topkootje: schacht en vingerhoed als één gesloten vorm: een cilinder over de laatste d["hoed"] met een halve bol als eind."""
-    R, r, x0, xc = d["top"], d["r"], d["hals"], L - d["top"]
-    xh = L - d["hoed"]                                            # hier begint de hoed
-
-    def straal(x):
-        if x >= xc:
-            return math.sqrt(max(0.0, R * R - (x - xc) ** 2))
-        return r + (R - r) * max(0.0, min(1.0, (x - xh) / 0.0005))
-    xs = [x0 + (xh - x0) * i / 12 for i in range(13)] + [xh + 0.0005 * i / 3 for i in range(1, 4)]
-    xs += [xh + 0.0005 + (xc - xh - 0.0005) * i / 12 for i in range(1, 13)] + [xc + R * math.sin(math.pi / 2 * i / 18) for i in range(1, 18)]
-    s.erbij(rev([(x0, 0)] + [(x, straal(x)) for x in xs] + [(L, 0)], "X", 48, deuk=0.00022, freq=210, zaad=zaad), m["staal"])
-    kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"], 0.0004, zaad)
-    # de ril op de overgang: bij elke vinger anders
+    """Topkootje: een schacht die verjongt, een kraagje, een dunne hals en een bolletje als vingertop, als één gesloten vorm.
+    De top ligt d["voorbij"] voorbij het eind van het bot."""
+    R, nek, x0, eind = d["bol"], d["nek"], d["hals"], L + d["voorbij"]
+    xc = eind - R                                                 # middelpunt van het bolletje
+    druppel = 0.0022                                              # het bolletje loopt naar de hals toe uit, zoals een vingerkussen
+    xk = xc - R - druppel - 0.0020                                # hier eindigt de schacht en begint de hals
+    d = dict(d, r=d["r"] - 0.0004, r1=nek)                       # slanker dan de andere kootjes, zodat het bolletje eruit springt
+    schuin = taps(d, x0, xk)
+    a_nek = math.pi - math.asin((nek + 0.0004) / R)               # waar de bol in de hals overgaat
+    rek = lambda x: x if x >= xc else xc + (x - xc) * (R + druppel) / R
+    xn = rek(xc + R * math.cos(a_nek))
+    xs = [(x0 + (xk - x0) * i / 18, schuin(x0 + (xk - x0) * i / 18)) for i in range(19)]
+    xs += [(xk + 0.0004, nek), (xk + (xn - xk) * 0.5, nek), (xn - 0.0006, nek), (xn - 0.0002, nek + 0.00015)]
+    xs += [(rek(xc + R * math.cos(a_nek * (1 - i / 26))), R * math.sin(a_nek * (1 - i / 26))) for i in range(26)]
+    s.erbij(rev([(x0, 0)] + xs + [(eind, 0)], "X", 48, deuk=0.00020, freq=210, zaad=zaad), m["staal"])
+    kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"] - 0.0003, 0.0004, zaad)
+    # het kraagje voor de hals: bij elke vinger anders
+    q = d["r1"]
     if soort == "moer":
-        moer(s, m["zwaar"], xh - 0.0016, xh + 0.0006, R + 0.0007, 0.35)
+        moer(s, m["zwaar"], xk - 0.0014, xk + 0.0006, q + 0.0010, 0.35)
     elif soort == "las":
-        s.erbij(las(cirkel(xh - 0.0001, R - 0.0001, 15, 372, 32), 0.0006, zaad), m["zwaar"])
+        kraag(s, m["staal"], xk - 0.0010, xk + 0.0004, q + 0.0008, 0.0004, zaad)
+        s.erbij(las(cirkel(xk + 0.0005, q + 0.0001, 15, 372, 32), 0.0006, zaad), m["zwaar"])
     else:
-        kraag(s, m["staal"], xh - 0.0010, xh + 0.0006, R + 0.0006, 0.0004, zaad)
-    s.erbij(rev([(xh + 0.0019, R - 0.0004), (xh + 0.0023, R + 0.0003), (xh + 0.0029, R + 0.0003), (xh + 0.0033, R - 0.0004)], "X", 40, True, deuk=0.00015, zaad=zaad), m["staal"])
-    for k in (1, -1):                                             # klinknagel dwars door de hoed
-        kop(s, m["grijs"], "nagel", (Matrix.Identity(4) if k == 1 else OM) @ T((xc - 0.0014, -0.0008, R - 0.0002)), 0.0015, 0.0007)
-    # rubber: een gesloten kussen dat aan de randen in het metaal duikt
-    nu, nv, half = 30, 28, math.radians(50)
-    a0, a1 = -0.0030, R * math.radians(58)                        # booglengte vanaf het midden van de bol
+        kraag(s, m["staal"], xk - 0.0014, xk + 0.0006, q + 0.0008, 0.0005, zaad)
+    for k in (1, -1):                                             # klinknagel dwars door het bolletje
+        kop(s, m["grijs"], "nagel", (Matrix.Identity(4) if k == 1 else OM) @ T((xc - 0.0006, -0.0004, R - 0.0003)), 0.0014, 0.0007)
+    # rubber: een gesloten kussen op de palmkant van het bolletje, dat aan de randen in het metaal duikt
+    nu, nv, half = 30, 28, math.radians(46)
+    f0, f1 = math.radians(-28), math.radians(60)
     bm, buiten, binnen = bmesh.new(), [], []
     for i in range(nu + 1):
         u = i / nu
-        a = a0 + (a1 - a0) * u
-        f = max(0.0, a / R)
-        x, r = (xc + a, straal(xc + a)) if a <= 0 else (xc + R * math.sin(f), R * math.cos(f))
+        f = f0 + (f1 - f0) * u
+        x, r = rek(xc + R * math.sin(f)), R * math.cos(f)
         rij, rij2 = [], []
         for j in range(nv + 1):
             v = -1 + 2 * j / nv
             t = v * half * math.sqrt(max(0.05, 1 - abs(2 * u - 1) ** 3))
             rand = min(1.0, 5 * u, 5 * (1 - u), 4 * (1 - abs(v)))
-            dik = -0.0004 + 0.0014 * rand * (2 - rand)
+            dik = -0.0004 + 0.0009 * rand * (2 - rand)
             if 0.25 < u < 0.72 and int(u * 22) % 3 == 0:
-                dik -= 0.0003 * rand
+                dik -= 0.0002 * rand
             for q, lijst in ((dik, rij), (-0.0010, rij2)):
                 rr = r + q * math.cos(f)
                 lijst.append(bm.verts.new((x + q * math.sin(f), rr * math.cos(t), rr * math.sin(t))))
@@ -533,39 +545,45 @@ def kootje(bot, col, m, zaad):
     if "top" in spec:
         top(s, m, d, L, spec["top"], zaad)
         return s.klaar("40_" + bot, col, bot)
-    x0, x1, r, soort = d["hals"], L - d["terug"], d["r"], spec["schacht"]
+    x0, x1, soort = d["hals"], L - d["terug"], spec["schacht"]
+    straal = taps(d, x0, x1)
+    r = straal((x0 + x1) / 2)                                     # de straal halverwege, voor wat daar omheen zit
     kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"], 0.0004, zaad)
     lang, xm = x1 - x0, (x0 + x1) / 2
     if soort == "draad":                                          # gebarsten en met ijzerdraad hersteld
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.00012)
-        s.erbij(las([(x0 + 0.004, -r * 0.6, r * 0.8), (xm, -r * 0.75, r * 0.66), (x1 - 0.004, -r * 0.6, r * 0.8)], 0.0004, zaad), m["zwaar"])
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.00012, fn=straal)
+        s.erbij(las([(q, -straal(q) * a, straal(q) * b) for q, a, b in ((x0 + 0.004, 0.6, 0.8), (xm, 0.75, 0.66), (x1 - 0.004, 0.6, 0.8))], 0.0004, zaad), m["zwaar"])
         draadwikkel(s, m["koper"], xm - 0.0042, xm + 0.0030, r, 0.0004, zaad=zaad)
     elif soort == "las_krom":                                     # gebroken, krom weer aan elkaar gelast
         b = lang * math.tan(math.radians(1.5)) / 2
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.00012, bocht=b)
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.00012, bocht=b, fn=straal)
         s.erbij(las(cirkel(xm, r, 20, 385, 36), 0.0007, zaad), m["zwaar"], T((0, -b, 0)))
         s.erbij(las(cirkel(xm + 0.0011, r - 0.0001, 100, 290, 24), 0.0005, zaad + 1), m["zwaar"], T((0, -b, 0)))
     elif soort == "klem":                                         # een slangklem over een oude scheur
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015)
-        slangklem(s, m, x0 + lang * 0.62, r + 0.0001, 0.0038)
-        kraag(s, m["zwaar"], x0 + lang * 0.24, x0 + lang * 0.33, r + 0.0008, zaad=zaad)
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015, fn=straal)
+        slangklem(s, m, x0 + lang * 0.62, straal(x0 + lang * 0.62) + 0.0001, 0.0034)
+        kraag(s, m["zwaar"], x0 + lang * 0.24, x0 + lang * 0.33, straal(x0 + lang * 0.28) + 0.0007, zaad=zaad)
     elif soort == "band":                                         # klemband met een bout
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015)
-        kraag(s, m["zwaar"], xm - 0.0022, xm + 0.0020, r + 0.0008, 0.0004, zaad)
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015, fn=straal)
+        kraag(s, m["staal"], xm - 0.0018, xm + 0.0018, r + 0.0007, 0.0004, zaad)
         kop(s, m["grijs"], "zeskant", T((xm, -(r + 0.0007), 0)) @ NAAR_MIN_Y, 0.0017, 0.0011, 0.5)
     elif soort == "moer":
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.0001)
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.0001, fn=straal)
         moer(s, m["zwaar"], x0 + lang * 0.50, x0 + lang * 0.68, r + 0.0010, 0.25)
     elif soort == "tap":                                          # een stuk draadstang
-        schacht(s, m["grijs"], x0, x1, r, zaad, 0.00005, fn=lambda x: r - 0.0004)
+        schacht(s, m["grijs"], x0, x1, r, zaad, 0.00005, fn=lambda x: straal(x) - 0.0004)
         x = x0 + RINGETJE + 0.0002
         while x < x1 - RINGETJE - 0.0008:
-            s.erbij(rev([(x, r - 0.0006), (x + 0.00036, r), (x + 0.00072, r - 0.0006)], "X", 36, True), m["grijs"])
+            s.erbij(rev([(x, straal(x) - 0.0006), (x + 0.00036, straal(x)), (x + 0.00072, straal(x) - 0.0006)], "X", 36, True), m["grijs"])
             x += 0.00078
     elif soort == "zeskant":                                      # vervangen stuk van zeskantstaal
-        moer(s, m["grijs"], x0, x1, 0.0040, 0.2)
+        zes = zeskant(0.0040, x0, x1, 0.2, 0.0004)
+        for v in zes.verts:                                       # ook dit stuk verjongt
+            f = straal(v.co.z) / d["r"]
+            v.co.x, v.co.y = v.co.x * f, v.co.y * f
+        s.erbij(zes, m["grijs"], NAAR_X)
     else:
-        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015)
+        schacht(s, m["staal"], x0, x1, r, zaad, 0.00015, fn=straal)
         s.erbij(las(cirkel(xm, r - 0.0001, 20, 370, 36), 0.0006, zaad), m["zwaar"])
     n = {"01": "02", "02": "03"}[bot[-4:-2]]
     knok = m["messing"] if bot == "ring_02_r" else None
@@ -579,7 +597,7 @@ def pinkstomp(col, m):
     lip(s, m, d)
     x0 = d["hals"]
     kraag(s, m["staal"], x0, x0 + RINGETJE, d["ring"], 0.0004, zaad)
-    n, r1, r2 = 64, d["r"], 0.0031
+    n, r1, r2 = 64, 0.0037, 0.0028
     bm, ringen, rand = bmesh.new(), [], []
     for i in range(n):
         t = math.tau * i / n
@@ -592,7 +610,7 @@ def pinkstomp(col, m):
             j = (i + 1) % n
             bm.faces.new((A[i], B[i], B[j], A[j]))
     s.erbij(bm, m["staal"])
-    s.erbij(rev([(x0, 0), (x0, 0.0034), (0.0124, 0.0033), (0.0129, 0.0016), (0.0123, 0)], "X", 30, deuk=0.0005, freq=500, zaad=2), m["zwaar"])
+    s.erbij(rev([(x0, 0), (x0, 0.0031), (0.0124, 0.0030), (0.0129, 0.0016), (0.0123, 0)], "X", 30, deuk=0.0005, freq=500, zaad=2), m["zwaar"])
     s.erbij(slang([(0.0095, 0.0008, 0.0006), (0.0140, 0.0012, 0.0008), (0.0172, 0.0000, 0.0026), (0.0182, -0.0022, 0.0030), (0.0200, -0.0032, 0.0018)], 0.0005, 8), m["koper"])
     return s.klaar("40_pinkstomp", col, "pinky_01_r")
 
@@ -763,14 +781,14 @@ RUG, VOET = 165.0, 152.0                                         # 165 en niet 2
 
 # het begin van elk eerste vingerlid in het handsegment; bocht = hoe krom de schacht is; k = kant van de trekdraad (1 palm, -1 rug)
 EERSTE = {
-    "index": dict(start=(0.0330, -0.0050, 0.0131), kop=("zeskant", 1, 2), eind=("kruis", 1, 1), bocht=0.0, k=1, xm=0.0290),
-    "middle": dict(start=(0.0330, -0.0115, 0.0002), kop=("gleuf", -1, 0), eind=("gleuf", 1, 0), bocht=0.0005, k=-1, xm=0.0250),
-    "ring": dict(start=(0.0330, -0.0060, -0.0135), kop=("kruis", -1, 1), eind=("gleuf", 1, 1), bocht=-0.0008, k=1, xm=0.0315),
+    "index": dict(start=(0.0330, -0.0045, 0.0155), kop=("zeskant", 1, 2), eind=("kruis", 1, 1), bocht=0.0, k=1, xm=0.0290),
+    "middle": dict(start=(0.0330, -0.0130, 0.0004), kop=("gleuf", -1, 0), eind=("gleuf", 1, 0), bocht=0.0005, k=-1, xm=0.0250),
+    "ring": dict(start=(0.0330, -0.0055, -0.0152), kop=("kruis", 1, 1), eind=("gleuf", 1, 1), bocht=-0.0008, k=1, xm=0.0315),
     "pinky": dict(start=(0.0265, -0.0020, -0.0305), kop=None, eind=("gleuf", -1, 2), bocht=0.0006, k=0, xm=0.0200),
 }
 
 
-def oogje(s, mat, S, x, y, z=0.0, r=0.0013, voet=0.0040):
+def oogje(s, mat, S, x, y, z=0.0, r=0.0013, voet=0.0026):
     """Een ringetje om de trekdraad op een voetje dat uit de schacht of de band komt."""
     s.erbij(rev(rond([(x - 0.0009, r - 0.0001), (x - 0.0009, r + 0.0008), (x + 0.0009, r + 0.0008), (x + 0.0009, r - 0.0001)], 0.0003, True), "X", 20, True), mat, S @ T((0, y, z)))
     kant = math.copysign(1, y)
@@ -780,7 +798,7 @@ def oogje(s, mat, S, x, y, z=0.0, r=0.0013, voet=0.0040):
 def eerste_lid(vinger, col, m, zaad):
     """Het eerste lid van een vinger: een knokkel op de dwarsplaat van ring B, een schacht zoals die van een kootje, en
     het scharnier om <vinger>_01_r zoals bij de middenhandstangen van v5. Beweegt niet, hangt aan hand_r."""
-    s, d, e, r = Stuk(), VINGER, EERSTE[vinger], VINGER["r"]
+    s, d, e, r = Stuk(), LID, EERSTE[vinger], 0.0033
     H = armkit.seg("hand_r").inverted()
     a, b = Vector(e["start"]), H @ armkit.oorsprong(vinger + "_01_r")
     D = (b - a).length
@@ -812,60 +830,61 @@ def eerste_lid(vinger, col, m, zaad):
         print(f"[report] 40_hand bol van de pink: las over {len(rij)} punten van de band")
     else:                                                         # wangen, pen en lepels zoals elk ander scharnier; de lepels staan in de plaat
         soort, kant, stijl = e["kop"]
-        scharnier(s, m, S, dict(d, wang=0.0065), soort, kant, zaad + 9, stijl)
+        scharnier(s, m, S, dict(d, wang=LID_WANG), soort, kant, zaad + 9, stijl)
         lip(s, m, d, mat=staal, M=S)
         v = S @ Vector((-0.0070, 0, 0))                           # voetplaatje op de dwarsplaat, met een las
         s.erbij(rev(rond([(PLAAT_X[1] - 0.0006, 0), (PLAAT_X[1] - 0.0006, 0.0056), (PLAAT_X[1] + 0.0012, 0.0052), (PLAAT_X[1] + 0.0012, 0)], 0.0004), "X", 24, deuk=0.0006, freq=300, zaad=zaad), m["zwaar"], T((0, v.y, v.z)))
     # ---- de schacht ----
-    kraag(s, m["staal"], x0, x0 + RINGETJE + 0.0004, d["ring"] + 0.0004, 0.0004, zaad, S)
+    kraag(s, m["staal"], x0, x0 + RINGETJE + 0.0004, d["ring"], 0.0004, zaad, S)
     n, bocht = max(20, int((eind - x0) / 0.0009)), e["bocht"]
     buig = lambda q: bocht * math.sin(math.pi * max(0.0, min(1.0, (q - x0) / (eind - x0))))
-    dikte = lambda q: r + 0.0005 * max(0.0, 1 - (q - x0) / 0.010)   # aan de kant van de hand iets zwaarder
+    dikte = taps(d, x0, eind)
+    r = dikte(xm)
     bm = rev([(x0 - 0.0006, 0)] + [(x0 - 0.0006 + (eind - x0 + 0.0006) * i / n, dikte(x0 + (eind - x0) * i / n)) for i in range(n + 1)] + [(eind, 0)], "X", 40, deuk=0.00028, zaad=zaad)
     for v in bm.verts:
         v.co.y += buig(v.co.x)
     s.erbij(bm, staal, S)
     B = S @ T((0, buig(xm), 0))
     if vinger == "index":                                         # verbindingsbus met twee randen en een stelschroef
-        kraag(s, m["koper"], xm - 0.0042, xm + 0.0042, 0.0054, 0.0004, zaad, B)
-        for q in (xm - 0.0048, xm + 0.0030):
-            kraag(s, m["staal"], q, q + 0.0019, 0.0062, 0.0005, zaad + q * 900, B)
-        kop(s, m["grijs"], "gleuf", B @ T((xm, -0.0052, 0)) @ NAAR_MIN_Y, 0.0017, 0.0010, 0.5)
-        kraag(s, m["zwaar"], 0.0415, 0.0432, 0.0051, 0.0004, zaad + 4, S @ T((0, buig(0.042), 0)))
-        kraag(s, m["staal"], 0.0150, 0.0163, 0.0053, 0.0004, zaad + 6, S)
+        kraag(s, m["staal"], xm - 0.0028, xm + 0.0028, 0.0042, 0.0004, zaad, B)
+        for q in (xm - 0.0034, xm + 0.0017):
+            kraag(s, m["staal"], q, q + 0.0017, 0.0048, 0.0005, zaad + q * 900, B)
+        kop(s, m["grijs"], "gleuf", B @ T((xm, -0.0041, 0)) @ NAAR_MIN_Y, 0.0017, 0.0010, 0.5)
+        kraag(s, m["zwaar"], 0.0415, 0.0430, 0.0040, 0.0004, zaad + 4, S @ T((0, buig(0.042), 0)))
+        kraag(s, m["staal"], 0.0150, 0.0162, 0.0043, 0.0004, zaad + 6, S)
     elif vinger == "middle":                                      # klemband uit een ander ding, met oren en een bout
-        s.erbij(rev(rond([(xm - 0.0034, r - 0.0003), (xm - 0.0034, r + 0.0014), (xm + 0.0034, r + 0.0014), (xm + 0.0034, r - 0.0003)], 0.0004, True), "X", 36, True, deuk=0.0002, zaad=zaad), m["zwaar"], B)
+        s.erbij(rev(rond([(xm - 0.0034, r - 0.0003), (xm - 0.0034, r + 0.0011), (xm + 0.0034, r + 0.0011), (xm + 0.0034, r - 0.0003)], 0.0004, True), "X", 36, True, deuk=0.0002, zaad=zaad), m["zwaar"], B)
         for q in (-0.0021, 0.0007):
             s.erbij(doos(xm - 0.0030, xm + 0.0030, r, r + 0.0042, q, q + 0.0014, 0.0004), m["zwaar"], B)
         kop(s, m["grijs"], "zeskant", B @ T((xm, r + 0.0026, 0.0021)), 0.0016, 0.0011, 0.3)
         s.erbij(zeskant(0.0016, 0.0020, 0.0032, 0.8), m["grijs"], B @ OM @ T((xm, r + 0.0026, 0)))
-        s.erbij(las(cirkel(0.0390, r, 10, 370, 36), 0.0007, zaad), m["zwaar"], S @ T((0, buig(0.039), 0)))
-        kraag(s, m["staal"], 0.0394, 0.0452, r + 0.0006, 0.0003, zaad, S @ T((0, buig(0.042), 0)))
-        kraag(s, m["staal"], 0.0140, 0.0156, 0.0053, 0.0004, zaad + 2, S @ T((0, buig(0.015), 0)))
+        s.erbij(las(cirkel(0.0390, dikte(0.039), 10, 370, 36), 0.0007, zaad), m["zwaar"], S @ T((0, buig(0.039), 0)))
+        kraag(s, m["staal"], 0.0394, 0.0452, dikte(0.040) + 0.0005, 0.0003, zaad, S @ T((0, buig(0.042), 0)))
+        kraag(s, m["staal"], 0.0140, 0.0154, 0.0043, 0.0004, zaad + 2, S @ T((0, buig(0.015), 0)))
     elif vinger == "ring":                                        # gebroken: een halve pijp erover, gelast en met draad gebonden
         s.erbij(las(cirkel(xm - 0.0062, r + 0.0002, 0, 360, 34), 0.0007, zaad), m["zwaar"], B)
-        kraag(s, m["zwaar"], xm - 0.0060, xm + 0.0036, r + 0.0010, 0.0005, zaad, B)
+        kraag(s, m["staal"], xm - 0.0060, xm + 0.0036, r + 0.0008, 0.0005, zaad, B)
         s.erbij(las(cirkel(xm + 0.0039, r + 0.0002, 30, 340, 34), 0.0008, zaad + 1), m["zwaar"], B)
-        draadwikkel(s, m["koper"], 0.0150, 0.0206, r + 0.0001, 0.00045, S @ T((0, buig(0.018), 0)), kant=2.6, zaad=zaad)
-        kraag(s, m["staal"], 0.0430, 0.0446, 0.0054, 0.0004, zaad + 3, S @ T((0, buig(0.0435), 0)))
+        draadwikkel(s, m["koper"], 0.0150, 0.0206, dikte(0.018) + 0.0001, 0.00045, S @ T((0, buig(0.018), 0)), kant=2.6, zaad=zaad)
+        kraag(s, m["staal"], 0.0430, 0.0444, 0.0041, 0.0004, zaad + 3, S @ T((0, buig(0.0435), 0)))
     else:                                                         # een moer van een andere leiding
-        moer(s, m["grijs"], xm - 0.0028, xm + 0.0024, 0.0060, 0.3, B)
-        kraag(s, m["staal"], xm + 0.0024, xm + 0.0036, 0.0054, 0.0003, zaad, B)
+        moer(s, m["grijs"], xm - 0.0028, xm + 0.0024, 0.0047, 0.3, B)
+        kraag(s, m["staal"], xm + 0.0024, xm + 0.0036, 0.0043, 0.0003, zaad, B)
     # ---- de trekdraad ----
     if e["k"]:
-        k, h1 = e["k"], {"index": 0.0078, "middle": 0.0073, "ring": 0.0074}[vinger]
+        k, h1 = e["k"], {"index": 0.0067, "middle": 0.0061, "ring": 0.0060}[vinger]
         xe = eind - 0.0022
-        pts = [(-0.0085, k * 0.0080, 0.0006), (-0.0030, k * 0.0083, 0.0004), (0.0035, k * 0.0083, 0.0), (0.0100, k * 0.0070, -0.0003)]
-        pts += [(xm - 0.0060, k * h1 + 0.0003 * math.sin(zaad), 0.0003), (xm, k * h1 + buig(xm), 0.0), (xm + 0.0070, k * 0.0072, -0.0004)]
-        pts += [((xm + xe) / 2 + 0.003, k * 0.0068 + buig(0.04) * 0.5, 0.0003), (xe, k * 0.0066, 0.0), (xe + 0.0024, k * 0.0066, 0.0001)]
+        pts = [(-0.0085, k * 0.0080, 0.0006), (-0.0030, k * 0.0083, 0.0004), (0.0035, k * 0.0083, 0.0), (0.0100, k * 0.0066, -0.0003)]
+        pts += [(xm - 0.0060, k * h1 + 0.0003 * math.sin(zaad), 0.0003), (xm, k * h1 + buig(xm), 0.0), (xm + 0.0070, k * 0.0060, -0.0004)]
+        pts += [((xm + xe) / 2 + 0.003, k * 0.0056 + buig(0.04) * 0.5, 0.0003), (xe, k * 0.0056, 0.0), (xe + 0.0024, k * 0.0056, 0.0001)]
         s.erbij(slang(pts, 0.0012, 12), m["koper"] if vinger == "middle" else m["zwaar"], S)
-        oogje(s, m["staal"], S, xe, k * 0.0066)
-        kraag(s, m["grijs"], xe + 0.0009, xe + 0.0022, 0.0018, 0.0003, zaad, S @ T((0, k * 0.0066, 0)))     # nippel
-        oogje(s, m["staal"], B, xm + {"index": 0.0, "middle": 0.0070, "ring": -0.0010}[vinger], k * {"index": h1, "middle": 0.0072, "ring": h1}[vinger])
+        oogje(s, m["staal"], S, xe, k * 0.0056)
+        kraag(s, m["grijs"], xe + 0.0009, xe + 0.0022, 0.0018, 0.0003, zaad, S @ T((0, k * 0.0056, 0)))     # nippel
+        oogje(s, m["staal"], B, xm + {"index": 0.0, "middle": 0.0070, "ring": -0.0010}[vinger], k * {"index": h1, "middle": 0.0060, "ring": h1}[vinger])
     else:                                                         # de pink trekt niets meer: de draad hangt los in een lus
         c = lambda q, w, u: S.inverted() @ (a + x * q + Vector((0, u, -w)))
         s.erbij(slang([c(0.0015, 0.0060, -0.002), c(0.0040, 0.0100, -0.003), c(0.0120, 0.0142, -0.0040), c(0.0220, 0.0140, -0.0035), c(0.0290, 0.0100, -0.0020), c(0.0305, 0.0058, -0.0008), c(0.0312, 0.0020, 0.0)], 0.0009, 10), m["koper"], S)
-        draadwikkel(s, m["koper"], 0.0298, 0.0330, r + 0.0001, 0.00042, S @ T((0, buig(0.0315), 0)), kant=1.0, zaad=zaad)
+        draadwikkel(s, m["koper"], 0.0298, 0.0330, dikte(0.0315) + 0.0001, 0.00042, S @ T((0, buig(0.0315), 0)), kant=1.0, zaad=zaad)
     # ---- het eind: ongewijzigd, zodat de kootjes passen ----
     kraageind(s, m, d, D, zaad, S)
     soort, kant, stijl = e["eind"]
@@ -887,4 +906,9 @@ def build(ctx):
     print("[report] 40_hand zichtbare schacht tussen de ringetjes (mm): " + ", ".join(
         f"{b[:-2]} {(armkit.lengte(b) - (DUIM if b[0] == 't' else VINGER)['hals'] - (DUIM if b[0] == 't' else VINGER)['terug'] - 2 * RINGETJE) * 1000:.1f}"
         for b in KOOTJES if "schacht" in KOOTJES[b]))
+    for naam, d, w in (("vinger", VINGER, VINGER["wang"]), ("duim", DUIM, DUIM["wang"]), ("eerste lid", LID, LID_WANG)):
+        print(f"[report] 40_hand {naam}: knokkel r {w * 1000:.1f}, schacht r {d['r'] * 1000:.1f} naar {d['r1'] * 1000:.1f}: verhouding {w / d['r']:.2f} naar {w / d['r1']:.2f}")
+    for v in ("thumb", "index", "middle", "ring"):
+        n = sum(armkit.lengte(f"{v}_{i}_r") for i in ("01", "02", "03")) * 1000
+        print(f"[report] 40_hand {v}: eerste knokkel tot top {n:.1f} mm in v6, nu {n + (DUIM if v == 'thumb' else VINGER)['voorbij'] * 1000:.1f}")
     ctx.kit.report(ctx.part)

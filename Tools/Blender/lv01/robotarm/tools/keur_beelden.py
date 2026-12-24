@@ -114,12 +114,15 @@ def camera(scene, naam, focus, van, op, span, bx, by, rol=0.0):
 
 # De stand van de sheet, gevonden door Manny's skelet op de uitsneden te leggen (review/silhouet-v6.md): de arm hangt
 # iets naar voren en van het lijf, de elleboog 25 graden gebogen, de hand open.
+SPREID = tuple(float(x) for x in os.environ.get("SPREID", "0,0,0,0").split(","))
 STAND_ARM = {
     "upperarm_r": (11, -19, -23), "lowerarm_r": (-25, 0, 0), "hand_r": (4, 7, 13),
-    "index_01_r": (-2, 0, 0), "index_02_r": (-10, 0, 0), "index_03_r": (-8, 0, 0),
-    "middle_01_r": (-15, 0, 0), "middle_02_r": (-15, 0, 0), "middle_03_r": (-10, 0, 0),
-    "ring_01_r": (-15, 0, 0), "ring_02_r": (-8, 0, 0), "ring_03_r": (-5, 0, 0),
-    "thumb_01_r": (-3, 0, 0), "thumb_02_r": (2, 0, 0), "thumb_03_r": (2, 0, 0)}
+    # v6b: elke vinger kromt een beetje anders; in ronde 4 hingen ze evenwijdig. Spreiden (SPREID, graden om Y) staat uit: de
+    # scharnieren hebben alleen een Z-as, en 8 graden zijwaarts duwt de lip door de wangen (gemeld door de bouwer van de hand).
+    "index_01_r": (-2, SPREID[0], 0), "index_02_r": (-4, 0, 0), "index_03_r": (4, 0, 0),
+    "middle_01_r": (-8, SPREID[1], 0), "middle_02_r": (6, 0, 0), "middle_03_r": (6, 0, 0),
+    "ring_01_r": (-13, SPREID[2], 0), "ring_02_r": (14, 0, 0), "ring_03_r": (10, 0, 0),
+    "thumb_01_r": (-3, SPREID[3], 0), "thumb_02_r": (4, 0, 0), "thumb_03_r": (4, 0, 0)}
 STAND_HAND = {
     "hand_r": (-2, -36, 0),
     "index_01_r": (-10, 0, 0), "index_02_r": (58, 0, 0), "index_03_r": (13, 0, 0),
@@ -212,12 +215,15 @@ def gloed(scene):
     zelf krijgt dat licht niet (light linking): van zo dichtbij wordt ze anders wit, en AgX maakt daar zalmroze van.
     In het spel doet de gloed van het materiaal (bloom) of een lichtje aan upperarm_r hetzelfde."""
     lamp = next(i for i in kit.P["parts"]["20_bovenarm"]["items"] if i["id"] == "lamp")
-    d = Vector(lamp["richting"]).normalized()
+    d, midden = Vector(lamp["richting"]).normalized(), Vector(lamp["middelpunt"])
+    lens = next((o for o in scene.objects if "lens_midden" in o.keys()), None)      # v6b: de gebouwde lens zegt zelf waar ze zit
+    if lens is not None:
+        d, midden = Vector(lens["lens_as"]).normalized(), Vector(lens["lens_midden"])
     L = bpy.data.lights.new("keur_gloed", "POINT")
     L.energy, L.color, L.shadow_soft_size = float(os.environ.get("GLOED", "0.007")), (1.0, 0.36, 0.03), 0.004
     ob = bpy.data.objects.new("keur_gloed", L)
     scene.collection.objects.link(ob)
-    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(Vector(lamp["middelpunt"]) + d * 0.010)      # v6: de lamp zit op de hellende plaat
+    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(midden + d * 0.010)      # v6: de lamp zit op de hellende plaat
     wel = bpy.data.collections.new("keur_gloed_ontvangers")
     for o in scene.objects:
         if o.type == "MESH" and not any(sl.material and "lamp_oranje" in sl.material.name for sl in o.material_slots):

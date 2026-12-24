@@ -1,5 +1,6 @@
-"""30_onderarm (v6): tong en tonghals (v5), drie ongelijke buizen die naar de pols toelopen, een kromme stang, band 2 en band 3
-(strips die de bundel volgen, met boutoren), een kleine herstelklem, twee koperen leidingen, polsring A en de polskom.
+"""30_onderarm (v6b): tong en tonghals (v5), drie ongelijke buizen die naar de pols toelopen, een kromme stang, band 2 en band 3
+(brede donkere strips die van de bundel staan, met weinig en grote bouten), een kleine herstelklem, twee koperen leidingen boven
+de pols, polsring A en een polskom die de pols vult.
 
 Alles hangt aan bot lowerarm_r en is rechtstreeks in de bouwruimte gebouwd (elke mesh draagt zijn plaats zelf, alle
 objectmatrices zijn de eenheid). De maten komen uit parts.json -> 30_onderarm en MATEN in parts/90_blockout.py.
@@ -123,6 +124,12 @@ def oud(key, klein=False):
     L.new(bsdf.inputs["Normal"].links[0].from_socket, bult.inputs["Normal"])
     L.new(bult.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
+
+
+def smeed():
+    """Zwart gesmeed staal voor de banden: bijna zwart, dof, blank op de randen."""
+    return kit.worn_metal("30_smeed_roest_staal", base="#231e19", rough=0.50, metallic=0.9, wear="#b0a596", wear_amount=1.0, grime=0.6, tint="#3a2412",
+                          tint_amount=0.35, scale=70.0, edge=0.0019, crevice=0.008)
 
 
 def snij(ob, messen):
@@ -435,18 +442,18 @@ class Band:
             uit = buig(uit, oor_van)
         if oor_tot:
             uit = buig(uit[::-1], oor_tot)[::-1]
-        return glad(herbemonster(uit, 0.0005), 44 if oor_van or oor_tot else 6)
+        return glad(herbemonster(uit, 0.0005), 60 if oor_van or oor_tot else 6)
 
     def normaal(self, d, p):
         nr = Vector((d.y, -d.x)).normalized()
         return nr if nr.dot(p - self.c) >= 0 else -nr
 
-    def stuk(self, naam, pad, col, mat, stap=0.0011, nx=18, hamer=None, schuif=None, dicht=False, rafel=0.0006):
+    def stuk(self, naam, pad, col, mat, stap=0.0011, nx=18, hamer=None, schuif=None, dicht=False, rafel=0.0006, diep=1.0):
         """hamer = zaad of None; schuif(s, L) verlegt de strip langs zijn normaal (voor een overlap)."""
         pts = herbemonster(pad, stap, dicht)
         n, L = len(pts), stap * len(pts)
         rng = random.Random(hamer or 1)
-        slagen = [(rng.uniform(0, 1), rng.uniform(0, L), rng.uniform(0.0003, 0.0007), rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)) for _ in range(int(L * 0.032 / 5.5e-5))]
+        slagen = [(rng.uniform(0, 1), rng.uniform(0, L), diep * rng.uniform(0.0003, 0.0007), diep * rng.uniform(-0.05, 0.05), diep * rng.uniform(-0.05, 0.05)) for _ in range(int(L * 0.032 / 5.5e-5))]
         verts, faces, vorig = [], [], None
         for i, p in enumerate(pts):
             a = pts[(i - 1) % n] if dicht or i else p
@@ -690,7 +697,6 @@ def build(ctx):
     prof = [(0, 0.0091), (0, 0.0108), (0.0006, 0.0115), (0.0034, 0.0115), (0.0040, 0.0107), (0.0128, 0.0107), (0.0133, 0.0101), (0.0142, 0.0101), (0.0147, 0.0107),
             (0.0168, 0.0107), (0.0173, 0.0114), (0.0193, 0.0114), (0.0199, 0.0108), (0.0199, 0.0091)]
     erbij(zet(deuk(kit.lathe("messing_huls", langs(prof, 0.0011), col, messing, 60), 0.0004, rmin=0.0098, freq=120, putjes=0.0002, zaad=3), kader(op1(0.3885), op1(0.41) - op1(0.3885))))
-    bijeen(gleufschroef(op1(0.3985) + buitenwaarts(196) * 0.0104, buitenwaarts(196), 0.0021, 0.0014, col, f_zwaar, rng, ring=1.25), "stelschroef")
     # buis 2: een opgeschoven mof van dik roestig staal met een las, een gerepareerde breuk
     prof = [(0, 0.0076), (0, 0.0094), (0.0008, 0.0099), (0.0118, 0.0097), (0.0125, 0.0092), (0.0125, 0.0076)]
     erbij(zet(deuk(kit.lathe("mof_buis_2", langs(prof, 0.0011), col, oud("roest_zwaar"), 48), 0.0006, rmin=0.0082, freq=130, putjes=0.0003, zaad=8), kader(op2(0.3830), op2(0.39) - op2(0.3830))))
@@ -698,8 +704,8 @@ def build(ctx):
     erbij(las("las_mof", boog(0.3957, 0.0084, 0, 360, tuple(cc), 90), 0.0011, col, f_roest, True, 8))
     # buis 3: wartel halverwege (kraag, zeskant, kraag), op de sheet het dikke koppelstuk aan de binnenkant
     m = kader(op3(0.3960), op3(0.41) - op3(0.396))
-    bijeen([zet(kit.lathe("k", langs([(0, 0.0056), (0, 0.0072), (0.0006, 0.0078), (0.0042, 0.0078), (0.0046, 0.0070), (0.0135, 0.0070), (0.0139, 0.0082), (0.0170, 0.0082), (0.0176, 0.0074), (0.0176, 0.0056)], 0.0012), col, f_koper, 40), m),
-            prisma("moer", zeskant(0.0098), 0.0066, m @ Matrix.Translation((0.0056, 0, 0)), col, f_roest, 0.0007)], "wartel_buis_3")
+    bijeen([zet(kit.lathe("k", langs([(0, 0.0056), (0, 0.0072), (0.0006, 0.0076), (0.0042, 0.0076), (0.0046, 0.0070), (0.0135, 0.0070), (0.0139, 0.0076), (0.0170, 0.0076), (0.0176, 0.0070), (0.0176, 0.0056)], 0.0012), col, f_koper, 40), m),
+            prisma("moer", zeskant(0.0084), 0.0066, m @ Matrix.Translation((0.0056, 0, 0)), col, f_roest, 0.0007)], "wartel_buis_3")
 
     # na band 3: buis 2 en 3 lopen als stang door, elk met een ander verloopstuk
     erbij(rolbuis("stang_2", [(0.4785, *snee(B2, 0.4785), 0.0050), (0.5165, 0.0114, -0.00495, 0.0050)], col, grijs, 36, 0.0002, 21.0, 110))
@@ -708,65 +714,48 @@ def build(ctx):
     bijeen([prisma("moer", zeskant(0.0096), 0.0056, kader(op2(0.4790), d2, 11), col, f_zwaar, 0.0008),
             zet(kit.lathe("kegel", [(0, 0), (0, 0.0078), (0.0012, 0.0078), (0.0052, 0.0060), (0.0068, 0.0060), (0.0068, 0)], col, f_roest, 36), kader(op2(0.4846), d2))], "verloop_buis_2")
     bijeen([zet(kit.lathe("huls", [(0, 0), (0, 0.0066), (0.0005, 0.0071), (0.0022, 0.0071), (0.0026, 0.0063), (0.0062, 0.0063), (0.0085, 0.0051), (0.0085, 0)], col, f_messing, 36), kader(op3(0.4788), d3))], "verloop_buis_3")
-    # een zwaar knelblok op stang 3, met een klembout (het vierkante blok aan de binnenkant op de sheet)
-    m = kader(op3(0.4925), d3, 31)
-    blok = kit.bevel(zet(kit.box("blok", (0.0098, 0.0148, 0.0136), col, f_roest), m), 0.0011, 3)
-    kant = m.to_3x3() @ Vector((0, 0, 1))
-    bijeen([blok, prisma("kop", zeskant(0.0030), 0.0021, kader(m.translation + kant * 0.0066, kant, 8), col, f_grijs, 0.0004)], "knelblok_stang_3")
-
     # ---------- band 2: de grootste, een gehamerde strip in drie stukken om de bundel ----------
     k = I["band_2"]
     (bx0, bx1), dik = k["x"], k["dik"]
-    steun = [(0.032, -0.021, 0.011), (0.032, 0.022, 0.011), (-0.0095, -0.022, 0.009), (-0.0095, 0.023, 0.009)]
+    vrij = k["vrij_van_de_bundel"]
+    # de voorkant (de laatste twee) staat 2 mm verder naar binnen dan in v6: zo groeit de voorrand maar 2 mm (buigkantregel)
+    steun = [(0.0300, -0.021, 0.011), (0.0300, 0.022, 0.011), (-0.0075, -0.022, 0.009), (-0.0075, 0.023, 0.009)]
     bundel = [buis_op(b, x) for b in (B1, B2, B3) for x in (bx0, bx1)]
     sch2, yr = math.tan(math.radians(SCHEEF_2)), k["y"][1]
 
     def rand_2(y, z, h):
         s = sch2 * (yr - y)                            # voorkant naar de pols toe: weg van de elleboog
-        b = 0.0315 + 0.0010 * math.sin(math.radians(2 * h + 40))
-        hap = 0.0045 * math.exp(-(((h - 232 + 180) % 360 - 180) / 6.5) ** 2)
-        hap2 = 0.0030 * math.exp(-(((h - 150 + 180) % 360 - 180) / 5.0) ** 2)
-        return bx0 + s + hap, bx0 + s + b - hap2
-    b2 = Band(bundel + steun, 0.003, dik, rand_2)
+        b = 0.0330 + 0.0008 * math.sin(math.radians(2 * h + 40))
+        return bx0 + s, bx0 + s + b
+    b2 = Band(bundel + steun, vrij, dik, rand_2)
     ho, ha_ = b2.hoek(Vector((sum(q.x for q in b2.lijn) / len(b2.lijn), b2.z[0]))), b2.hoek(Vector((b2.y[1], sum(q.y for q in b2.lijn) / len(b2.lijn))))
-    zoom, lap = 206.0, 0.0125                          # hoek waar de strip overlapt, en hoe lang
+    zoom, lap = 216.0, 0.0150                          # hoek waar de strip overlapt, en hoe lang
 
-    def trede(s):                                      # 1 in de overlap, naar 0 over 5 mm
-        t = min(1.0, max(0.0, (s - lap) / 0.005))
+    def trede(s):                                      # 1 in de overlap, naar 0 over 7 mm
+        t = min(1.0, max(0.0, (s - lap) / 0.007))
         return 1 - t * t * (3 - 2 * t)
-    g = math.degrees(lap / 2 / 0.036)
+    g = math.degrees(lap / 2 / 0.041)
     p1 = b2.pad(ho, zoom + g, oor_van=k["oren"]["steken_uit"])
     p2 = b2.pad(zoom - g, ha_, oor_tot=k["oren"]["steken_uit"])
     p3 = b2.pad(ha_, ho, oor_van=k["oren"]["steken_uit"], oor_tot=k["oren"]["steken_uit"])
-    erbij(kit.bevel(b2.stuk("band_2_kort", p1, col, roest, hamer=5, schuif=lambda s, L: -0.0021 * trede(L - s)), 0.0008, 3))
-    ob = b2.stuk("band_2_voor", p2, col, roest, hamer=6, schuif=lambda s, L: 0.0019 * trede(s))
-    kit.bevel(ob, 0.0008, 3)
-
-    def boor(b, h, f, r_, diep=0.012):
-        p, n = b.plek(h, f)
-        return zet(kit.lathe("mes", [(-diep, 0), (-diep, r_), (0.003, r_), (0.003, 0)], col, f_zwaar, 28), kader(p, n))
-    b2.stuk("maat", p3, col, roest, stap=0.002)        # alleen om rand te vullen voor plek(); meteen weer weg
-    bpy.data.objects.remove(bpy.data.objects["maat"])
-    erbij(snij(ob, [boor(b2, 318, 0.70, 0.0026), boor(b2, 258, 0.68, 0.0029), boor(b2, 283, 0.34, 0.0020), boor(b2, 12, 0.30, 0.0021)]))
-    ob = kit.bevel(b2.stuk("band_2_achter", p3, col, roest, hamer=7), 0.0008, 3)
-    erbij(snij(ob, [boor(b2, 122, 0.30, 0.0024)]))
+    zwart = smeed()
+    erbij(kit.bevel(b2.stuk("band_2_kort", p1, col, zwart, hamer=5, diep=0.7, schuif=lambda s, L: -0.0030 * trede(L - s)), 0.0010, 3))
+    erbij(kit.bevel(b2.stuk("band_2_voor", p2, col, zwart, hamer=6, diep=0.7, schuif=lambda s, L: 0.0030 * trede(s)), 0.0010, 3))
+    erbij(kit.bevel(b2.stuk("band_2_achter", p3, col, zwart, hamer=7, diep=0.7), 0.0010, 3))
     tel["stukken band 2"] = 3
 
-    def nagels(b, plekken, naam, mat):
+    kr, kh = k["bouten"]["kop_r"], k["bouten"]["kop_hoog"]
+
+    def bouten(b, plekken, naam):
+        """Grote zeskantbouten op een dikke ring, elk anders gedraaid."""
         lijst = []
-        for h, f, r_, soort in plekken:
+        for h, f in plekken:
             p, n = b.plek(h, f, -0.0004)
-            if soort == "nagel":
-                lijst.append(klinknagel(p, n, r_, r_ * 0.80, col, mat, rng, ring=1.5, ringdik=0.0007))
-            elif soort == "gleuf":
-                lijst += gleufschroef(p, n, r_, r_ * 0.62, col, f_grijs, rng, ring=1.45)
-            else:                                      # zeskantbout op een ring
-                lijst += [zet(kit.lathe("ring", [(-0.0008, 0), (-0.0008, r_ * 1.45), (0.0008, r_ * 1.4), (0.0008, 0)], col, f_zwaar, 28), kader(p, n)),
-                          prisma("kop", zeskant(r_), r_ * 0.72, kader(p + n * 0.0006, n, 17 * h), col, f_grijs, 0.0004)]
+            lijst += [zet(kit.lathe("ring", [(-0.0010, 0), (-0.0010, kr * 1.42), (0.0009, kr * 1.42), (0.0012, kr * 1.34), (0.0012, 0)], col, f_zwaar, 32), kader(p, n)),
+                      prisma("kop", zeskant(kr), kh, kader(p + n * 0.0010, n, 17 * h), col, f_grijs, 0.0006)]
         bijeen(lijst, naam, len(plekken))
-    nagels(b2, [(zoom + 1, 0.24, 0.0024, "nagel"), (zoom - 1, 0.76, 0.0027, "nagel")], "nagels_overlap", f_zwaar)
-    nagels(b2, [(156, 0.42, 0.0030, "nagel"), (112, 0.74, 0.0026, "nagel"), (128, 0.68, 0.0033, "bout"), (345, 0.40, 0.0031, "nagel"), (30, 0.66, 0.0028, "gleuf"), (62, 0.38, 0.0025, "nagel")],
-           "klinknagels_band_2", f_zwaar)
+    # niet tussen 240 en 300 graden (buigkantregel); de bout op 216 gaat door de overlapnaad
+    bouten(b2, [(zoom, 0.52), (160, 0.48), (115, 0.54), (22, 0.50), (318, 0.48)], "bouten_band_2")
 
     def oorplek(b, kant, hoog):
         """Midden van het oor: (punt, as door de oren), op `hoog` boven de buitenkant van de strip."""
@@ -777,9 +766,9 @@ def build(ctx):
         return (lambda f: Vector((xa + (xb - xa) * f, y, z))), (as_ if as_.z + as_.y > 0 else -as_)
     half = 0.0012 + dik
     op, as_ = oorplek(b2, "achter", 0.0030)
-    bijeen(doorbout(op(0.26), as_, half, 0.0019, 0.0034, col, f_grijs, f_zwaar, 5) + doorbout(op(0.74), -as_, half, 0.0016, 0.0028, col, f_messing, f_roest, 31, 0.0034), "oorbouten_band_2_achter", 2)
+    bijeen(doorbout(op(0.26), as_, half, 0.0019, 0.0035, col, f_grijs, f_zwaar, 5) + doorbout(op(0.74), -as_, half, 0.0019, 0.0035, col, f_grijs, f_roest, 31), "oorbouten_band_2_achter", 2)
     op, as_ = oorplek(b2, "buiten", 0.0029)
-    bijeen(doorbout(op(0.47), as_, half, 0.0022, 0.0039, col, f_zwaar, f_grijs, 12, 0.0030), "oorbout_band_2_buiten", 1)
+    bijeen(doorbout(op(0.47), as_, half, 0.0022, 0.0040, col, f_grijs, f_zwaar, 12), "oorbout_band_2_buiten", 1)
 
     # hoe de buizen erin vastzitten: een plaat om de drie buizen, vier blokjes naar de strip, lassen, en stoppen op buis 2 en 3
     xp = 0.3485
@@ -801,7 +790,7 @@ def build(ctx):
             zet(kit.lathe("flens", [(0, 0), (0, 0.0089), (0.0022, 0.0089), (0.0022, 0)], col, f_zwaar, 40), kader(op2(0.3358), op2(0.34) - op2(0.3334)))], "stop_buis_2")
     bijeen([zet(kit.lathe("dop", [(0, 0), (0, 0.0052), (0.0012, 0.0068), (0.0040, 0.0068), (0.0040, 0)], col, f_roest, 32), kader(op3(0.3336), op3(0.34) - op3(0.3336)))], "dop_buis_3")
 
-    # ---------- band 3: kleiner, een oor buiten, twee gaten, scheef om Y ----------
+    # ---------- band 3: kleiner, een oor buiten, drie grote bouten, scheef om Y ----------
     k = I["band_3"]
     (cx0, cx1), dik3 = k["x"], k["dik"]
     b3c = [buis_op(b, x) for b in (B1, B2, B3) for x in (cx0, cx1)]
@@ -809,36 +798,29 @@ def build(ctx):
 
     def rand_3(y, z, h):
         s = sch3 * (z - 0.005)                         # binnen lager, buiten hoger, zoals op het vooraanzicht van de sheet
-        b = 0.0225 + 0.0004 * math.sin(math.radians(2 * h))
-        hap = 0.0016 * math.exp(-(((h - 262 + 180) % 360 - 180) / 5.0) ** 2)
+        b = 0.0255 + 0.0004 * math.sin(math.radians(2 * h))
         m_ = (cx0 + cx1) / 2 + s
-        return m_ - b / 2, m_ + b / 2 - hap
-    b3 = Band(b3c, 0.003, dik3, rand_3)
+        return m_ - b / 2, m_ + b / 2
+    b3 = Band(b3c, k["vrij_van_de_bundel"], dik3, rand_3)
     ho3 = b3.hoek(Vector((sum(q.x for q in b3.lijn) / len(b3.lijn), b3.z[0])))
     p = b3.pad(ho3, ho3 - 0.01, oor_van=k["oren"]["steekt_uit"], oor_tot=k["oren"]["steekt_uit"], spleet=0.0010)
-    ob = kit.bevel(b3.stuk("band_3", p, col, grijs, hamer=11, nx=14, rafel=0.0003), 0.0008, 3)
-    erbij(snij(ob, [boor(b3, 254, 0.48, 0.0033), boor(b3, 292, 0.52, 0.0031), boor(b3, 146, 0.55, 0.0024)]))
-    tel["gaten band 3"] = 3
-    nagels(b3, [(254, 0.48, 0.0036, "bout")], "bout_band_3", f_zwaar)
-    nagels(b3, [(203, 0.26, 0.0022, "nagel"), (322, 0.62, 0.0026, "nagel"), (8, 0.45, 0.0023, "gleuf"), (112, 0.34, 0.0026, "nagel"), (163, 0.24, 0.0021, "nagel")], "klinknagels_band_3", f_roest)
+    erbij(kit.bevel(b3.stuk("band_3", p, col, zwart, hamer=11, nx=16, rafel=0.0003, diep=0.7), 0.0010, 3))
+    bouten(b3, [(222, 0.50), (140, 0.50), (288, 0.54)], "bouten_band_3")
     op, as_ = oorplek(b3, "buiten", 0.0025)
-    bijeen(doorbout(op(0.5), -as_, 0.0007 + dik3, 0.0019, 0.0033, col, f_messing, f_zwaar, 20, 0.0026), "oorbout_band_3", 1)
+    bijeen(doorbout(op(0.5), -as_, 0.0007 + dik3, 0.0019, 0.0036, col, f_grijs, f_zwaar, 20), "oorbout_band_3", 1)
     xq = 0.4640
-    plaat = prisma("bandschot_3", [tuple(q) for q in omhulling([buis_op(b, xq) for b in (B1, B2, B3)], 0.0036)], 0.0034, Matrix.Translation((xq, 0, 0)), col, f_zwaar, 0.0005)
-    erbij(snij(plaat, [zet(kit.lathe("mes", [(-0.004, 0), (-0.004, q[2]), (0.009, q[2]), (0.009, 0)], col, f_zwaar, 28), Matrix.Translation((xq, q[0], q[1]))) for q in ((0.0075, 0.0045, 0.0034), (0.0165, 0.0090, 0.0021))]))
+    plaat = prisma("bandschot_3", [tuple(q) for q in omhulling([buis_op(b, xq) for b in (B1, B2, B3)], 0.0055)], 0.0034, Matrix.Translation((xq, 0, 0)), col, f_zwaar, 0.0005)
+    erbij(snij(plaat, [zet(kit.lathe("mes", [(-0.004, 0), (-0.004, q[2]), (0.009, q[2]), (0.009, 0)], col, f_zwaar, 28), Matrix.Translation((xq, q[0], q[1]))) for q in ((0.0075, 0.0045, 0.0034),)]))
     for n, b, r_ in ((1, B1, 0.0095), (2, B2, 0.0080), (3, B3, 0.0060)):
         erbij(las(f"las_schot_buis_{n}", boog(xq + 0.0036, r_ + 0.0002, 0, 360, tuple(snee(b, xq + 0.0036)), 90), 0.0010, col, f_roest, True, 70 + n))
 
     # ---------- kromme stang aan de voorkant: gelast in band 2 en op de bovenrand van band 3 ----------
-    xk = rand_3(-0.0195, -0.006, 270)[0]
-    krom = vloei([(0.3440, -0.0158, -0.0085), (0.3560, -0.0178, -0.0070), (0.3720, -0.0218, -0.0085), (0.3900, -0.0240, -0.0090), (0.4250, -0.0222, -0.0080), (xk + 0.0010, -0.0196, -0.0060)])
+    xk = rand_3(-0.0225, -0.006, 270)[0]
+    krom = vloei([(0.3440, -0.0158, -0.0085), (0.3560, -0.0178, -0.0070), (0.3740, -0.0208, -0.0085), (0.3900, -0.0240, -0.0090), (0.4250, -0.0238, -0.0080), (xk + 0.0010, -0.0222, -0.0060)])
     kop_ = op_pad(krom)
     erbij(veeg("kromme_stang", krom, lambda i: 0.0030 * (1 - 0.07 * max(0, noise.noise(Vector((i * 0.35, 2, 0))))), col, f_zwaar, 20))
     erbij(las("las_stang_band_3", boog(xk - 0.0002, 0.0032, 0, 360, tuple(kop_(xk).yz), 50), 0.0011, col, f_roest, True, 77))
     erbij(las("las_stang_steun", [(0.3455, -0.0135, -0.0100), (0.3480, -0.0140, -0.0095), (0.3520, -0.0148, -0.0085), (0.3560, -0.0152, -0.0085)], 0.0016, col, f_roest, zaad=78))
-    erbij(koppeling("koppeling_kromme_stang", kop_, 0.3960, 0.4065, 0.0030, 0.0050, col, f_grijs))
-    bijeen([wikkel("w", kop_, 0.4280, 0.4365, 0.0032, 0.0005, 9, col, f_zwaar, 1.0)] +
-           getwist("w", kop_(0.4320) + buitenwaarts(228) * 0.0032, buitenwaarts(222), (1, 0, 0.3), 0.0005, 0.0070, col, f_zwaar), "ijzerdraad_kromme_stang")
 
     # ---------- herstelklem: een slangklem om buis 1 en 2 samen, op een rubberen vulblokje ----------
     hx0, hx1 = I["herstelklem"]["x"]
@@ -883,7 +865,7 @@ def build(ctx):
     erbij(snij(ob, sleuf))
     verts, faces, N_ = [], [], 26
     for i in range(N_):
-        l, h_ = -0.0040 - 0.0190 * i / (N_ - 1), 0.0002 + 0.0052 * (i / (N_ - 1)) ** 1.8
+        l, h_ = -0.0040 - 0.0125 * i / (N_ - 1), 0.0002 + 0.0022 * (i / (N_ - 1)) ** 1.8
         t_ = max(0, i - 21) * 0.0006
         verts += [lok(h_ + dh, l) @ Vector((dx, 0, 0)) for dx, dh in ((-0.0038 + t_, 0), (0.0038 - t_, 0), (0.0038 - t_, 0.0010), (-0.0038 + t_, 0.0010))]
     for i in range(N_ - 1):
@@ -917,39 +899,23 @@ def build(ctx):
     bijeen([prisma("m", zeskant(0.0062), 0.0030, kader(op3(xd - 0.0030), X1, 14), col, f_grijs, 0.0005)], "moer_stang_3")
     erbij(las("las_stang_2_plaat", boog(xd - 0.0003, 0.0053, 0, 360, tuple(snee(B2, xd)), 60), 0.0011, col, f_roest, True, 92))
 
-    # ---------- koperen leidingen: achter van band 2 over band 3 naar de dwarsplaat, buiten van band 3 naar de dwarsplaat ----------
+    # ---------- twee koperen leidingen boven de pols: uit het schot in band 3, buiten de stangen om, naar de dwarsplaat ----------
     f_leiding = oud("koper_roest", True)
-    zp, zn = b3.plek(100, 0.5, 0.0036)
-    l1 = vloei([(0.3560, 0.0262, -0.0275), (0.3690, 0.0285, -0.0282), (0.3900, 0.0340, -0.0280), (0.4150, 0.0385, -0.0235), (0.4400, 0.0395, -0.0135), zp - X1 * 0.006, zp + X1 * 0.006,
-                (0.4860, 0.0345, 0.0005), (0.4960, 0.0285, 0.0030), (0.5060, 0.0195, 0.0036), (0.5165, 0.0144, 0.0032)])
-    bp, bn = b3.plek(222, 0.70, 0.0030)
-    l2 = vloei([bp - X1 * 0.0040, bp + X1 * 0.0035, (0.4860, -0.0075, -0.0248), (0.4960, -0.0020, -0.0258), (0.5055, 0.0015, -0.0200), (0.5165, 0.0024, -0.0142)])
+    l1 = vloei([(xq + 0.0010, 0.0190, 0.0115), (0.4780, 0.0200, 0.0117), (0.4880, 0.0262, 0.0095), (0.4970, 0.0262, 0.0078), (0.5060, 0.0180, 0.0062), (0.5120, 0.0133, 0.0050), (0.5165, 0.0131, 0.0048)])
+    l2 = vloei([(xq + 0.0010, 0.0055, -0.0128), (0.4780, 0.0048, -0.0137), (0.4880, 0.0010, -0.0212), (0.4970, 0.0002, -0.0228), (0.5060, 0.0018, -0.0178), (0.5120, 0.0024, -0.0136), (0.5165, 0.0024, -0.0132)])
     for naam, pad, z_ in (("leiding_achter", l1, 3.0), ("leiding_buiten", l2, 9.0)):
-        ob = veeg(naam, pad, lambda i, z_=z_: 0.0030 * (1 - 0.10 * max(0, noise.noise(Vector((i * 0.22, z_, 0))))), col, f_leiding, 20)
-        erbij(ob)
+        erbij(veeg(naam, pad, lambda i, z_=z_: 0.0040 * (1 - 0.07 * max(0, noise.noise(Vector((i * 0.22, z_, 0))))), col, f_leiding, 24))
+        lucht = min((((p_.yz - Vector(buis_op(b, p_.x)[:2])).length - 0.0040 - r_, p_.x, n) for p_ in pad for n, b, r_ in
+                     (("buis 1", B1, 0.0095), ("buis of stang 2", B2, 0.0080 if p_.x < 0.479 else 0.0050), ("buis of stang 3", B3, 0.0060 if p_.x < 0.479 else 0.0045)) if p_.x < 0.516))
+        print(f"[report] {naam}: minstens {1000 * lucht[0]:.1f} mm tot {lucht[2]}, op X {lucht[1]:.4f}")
     o1, o2 = op_pad(l1), op_pad(l2)
-    erbij(koppeling("busje_achter_1", o1, 0.3980, 0.4080, 0.0030, 0.0053, col, f_koper), koppeling("busje_achter_2", o1, 0.4875, 0.4965, 0.0030, 0.0056, col, f_koper),
-          koppeling("busje_buiten", o2, 0.4865, 0.4970, 0.0030, 0.0055, col, f_roest))
-    bijeen([prisma("m", zeskant(0.0058), 0.0044, kader(o1(0.3760), o1(0.3804) - o1(0.3760), 9), col, f_grijs, 0.0005)], "moer_leiding_achter")
-    tel["leidingen"], tel["busjes op leidingen"] = 2, 3
-    # zadel op band 3 en een beugel in band 2 houden de achterste leiding; de buitenste zit in een wartelblok op band 3
-    dw = zn.cross(X1)
-    z0_ = zp - zn * 0.0036
-    voeten = [kit.bevel(zet(kit.box("voet", (0.0074, 0.0016, 0.0052), col, f_roest), Matrix.Translation(z0_ + zn * 0.0004 + dw * s * 0.0062) @ Matrix(((1, 0, 0, 0), (0, zn.y, dw.y, 0), (0, zn.z, dw.z, 0), (0, 0, 0, 1)))), 0.0004) for s in (1, -1)]
-    bijeen([zet(kit.lathe("boog", [(-0.0037, 0.0027), (-0.0037, 0.0043), (0.0037, 0.0043), (0.0037, 0.0027)], col, f_roest, 32, closed=True), kader(zp, o1(zp.x + 0.003) - o1(zp.x - 0.003)))] + voeten +
-           gleufschroef(z0_ + zn * 0.0010 + dw * 0.0066, zn, 0.0018, 0.0012, col, f_zwaar, rng, ring=1.1) + gleufschroef(z0_ + zn * 0.0010 - dw * 0.0066, zn, 0.0018, 0.0012, col, f_grijs, rng, ring=1.1), "zadel_leiding_achter")
-    p = o1(0.3585).yz
-    eind = b2.binnen(p, (0.15, -1))
-    bijeen([zet(kit.lathe("oog", [(-0.0032, 0.0027), (-0.0032, 0.0045), (0.0032, 0.0045), (0.0032, 0.0027)], col, f_roest, 28, closed=True), Matrix.Translation((0.3585, *p))),
-            staaf("voet", p + Vector((0.0006, -0.0036)), eind + Vector((0.0001, -0.0008)), 0.0060, 0.3560, 0.3612, col, f_roest, 0.0004)], "beugel_leiding_achter")
-    m = Matrix.Translation(bp - bn * 0.0002) @ Matrix(((1, 0, 0, 0), (0, bn.y, bn.z, 0), (0, bn.z, -bn.y, 0), (0, 0, 0, 1)))
-    bijeen([kit.bevel(zet(kit.box("blok", (0.0092, 0.0074, 0.0094), col, f_roest), m), 0.0010, 3), prisma("kop", zeskant(0.0029), 0.0020, kader(bp + bn * 0.0034, bn, 10), col, f_zwaar, 0.0004),
-            prisma("moer", zeskant(0.0048), 0.0032, kader(bp + X1 * 0.0044, X1, 5), col, f_roest, 0.0004)], "wartelblok_leiding_buiten")
+    erbij(koppeling("busje_achter", o1, 0.4895, 0.4980, 0.0040, 0.0062, col, f_koper), koppeling("busje_buiten", o2, 0.4895, 0.4980, 0.0040, 0.0062, col, f_roest))
+    tel["leidingen"], tel["busjes op leidingen"] = 2, 2
 
     # ---------- kabelbussen ----------
-    p = Vector((0.464, 0.024, 0.016))
-    n_ = min(b3.rand, key=lambda q: (q[1] - Vector(p.yz)).length)
-    print(f"[report] bus C_eind: voet {1000 * (Vector(p.yz) - n_[1]).dot(n_[2]):.1f} mm boven de strip van band 3")
+    n_ = min(b3.rand, key=lambda q: (q[1] - Vector((0.0275, 0.0180))).length)
+    p = Vector((0.464, *(n_[1] + n_[2] * 0.0001)))
+    print(f"[report] bus C_eind: voet ({p.x:.4f}, {p.y:.4f}, {p.z:.4f}), richting (0, {n_[2].x:.3f}, {n_[2].y:.3f})")
     ric = Vector((0, n_[2].x, n_[2].y))
     erbij(bus("bus_C_eind", p, ric, 0.005, 0.008, 0.00462, col, f_messing, 0.0009))
     erbij(bus("bus_F", (0.362, 0.034, -0.014), (0.82, 0.49, -0.29), 0.004, 0.008, 0.0036, col, f_messing, 0.0007))
@@ -969,13 +935,13 @@ def build(ctx):
         erbij(las(f"las_bus_E_{h}", [punt(x0 + 0.0012 + 0.0011 * j, ru + 0.0001, h + 5.0) for j in range(6)], 0.0006, col, f_roest, False, 34 + h))
     tel["bussen"] = 9
 
-    # ---------- polskom: smal en donker, met een steel uit de dwarsplaat ----------
+    # ---------- polskom: zo dik als de pols toelaat, vult polsring A van de dwarsplaat tot de rand; de rand naar de hand is afgeschuind ----------
     k = I["polskom"]
     (x0, x1), ru = k["x"], k["r_uit"]
     px, rb = ctx.P["stations"]["pols"], 0.0125
     donker_ = kit.worn_metal("30_kom_roest_zwaar", base="#1d1713", rough=0.55, metallic=0.8, wear="#5a4a3c", wear_amount=0.35, grime=0.9, tint="#3a2012", tint_amount=0.5, scale=90.0, edge=0.0010, crevice=0.009)
-    prof = [(xd + 0.0036, 0), (xd + 0.0036, 0.0110), (x0 - 0.0012, 0.0110), (x0, ru - 0.0008), (x0 + 0.0008, ru), (x0 + 0.0040, ru), (x0 + 0.0045, ru - 0.0009), (x0 + 0.0057, ru - 0.0009), (x0 + 0.0062, ru),
-            (x1 - 0.0040, ru), (x1 - 0.0035, ru - 0.0012), (x1 - 0.0008, ru - 0.0012), (x1, ru - 0.0020)]
+    prof = [(xd + 0.0036, 0), (xd + 0.0036, ri + 0.0002), (x0 - 0.0004, ri + 0.0002), (x0 - 0.0004, ru - 0.0006), (x0 + 0.0004, ru), (x0 + 0.0034, ru), (x0 + 0.0039, ru - 0.0009),
+            (x0 + 0.0051, ru - 0.0009), (x0 + 0.0056, ru), (x1 - 0.0054, ru), (x1 - 0.0038, ru - 0.0011), (x1 - 0.0022, ru - 0.0023), (x1, ru - 0.0030)]
     prof = langs(prof, 0.0012)
     h0 = math.acos((px - x1) / rb)
     prof += [(px - rb * math.cos(h0 * (1 - i / 14)), rb * math.sin(h0 * (1 - i / 14))) for i in range(15)]
@@ -986,7 +952,7 @@ def build(ctx):
         if rr > ru - 0.0009:
             v.co.yz = v.co.yz * (1 - 0.0004 * max(0, noise.noise(v.co * 160)) / rr)
     erbij(ob)
-    erbij(las("las_kom", boog(xd + 0.0042, 0.0112, 0, 360, n=110), 0.0010, col, f_roest, True, 33))
+    erbij(las("las_kom", boog(x0 + 0.0003, ru + 0.0001, 0, 360, n=150), 0.0009, col, f_roest, True, 33))
 
     kit.adopt(objs)
     armkit.tag(objs, BOT)
