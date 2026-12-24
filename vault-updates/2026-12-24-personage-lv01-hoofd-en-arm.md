@@ -39,6 +39,11 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Het lichaam beweegt voor het eerst op Manny's skelet, in acht standen. De schil vervormt ongeveer zo goed als Manny's eigen mesh. Fout: de robotschouder scheurt open bij armen omhoog, de batterijen steken in de hurkzit in de dij, de knie verliest volume.
 > - Opus haalt de twee batterijen uit de schil en zet de batterij uit code los op de heup.
 
+> [!note] 24 dec 2026, late namiddag
+> - Het MetaHuman-hoofd is afgewerkt: het rechteroor is hersteld (68,4 mm, versie 1 heeft 68,5) en de rimpels staan als normal map op de UV's van MetaHuman. Blinde keuring ronde 9: twee keer "dezelfde man", 7 en 7,5. Beide juryleden wijzen de ogen aan (te open, irissen samen 5 mm te dicht). Het hoofd gaat nu terug door MetaHuman op de desktop voor de gezichtsrig, echte ogen en een rustblik met zware oogleden.
+> - De Tripo-arm staat in 36 starre delen. Elleboog, pols, onderarm en vingers scharnieren schoon; de schouder kruist bij arm vooruit en omhoog.
+> - Jonas zag beide armen en koos de arm uit code. De Tripo-arm is gepauzeerd en bewaard. Opus zet de bevestiging van de arm aan het lichaam lager.
+
 ## Beslissingen
 
 - **Hoofd: A en C proberen, ronde 4 bewaren** (Jonas, 23 dec 22:51): "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C". A is het Tripo-hoofd dat Opus aanpast, C het hoofd van ronde 4 door MetaHuman.
@@ -49,6 +54,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 - **Lichaam uit Tripo** (Jonas, 24 dec 11:30): "Zullen we voor de body anders niet dezelfde weg gaan als het hoofd? Behoud wat je hebt gemaakt tot nu toe maar start een Tripo en bewerk het daarna met Opus". Textures in 4K.
 - **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
 - **Robotarm: A, en B ook uitwerken** (Jonas, 24 dec 13:28): "A maar werk B ook uit". A is de Tripo-arm in starre delen, B de arm uit code.
+- **Robotarm: de arm uit code gaat verder** (Jonas, 24 dec 16:00, vervangt de keuze van 13:28): "nice work on the B (Opus) arm. Pauze work on the Tripo arm because i want to go furthe with the Opus code arm, the only thing is where its attached to the body with a plate, it sits too high up". De Tripo-arm is gepauzeerd en bewaard; de bevestiging aan het lichaam komt lager.
 - **Het haar beweegt mee** (Jonas, 24 dec 15:10): "ik zou ook graag het haar bewegend hebben bij beweging. minimaal maar wel iets". In het spel een paar plukken aan bladbotten met een veer, in de cutscenes strengen met een lichte simulatie.
 - **Lichtjes instelbaar** (Jonas, 24 dec 15:13): "de lichtjes van de arm en van de batterij moeten ook customizable zijn". Lamp en lichtstrepen krijgen een eigen materiaalvlak met een gloeimasker; kleur, sterkte en pulseren worden parameters, voor arm en batterij apart. Ze veranderen vanzelf (Jonas, 15:13: "veranderen vanzelf"): geen menu, de spelcode stuurt ze aan. Open: waarop ze reageren. Ook te verwerken in `Ontwerp` (robotmens, zichtbare progressie) en als nieuwe notitie bij Open vragen.
 - **Harde delen los en star** (Fable, 24 dec, na de bewegingsproef): robotarm, batterij, gespen en zakkleppen worden losse stukken aan één bot; huid en stof blijven één schil.
@@ -81,4 +87,5 @@ Voor de notitie `Techniek/Personage LV 01`:
 
 - Status personage LV 01: taak 2 (hoofd) gaat verder met versie 1 van het Tripo-hoofd door MetaHuman, zodra de desktop aan staat; taak 4 (robotarm) is na vijf rondes vastgezet op v6b (6 à 7 tegen 7,5 à 8), met de keuze voor een andere basis nog open bij Jonas; taak 5 (kleren) is gestart in de cloud.
 - Sinds de middag van 24 dec: hoofd en lichaam komen uit Tripo en worden door Opus bewerkt (keuze van Jonas). Het lichaam staat op Manny's rustpose; materiaaldelen, een rigproef en de robotarm lopen. De robotarm: Jonas koos de Tripo-arm in starre delen, met de arm uit code ernaast uitgewerkt. Eerste bewegingsproef gedaan; batterij en robotschouder worden losgemaakt.
+- Sinds 24 dec 16:00: de robotarm is de arm uit code (keuze van Jonas); de Tripo-arm is gepauzeerd. Het hoofd slaagde in ronde 9 (7 en 7,5) en gaat terug door MetaHuman voor de gezichtsrig.
 - Nog geen PR: de branch `claude/project-thread-h7cawh` loopt door.
