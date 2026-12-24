@@ -26,6 +26,37 @@ import referentiebord as bord
 
 ROMP_HALVE_BREEDTE = 0.26  # meter links en rechts van de middellijn die als "romp en benen" telt (vooraanzicht)
 DREMPEL = 40  # som van het kleurverschil (0 tot 765) waarboven een pixel bij de figuur hoort
+# Zonder beeldscherm (bpy als Python-module in de cloud) werkt Workbench niet: zet LV01_ENGINE=CYCLES.
+ENGINE = os.environ.get("LV01_ENGINE", "BLENDER_WORKBENCH")
+
+
+def zet_engine(scene, samples=1):
+    """Kiest de renderer voor maskers en panelen. Geeft terug wat nodig is om `herstel_engine` te laten werken."""
+    oud = {"samples": scene.cycles.samples if hasattr(scene, "cycles") else None, "wereld": scene.world}
+    if ENGINE == "CYCLES":
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = samples
+        scene.cycles.use_denoising = False
+        if samples > 1:  # een paneel met kleur heeft licht nodig: egaal grijs van alle kanten
+            wereld = bpy.data.worlds.new("SIL_wereld")
+            wereld.use_nodes = True
+            wereld.node_tree.nodes["Background"].inputs["Color"].default_value = (0.9, 0.9, 0.9, 1.0)
+            wereld.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
+            scene.world = wereld
+    else:
+        scene.render.engine = "BLENDER_WORKBENCH"
+    return oud
+
+
+def herstel_engine(scene, oud):
+    if oud["samples"] is not None:
+        scene.cycles.samples = oud["samples"]
+    if scene.world is not oud["wereld"]:
+        tijdelijk = scene.world
+        scene.world = oud["wereld"]
+        if tijdelijk is not None and tijdelijk.name.startswith("SIL_wereld"):
+            bpy.data.worlds.remove(tijdelijk)
 
 
 def _vlak(naam, hoogte):
@@ -112,7 +143,7 @@ def masker_model(naam, collectie, hoogte, werkpad):
     try:
         for obj in bpy.data.objects:
             obj.hide_render = obj.name not in doel
-        scene.render.engine = "BLENDER_WORKBENCH"
+        oud["cycles"] = zet_engine(scene, 1)
         scene.display.shading.light = "FLAT"
         scene.display.shading.color_type = "SINGLE"
         scene.display.shading.single_color = (1.0, 1.0, 1.0)
@@ -132,6 +163,8 @@ def masker_model(naam, collectie, hoogte, werkpad):
         for naam_obj, waarde in oud["verborgen"].items():
             if naam_obj in bpy.data.objects:
                 bpy.data.objects[naam_obj].hide_render = waarde
+        if "cycles" in oud:
+            herstel_engine(scene, oud["cycles"])
         scene.render.engine = oud["engine"]
         scene.camera = oud["camera"]
         scene.render.resolution_x = oud["x"]

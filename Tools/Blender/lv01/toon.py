@@ -43,7 +43,7 @@ def render(naam, collectie, werkpad, hoogte=bord.HOOGTE):
     try:
         for obj in bpy.data.objects:
             obj.hide_render = obj.name not in doel
-        scene.render.engine = "BLENDER_WORKBENCH"
+        oud["cycles"] = silhouet.zet_engine(scene, 24)
         weergave.light = "STUDIO"
         weergave.color_type = "MATERIAL"
         scene.view_settings.view_transform = "Standard"
@@ -63,6 +63,8 @@ def render(naam, collectie, werkpad, hoogte=bord.HOOGTE):
         for naam_obj, waarde in oud["verborgen"].items():
             if naam_obj in bpy.data.objects:
                 bpy.data.objects[naam_obj].hide_render = waarde
+        if "cycles" in oud:
+            silhouet.herstel_engine(scene, oud["cycles"])
         scene.render.engine = oud["engine"]
         scene.camera = oud["camera"]
         scene.render.resolution_x = oud["x"]
@@ -106,7 +108,9 @@ def paneel(naam, collectie, pad, armature=None, hoogte=bord.HOOGTE):
     rgba = render(naam, collectie, stam + "_render.png", hoogte)
     alfa = rgba[:, :, 3:4]
     # Workbench geeft de kleuren donker terug; voor het oog lichter gemaakt. De meting gebruikt alleen de maskers.
-    helder = np.power(np.clip(rgba[:, :, :3], 0.0, 1.0), 1.0 / 2.2)
+    helder = np.clip(rgba[:, :, :3], 0.0, 1.0)
+    if silhouet.ENGINE != "CYCLES":
+        helder = np.power(helder, 1.0 / 2.2)
     model = helder * alfa + np.array(ACHTERGROND, dtype=np.float32) * (1.0 - alfa)
     ref_met_skelet = ref.copy()
     if armature is not None:
