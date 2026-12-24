@@ -33,6 +33,12 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - De arm uit code staat op Manny. Op het Tripo-lichaam ligt de arm van Tripo dichter bij de referentie; de keuze ligt bij Jonas.
 > - Drie Opus-agents lopen: het lichaam in materiaaldelen verdelen, een proef op het skelet met zeven vechtstanden, en de Tripo-arm in starre delen knippen.
 
+> [!note] 24 dec 2026, namiddag
+> - Jonas koos voor de robotarm: "A maar werk B ook uit". De Tripo-arm gaat verder en wordt in starre delen geknipt; de arm uit code is herbouwd op het lichaam (v7).
+> - Elke driehoek van het lichaam heeft een label voor zijn materiaal: huid, hemd, borststuk, bretellen, riem, broek, laarzen, batterijen, metaal.
+> - Het lichaam beweegt voor het eerst op Manny's skelet, in acht standen. De schil vervormt ongeveer zo goed als Manny's eigen mesh. Fout: de robotschouder scheurt open bij armen omhoog, de batterijen steken in de hurkzit in de dij, de knie verliest volume.
+> - Opus haalt de twee batterijen uit de schil en zet de batterij uit code los op de heup.
+
 ## Beslissingen
 
 - **Hoofd: A en C proberen, ronde 4 bewaren** (Jonas, 23 dec 22:51): "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C". A is het Tripo-hoofd dat Opus aanpast, C het hoofd van ronde 4 door MetaHuman.
@@ -42,7 +48,8 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 - **Hoofd: optie A** (Jonas, 24 dec 11:27): het Tripo-hoofd dat Opus bewerkt gaat verder.
 - **Lichaam uit Tripo** (Jonas, 24 dec 11:30): "Zullen we voor de body anders niet dezelfde weg gaan als het hoofd? Behoud wat je hebt gemaakt tot nu toe maar start een Tripo en bewerk het daarna met Opus". Textures in 4K.
 - **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
-- **Open bij Jonas** (24 dec): welke robotarm op het lichaam komt. Aanbevolen is de Tripo-arm, in starre delen geknipt.
+- **Robotarm: A, en B ook uitwerken** (Jonas, 24 dec 13:28): "A maar werk B ook uit". A is de Tripo-arm in starre delen, B de arm uit code.
+- **Harde delen los en star** (Fable, 24 dec, na de bewegingsproef): robotarm, batterij, gespen en zakkleppen worden losse stukken aan één bot; huid en stof blijven één schil.
 
 ## Techniek
 
@@ -64,8 +71,12 @@ Voor de notitie `Techniek/Personage LV 01`:
 - Blender in de cloud leest geen GLB met meshopt-compressie. Eerst uitpakken met gltf-transform (`dequantize`, beide extensies weg).
 - Tripo raadt de diepte uit een voor- en een achteraanzicht: de broekspijpen zijn 2 tot 4 cm te diep en de bovenrug is te vlak. Wat op beide beelden staat (de batterij), kan dubbel in het model komen.
 
+- Gewichten van Manny's eigen mesh overnemen per lichaamsdeel geeft een bruikbare eerste skinning op een gegenereerd lichaam met kleren. Plooien krijgen het gewicht van de stof erboven, anders rafelen ze.
+- Wat star hoort te zijn en met de stof versmolten is (batterij, zakklep, gesp), buigt mee als rubber. Dat zie je pas in een stand, niet in de rustpose.
+- De knie van een wijde broek verliest in de hurkzit meer volume dan een naakt been (20 tegen 7 procent): gemodelleerde plooien vouwen in elkaar. Voor de spelversie horen die plooien in de normal map.
+
 ## Hub
 
 - Status personage LV 01: taak 2 (hoofd) gaat verder met versie 1 van het Tripo-hoofd door MetaHuman, zodra de desktop aan staat; taak 4 (robotarm) is na vijf rondes vastgezet op v6b (6 à 7 tegen 7,5 à 8), met de keuze voor een andere basis nog open bij Jonas; taak 5 (kleren) is gestart in de cloud.
-- Sinds de middag van 24 dec: hoofd en lichaam komen uit Tripo en worden door Opus bewerkt (keuze van Jonas). Het lichaam staat op Manny's rustpose; materiaaldelen, een rigproef en de robotarm lopen. Open bij Jonas: welke robotarm.
+- Sinds de middag van 24 dec: hoofd en lichaam komen uit Tripo en worden door Opus bewerkt (keuze van Jonas). Het lichaam staat op Manny's rustpose; materiaaldelen, een rigproef en de robotarm lopen. De robotarm: Jonas koos de Tripo-arm in starre delen, met de arm uit code ernaast uitgewerkt. Eerste bewegingsproef gedaan; batterij en robotschouder worden losgemaakt.
 - Nog geen PR: de branch `claude/project-thread-h7cawh` loopt door.
