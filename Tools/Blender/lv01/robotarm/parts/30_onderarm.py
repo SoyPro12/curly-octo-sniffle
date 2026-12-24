@@ -1,4 +1,4 @@
-"""30_onderarm (v6b): tong en tonghals (v5), drie ongelijke buizen die naar de pols toelopen, een kromme stang, band 2 en band 3
+"""30_onderarm (v6b): tong en tonghals (v5), een gesmeed juk dat de tong met de drie buizen verbindt, drie ongelijke buizen die naar de pols toelopen, een kromme stang, band 2 en band 3
 (brede donkere strips die van de bundel staan, met weinig en grote bouten), een kleine herstelklem, twee koperen leidingen boven
 de pols, polsring A en een polskom die de pols vult.
 
@@ -659,16 +659,6 @@ def build(ctx):
         erbij(las(f"las_tong_{'achter' if s > 0 else 'voor'}", pad, 0.0018, col, f_roest, zaad=s, schub=0.0019))
     erbij(las("las_hals_buis", boog(hx[1] + 0.0004, 0.0106, 0, 360, n=150), 0.0017, col, f_roest, dicht=True, zaad=4))
 
-    # slangklem op buis 1, vlak onder de tong: houdt een oude scheur dicht (v5)
-    r = I["buis_1"]["r"]
-    prof = [(0.3185, r - 0.0004), (0.3185, r + 0.0009), (0.3192, r + 0.0011), (0.3250, r + 0.0011), (0.3257, r + 0.0009), (0.3257, r - 0.0004)]
-    band_ = kit.lathe("slangklem", prof, col, f_grijs, 72)
-    huis = kit.bevel(zet(kit.box("huis", (0.0068, 0.0036, 0.0085), col, f_grijs), Matrix.Translation((0.3221, r + 0.0019, 0.0))), 0.0005)
-    m = kader((0.3221, r + 0.0020, 0.0040), (0, 0, 1), 20)
-    wurm = zet(kit.lathe("wurm", [(0, 0), (0, 0.0017), (0.0022, 0.0017), (0.0022, 0)], col, f_zwaar, 18), m)
-    bijeen([band_, huis, wurm] + [prisma("sleuf", [(-0.0017, s * 0.0002), (0.0017, s * 0.0002), (0.0011, s * 0.0014), (-0.0011, s * 0.0014)][::s], 0.0029, m, col, f_zwaar, 0) for s in (1, -1)],
-           "slangklem")
-
     # ---------- v6: drie ongelijke buizen die toelopen (MATEN["buizen_onder"] van het grijze model) ----------
     B1 = [(0.3100, 0.0, 0.0, 0.0095), (0.4520, -0.0040, 0.0, 0.0095), (0.5160, -0.0065, 0.0, 0.0095)]
     B2 = [(0.3330, 0.0290, -0.0100, 0.0080), (0.4780, 0.0190, -0.0085, 0.0080), (0.5160, 0.0115, -0.0050, 0.0050)]
@@ -789,6 +779,51 @@ def build(ctx):
     bijeen([prisma("stop", zeskant(0.0066), 0.0034, kader(op2(0.3334), op2(0.34) - op2(0.3334), 9), col, f_messing, 0.0006),
             zet(kit.lathe("flens", [(0, 0), (0, 0.0089), (0.0022, 0.0089), (0.0022, 0)], col, f_zwaar, 40), kader(op2(0.3358), op2(0.34) - op2(0.3334)))], "stop_buis_2")
     bijeen([zet(kit.lathe("dop", [(0, 0), (0, 0.0052), (0.0012, 0.0068), (0.0040, 0.0068), (0.0040, 0)], col, f_roest, 32), kader(op3(0.3336), op3(0.34) - op3(0.3336)))], "dop_buis_3")
+
+    # ---------- gesmeed juk: verdeelt de last van de tong over de drie buizen en vult de hals onder de elleboog ----------
+    # Binnen 0.055 van de elleboog blijft alles tussen Z -0.0215 en 0.0215 (de vorkplaten); aan de voorkant geldt de buigkantregel.
+    f_smeed = smeed()
+    N, cy, verts, faces = 80, 0.0050, [], []
+    vorm = [(0.2925, 0.0178, 0.0193), (0.2940, 0.0194, 0.0204), (0.2990, 0.0197, 0.0205), (0.3050, 0.0195, 0.0205), (0.3100, 0.0193, 0.0204), (0.3116, 0.0179, 0.0192)]
+    dicht = [vorm[0]]
+    for q0, q1 in zip(vorm, vorm[1:]):
+        n = max(1, round((q1[0] - q0[0]) / 0.0012))
+        dicht += [tuple(q0[i] + (q1[i] - q0[i]) * j / n for i in range(3)) for j in range(1, n + 1)]
+    for x, ay, az in dicht:
+        for i in range(N):
+            ca, sa = math.cos(math.tau * i / N), math.sin(math.tau * i / N)
+            verts.append((x, cy + ay * math.copysign(abs(ca) ** 0.34, ca), az * math.copysign(abs(sa) ** 0.34, sa)))
+    for j in range(len(dicht) - 1):
+        faces += [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for i in range(N)]
+    faces += [tuple(range(N))[::-1], tuple((len(dicht) - 1) * N + i for i in range(N))]
+    erbij(deuk(kit.mesh("juk_blok", verts, faces, col, roest, smooth=True), 0.0007, (cy, 0.0), 0.010, 90, 0.0002, 5.0))
+
+    def wang(naam, poly, z0, z1, mat):
+        """Zware strip in het XY-vlak, van z0 tot z1; poly tegen de klok in."""
+        n = len(poly)
+        v = [(x, y, z0) for x, y in poly] + [(x, y, z1) for x, y in poly]
+        f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        return erbij(kit.bevel(kit.mesh(naam, v, f, col, mat), 0.0013, 3))
+    # buiten: naar het steunblok voor in band 2; binnen: idem, met een neus naar de kop van buis 3
+    wang("juk_wang_buiten", [(0.3020, -0.0140), (0.3110, -0.0140), (0.3452, -0.0185), (0.3452, -0.0030), (0.3110, 0.0010), (0.3020, 0.0010)], -0.0186, -0.0108, f_smeed)
+    wang("juk_wang_binnen", [(0.3020, -0.0140), (0.3110, -0.0140), (0.3460, -0.0185), (0.3460, -0.0040), (0.3370, -0.0025), (0.3370, 0.0140), (0.3320, 0.0140), (0.3110, 0.0125), (0.3020, 0.0125)], 0.0108, 0.0187, f_smeed)
+    erbij(prisma("juk_kopplaat_buis_3", [(-0.0025, 0.0140), (0.0145, 0.0140), (0.0145, 0.0300), (0.0110, 0.0335), (0.0010, 0.0335), (-0.0025, 0.0300)], 0.0042, Matrix.Translation((0.3329, 0, 0)), col, f_smeed, 0.0010))
+    # achter: een zware stomp in het verlengde van buis 2
+    s0, s1 = Vector((0.3070, 0.0168, -0.0096)), Vector((0.3342, 0.0290, -0.0100))
+    lg = (s1 - s0).length
+    prof = [(0, 0), (0, 0.0102), (0.0072, 0.0102), (0.0082, 0.0088), (lg - 0.0062, 0.0088), (lg - 0.0056, 0.0098), (lg - 0.0008, 0.0098), (lg, 0.0090), (lg, 0)]
+    erbij(zet(deuk(kit.lathe("juk_stomp_buis_2", langs(prof, 0.0012), col, roest, 56), 0.0004, rmin=0.0060, freq=90, putjes=0.0002, zaad=11), kader(s0, s1 - s0)))
+    erbij(las("las_juk_buiten", [(0.3118, y, -0.0187) for y in (-0.0134, -0.008, -0.003, 0.0004)], 0.0014, col, f_roest, zaad=81))
+    erbij(las("las_juk_voor", [(0.3118, -0.0142, z) for z in (-0.0180, -0.0146, -0.0114)], 0.0013, col, f_roest, zaad=82))
+    erbij(las("las_juk_binnen", [(0.3118, -0.0142, z) for z in (0.0114, 0.0146, 0.0180)], 0.0013, col, f_roest, zaad=83))
+    # grote bouten: twee op de buitenste wang (kop tot Z -0.0213), een op de binnenste, twee achter op het blok
+    lijst = []
+    for i, (q, n_, hoog) in enumerate((((0.3183, -0.0072, -0.0185), (0, 0, -1), 0.0020), ((0.3290, -0.0091, -0.0185), (0, 0, -1), 0.0020), ((0.3205, 0.0010, 0.0186), (0, 0, 1), 0.0018),
+                                       ((0.3020, 0.0243, 0.0095), (0, 1, 0), kh), ((0.3020, 0.0243, -0.0095), (0, 1, 0), kh))):
+        q, n_ = Vector(q), Vector(n_)
+        lijst += [zet(kit.lathe("ring", [(-0.0010, 0), (-0.0010, kr * 1.3), (0.0008, kr * 1.3), (0.0008, 0)], col, f_zwaar, 32), kader(q, n_)),
+                  prisma("kop", zeskant(kr), hoog, kader(q + n_ * 0.0008, n_, 10 + 37 * i), col, f_grijs, 0.0005)]
+    bijeen(lijst, "bouten_juk", 5)
 
     # ---------- band 3: kleiner, een oor buiten, drie grote bouten, scheef om Y ----------
     k = I["band_3"]
@@ -963,6 +998,8 @@ def build(ctx):
         print(f"[report] {n}: X {e['min'][0]:.4f} tot {e['max'][0]:.4f}, Y {e['min'][1]:.4f} tot {e['max'][1]:.4f}, Z {e['min'][2]:.4f} tot {e['max'][2]:.4f}")
     slecht = [p for _, p in kit._eval_points(objs) if math.hypot(p.x - ex, p.y) > 0.0363 and p.x > ex and -p.y > 0.52 * (p.x - ex) + 1e-5]
     vrij = min((0.52 * (p.x - ex) + p.y, tuple(p)) for _, p in kit._eval_points(objs) if p.x > bx0 - 0.001)
+    hals = min((0.52 * (p.x - ex) + p.y, tuple(p)) for _, p in kit._eval_points(objs) if ex < p.x < bx0 and math.hypot(p.x - ex, p.y) > 0.0363)
+    print(f"[report] buigkantregel hals: minstens {1000 * hals[0]:.1f} mm vrij, op X {hals[1][0]:.4f} Y {hals[1][1]:.4f}")
     zij = max(abs(p.z) for _, p in kit._eval_points(objs) if math.hypot(p.x - ex, p.y) < 0.055)
     print(f"[report] buigkantregel: {len(slecht)} punten erover; vanaf band 2 minstens {1000 * vrij[0]:.1f} mm vrij, op X {vrij[1][0]:.4f} Y {vrij[1][1]:.4f}; grootste |Z| binnen 0.055 van de elleboog: {zij:.4f}")
     for xq in (0.385, 0.420, 0.440, 0.495):            # lucht tussen de drie buizen

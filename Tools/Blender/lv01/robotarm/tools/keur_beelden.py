@@ -81,10 +81,12 @@ def huid(D):
         a, b = [x.strip() for x in ob["bones"].split(",")][:2]
         naar, terug = W.inverted() @ ob.matrix_world, ob.matrix_world.inverted() @ W
         x0 = armkit.oorsprong(b).x
+        # Een korte kabel zegt zelf tussen welke X ze buigt (flex_van, flex_tot); anders 6 cm aan elke kant van het gewricht.
+        v0, v1 = float(ob.get("flex_van", x0 - 0.06)), float(ob.get("flex_tot", x0 + 0.06))
         oud[ob.name] = [v.co.copy() for v in ob.data.vertices]
         for v in ob.data.vertices:
             q = naar @ v.co
-            t = min(max((q.x - x0 + 0.06) / 0.12, 0), 1)
+            t = min(max((q.x - v0) / (v1 - v0), 0), 1)
             t = t * t * (3 - 2 * t)
             v.co = terug @ (D[a] @ q).lerp(D[b] @ q, t)
         ob.data.update()
