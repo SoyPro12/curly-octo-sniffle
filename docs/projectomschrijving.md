@@ -28,6 +28,7 @@ Het belangrijkste personage-idee van de game. De speler start als een bijna voll
 - **Uiterlijk**: het personage bestaat uit modulaire onderdelen (armen, benen, torso, hoofd). Elke upgrade (weapon) vervangt een menselijk of kapot onderdeel door een robotonderdeel. Upgrades kunnen ook verbeteringen zijn aan een robotonderdeel.
 - **Beweging**: op lage levels mank, haperend en traag; op hoge levels strak, snel en mechanisch. Dit gebeurt door per niveau een andere animatieset te laden.
 - **Kracht**: nieuwe onderdelen geven nieuwe aanvallen, snellere combo's of sterkere takedowns.
+- **Lichtjes**: de lamp op de robotarm en de lichtjes op de batterij veranderen vanzelf van kleur, helderheid en ritme (Jonas, 24 dec 2026). De speler kiest ze niet in een menu. De spelcode stuurt ze aan, voor de arm en de batterij apart. Waarop ze reageren, is nog niet beslist; zie de open vragen.
 
 ### Voorstel voor de opbouw per level
 
@@ -388,6 +389,7 @@ Werkwijze sinds 15 dec 2026: features worden in rondes gebouwd met vaste rollen.
 - [x] Mag blind op counter drukken straffeloos blijven tot de combo-teller van fase 5 er is? Ja (Jonas, 23 dec 2026). Een van de straffen wordt dan dat de speler gegarandeerd geraakt wordt.
 - [x] Krijgt de basisvijand een eigen uiterlijk uit een pack? Voorlopig niet: hij blijft de rode mannequin (Jonas, 23 dec 2026).
 - [x] In welke fase komt de levensbalk van de speler? Waarschijnlijk komt er geen (Jonas, 23 dec 2026). De HUD blijft minimaal en dynamisch, en de speler kiest in de instellingen welke informatie hij ziet. Zie [HUD](#hud-ontwerpkeuze-23-dec-2026).
+- [ ] Waarop reageren de lichtjes van de robotarm en de batterij? Ze veranderen vanzelf (Jonas, 24 dec 2026); de aanleidingen zijn nog te kiezen. Mogelijkheden: per upgrade, bij weinig leven, tijdens een combo of bij een counter. Ze kunnen ook een antwoord zijn op de vraag hieronder.
 - [ ] Hoe leest de speler zonder levensbalk af hoe hij ervoor staat, en in welke fase komen de HUD en zijn instellingen? Nog te kiezen. Mogelijkheden: schade die je aan het robotlijf zelf ziet, een rand of kleur in beeld, geluid, of informatie die alleen kort verschijnt na een treffer.
 - [x] Lopen de gewone slagen van de combo via Motion Matched Interactions van GASP? Nee (Jonas, 18 dec 2026): alleen counters, takedowns en finishers; de gewone slagen blijven montages met Motion Warping.
 - [x] Stapt het personage over op UAF? Ja, maar nog niet nu (Jonas, 15 dec 2026). Wanneer precies, ligt nog niet vast; de tweede proef in fase 7 bereidt het voor (zie [`specs/uaf-proef.md`](specs/uaf-proef.md#beslissing)).

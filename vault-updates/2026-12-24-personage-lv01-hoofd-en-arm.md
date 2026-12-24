@@ -50,7 +50,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 - **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
 - **Robotarm: A, en B ook uitwerken** (Jonas, 24 dec 13:28): "A maar werk B ook uit". A is de Tripo-arm in starre delen, B de arm uit code.
 - **Het haar beweegt mee** (Jonas, 24 dec 15:10): "ik zou ook graag het haar bewegend hebben bij beweging. minimaal maar wel iets". In het spel een paar plukken aan bladbotten met een veer, in de cutscenes strengen met een lichte simulatie.
-- **Lichtjes instelbaar** (Jonas, 24 dec 15:13): "de lichtjes van de arm en van de batterij moeten ook customizable zijn". Lamp en lichtstrepen krijgen een eigen materiaalvlak met een gloeimasker; kleur, sterkte en pulseren worden parameters, voor arm en batterij apart. Open: of de speler dit in een menu kiest.
+- **Lichtjes instelbaar** (Jonas, 24 dec 15:13): "de lichtjes van de arm en van de batterij moeten ook customizable zijn". Lamp en lichtstrepen krijgen een eigen materiaalvlak met een gloeimasker; kleur, sterkte en pulseren worden parameters, voor arm en batterij apart. Ze veranderen vanzelf (Jonas, 15:13: "veranderen vanzelf"): geen menu, de spelcode stuurt ze aan. Open: waarop ze reageren. Ook te verwerken in `Ontwerp` (robotmens, zichtbare progressie) en als nieuwe notitie bij Open vragen.
 - **Harde delen los en star** (Fable, 24 dec, na de bewegingsproef): robotarm, batterij, gespen en zakkleppen worden losse stukken aan één bot; huid en stof blijven één schil.
 
 ## Techniek
