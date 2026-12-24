@@ -1401,50 +1401,38 @@
     },
     {
      "id": "klem_0",
-     "vorm": "smalle klemband om de bundel, scheef",
+     "vorm": "tweedelige klem om de bundel, scheef",
      "x": [
-      0.1,
-      0.112
+      0.099,
+      0.113
      ],
      "middelpunt_yz": [
-      0.0,
-      0.0
+      0.007,
+      0.0005
      ],
      "r": [
-      0.0255,
-      0.03
+      0.028,
+      0.0325
      ],
      "scheef": {
-      "graden": 6,
+      "graden": 8,
       "om": "een as evenwijdig aan Z door (0.106, 0, 0)",
-      "richting": "de voorkant (-Y) zakt 3 mm naar de elleboog, de achterkant komt 3 mm omhoog"
+      "richting": "de voorkant (-Y) zakt 4.5 mm naar de elleboog, de achterkant komt omhoog"
      },
-     "zadels": "drie kleine blokjes tussen de band en de buizen A, B en C, zodat de band de bundel echt vasthoudt (0.7 tot 3 mm lucht zonder zadel)",
-     "oor": {
-      "hoek": 60,
-      "tot_r": 0.04,
-      "opbouw": "twee oren van 0.004 dik met een spleet van 0.002 ertussen",
-      "bout": {
-       "count": 1,
-       "r": 0.002,
-       "kop_r": 0.0035,
-       "kop_hoog": 0.003
-      }
-     },
+     "opbouw": "twee halve schalen van gebogen plaat, 14 mm breed, met aan elke naad twee flenzen (0.004 dik, tot r 0.041 van het klemmidden) die met een bout en een moer op elkaar getrokken zijn; de naden op hoek 80 en 200 om het klemmidden (achter en buiten, niet voor). De spleet tussen de flenzen is ongelijk: 0.002 bij de ene naad, 0.004 bij de andere. Aan de voorkant is de band om de twee dunne stangen heen geklopt: twee bulten (binnenmaat r 0.0045 om elke stang, de band daar tot r 0.037 van het klemmidden), want de stangen liggen op r 0.032 van het klemmidden, precies in de wand.",
+     "zadels": "drie kleine blokjes tussen de band en de buizen A, B en C (0.9 tot 3.5 mm lucht zonder zadel)",
      "klinknagels": {
-      "count": 4,
+      "count": 3,
       "hoeken": [
        20,
-       110,
-       215,
+       150,
        320
       ],
       "kop_r": 0.002,
       "kop_hoog": 0.0015
      },
-     "bus_A_eind": "zie het item bus_A_eind: op [0.106, 0.0, -0.030], wijst naar -Z",
-     "note": "v5: een ander soort klem dan klem 1 en klem 3, groter omdat de bundel dikker is, en zichtbaar scheef. Punten op Y 0 (de bus van kabel A) blijven op hun plaats. Voorste punt bij de bulten ongeveer Y -0.031 op a = 0.166: toegestaan 0.086.",
-     "opbouw": "twee halve schalen van gebogen plaat, 14 mm breed, met aan elke naad twee flenzen (0.004 dik, tot r 0.041 van het klemmidden) die met een bout en een moer op elkaar getrokken zijn; de naden op hoek 80 en 200 om het klemmidden (achter en buiten, niet voor). De spleet tussen de flenzen is ongelijk: 0.002 bij de ene naad, 0.004 bij de andere. Aan de voorkant is de band om de twee dunne stangen heen geklopt: twee bulten (binnenmaat r 0.0045 om elke stang, de band daar tot r 0.037 van het klemmidden), want de stangen liggen op r 0.032 van het klemmidden, precies in de wand."
+     "bus_A_eind": "zie het item bus_A_eind: op [0.106, 0.0, -0.0312], wijst naar -Z",
+     "note": "v5: een ander soort klem dan klem 1 en klem 3, groter omdat de bundel dikker is, en zichtbaar scheef. Punten op Y 0 (de bus van kabel A) blijven op hun plaats. Voorste punt bij de bulten ongeveer Y -0.031 op a = 0.166: toegestaan 0.086."
     },
     {
      "id": "klem_1",
@@ -1842,10 +1830,10 @@
     },
     {
      "id": "klem_3",
-     "vorm": "smalle klemband om de bundel, scheef",
+     "vorm": "slangklem met wormschroef, scheef",
      "x": [
-      0.415,
-      0.427
+      0.4165,
+      0.4255
      ],
      "middelpunt_yz": [
       0.0,
@@ -1853,37 +1841,23 @@
      ],
      "r": [
       0.0265,
-      0.0305
+      0.0283
      ],
      "scheef": {
-      "graden": 5,
+      "graden": 9,
       "om": "een as evenwijdig aan Z door (0.421, 0, 0)",
-      "richting": "de voorkant (-Y) komt 2.7 mm naar de elleboog, de achterkant zakt naar de pols (andersom dan klem 0)"
+      "richting": "de voorkant (-Y) komt 4.4 mm naar de elleboog, de achterkant zakt naar de pols (andersom dan klem 0)"
      },
-     "oor": {
-      "hoek": 90,
-      "tot_y": 0.04,
-      "opbouw": "twee oren van 0.004 dik met een spleet van 0.002",
-      "bout": {
-       "count": 1,
-       "r": 0.002,
-       "kop_r": 0.0035,
-       "kop_hoog": 0.003
-      }
-     },
-     "klinknagels": {
-      "count": 3,
-      "hoeken": [
-       20,
-       160,
-       200
-      ],
-      "kop_r": 0.002,
-      "kop_hoog": 0.0015,
-      "regel": "geen op de voorkant (240 tot 300)"
+     "band": "dun bandstaal, 9 mm breed en 1.8 mm dik, met een rij dwarse sleufjes (0.0012 breed, om de 0.003) over een kwart van de omtrek naast het slot",
+     "slot": {
+      "hoek": 65,
+      "huis": "blokje 0.013 langs de omtrek, 0.010 breed, 0.007 hoog boven de band",
+      "schroef": "wormschroef langs de omtrek, zeskantkop r 0.0035 met een sleuf, steekt 0.005 uit het huis",
+      "staart": "het vrije eind van de band steekt 0.014 voorbij het huis en staat 0.003 van de band af"
      },
      "bruggetjes": "drie, van de band naar de dunne stangen",
-     "note": "v4, nieuw: een band van gebogen plaat, 12 mm breed, halverwege de onderarm. De zijstangen liggen tegen de binnenkant (as r 0.0210 + 0.0055 = 0.0265)."
+     "regel": "niets op de voorkant (hoek 240 tot 300) behalve de band zelf",
+     "note": "v5: een slangklem in plaats van de geklonken band van v4: een derde soort klem op de arm, dunner en duidelijk scheef. De zijstangen liggen tegen de binnenkant (as r 0.0210 + 0.0055 = 0.0265). Geen oor, geen klinknagels."
     },
     {
      "id": "polsklem_A",
