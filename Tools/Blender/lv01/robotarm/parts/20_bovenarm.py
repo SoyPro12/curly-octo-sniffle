@@ -650,9 +650,10 @@ def lamp(b, it, staal, zwaar):
 
 
 def gloei(m, midden, r):
-    """Gloeiende lens: een hete gele kern iets uit het midden, dieporanje aan de vuile rand. De kern krijgt 90 procent van
-    de sterkte van parts.json en de rand 15 procent: een lampje achter vuil glas, geen egale oranje knop. (Tot de
-    tweede keuring was de kern 60 procent van 2.5: naast de sheet las de lens dan als doffe zalmroze verf.)"""
+    """Gloeiende lens: een amberkleurige kern iets uit het midden, dieporanje aan de vuile rand. De kern krijgt 45 procent
+    van de sterkte van parts.json en de rand 20. Alles samen (gloed plus wat de lens van de lampen terugkaatst) moet
+    onder ongeveer 0.6 blijven: daarboven maakt AgX oranje bleek, bij 1.0 al zalmroze en bij 2.7 bijna wit (gemeten
+    met een proefvlak, 24 dec). Daarom is het glas zelf bijna zwart."""
     tree = m.node_tree
     if any(n.name == "20_gloei" for n in tree.nodes):
         return
@@ -669,13 +670,13 @@ def gloei(m, midden, r):
     K.new(rek.outputs["Vector"], dist.inputs[0])
     mr = N.new("ShaderNodeMapRange")
     mr.interpolation_type = "SMOOTHSTEP"
-    for k, v in (("From Min", 0.0), ("From Max", r * 0.9), ("To Min", sterk * 0.9), ("To Max", sterk * 0.15)):
+    for k, v in (("From Min", 0.0), ("From Max", r * 0.9), ("To Min", sterk * 0.45), ("To Max", sterk * 0.2)):
         next(i for i in mr.inputs if i.name == k and i.enabled).default_value = v
     K.new(dist.outputs["Value"], mr.inputs["Value"])
     K.new(next(o for o in mr.outputs if o.enabled), bs.inputs["Emission Strength"])
     kl = N.new("ShaderNodeValToRGB")
-    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.10, (1.0, 0.62, 0.03, 1)
-    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.95, (1.0, 0.34, 0.012, 1)
+    kl.color_ramp.elements[0].position, kl.color_ramp.elements[0].color = 0.10, (1.0, 0.40, 0.0, 1)
+    kl.color_ramp.elements[1].position, kl.color_ramp.elements[1].color = 0.95, (1.0, 0.30, 0.0, 1)
     schaal = N.new("ShaderNodeMath")
     schaal.operation = "DIVIDE"
     schaal.inputs[1].default_value = r
@@ -684,7 +685,12 @@ def gloei(m, midden, r):
     K.new(kl.outputs["Color"], bs.inputs["Emission Color"])
     for lk in list(bs.inputs["Base Color"].links):      # het oppervlak zelf donkerder: glas voor een lampje, geen verf
         K.remove(lk)
-    bs.inputs["Base Color"].default_value = (0.30, 0.075, 0.008, 1)
+    bs.inputs["Base Color"].default_value = (0.06, 0.015, 0.002, 1)
+    # dof, vuil glas: een glanzende lens spiegelde de lampen van de studio en las daardoor als een bleke roze knop
+    for naam, waarde in (("Roughness", 0.62), ("Specular IOR Level", 0.15)):
+        for lk in list(bs.inputs[naam].links):
+            K.remove(lk)
+        bs.inputs[naam].default_value = waarde
 
 
 # ---------------------------------------------------------------- de bundel: buis A, B en C en twee dunne stangen

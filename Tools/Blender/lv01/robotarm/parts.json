@@ -830,7 +830,7 @@
    "wear_amount": 0.2,
    "grime": 0.6,
    "emission": "#ff8a1e",
-   "emission_strength": 3.0
+   "emission_strength": 1.0
   }
  },
  "views": {

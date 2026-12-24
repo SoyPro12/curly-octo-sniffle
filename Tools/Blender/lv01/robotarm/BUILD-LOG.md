@@ -88,3 +88,23 @@ De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen vo
 - De regel van de schouder is herschreven: de kooi overlapt nu in straal met flens, kom en tophaak van de romp en blijft er alleen door de hoek van weg (geschat 15 mm na 60 graden zwaaien). `pose_check` moet dat na de bouw bevestigen.
 - Opdrachten voor de tweede ronde in `briefs/v4_*.md` (die van de eerste ronde in `briefs/v3/`). Vier Opus-bouwers: bovenarm, onderarm, hand, en kabels met afwerking. Een verse inspecteur rekent v4 na (`review/parts-check-v4.md`).
 - `tools/naar_manny.py` proefgedraaid op v3: `[check] naar Manny: 180 objecten, waarvan 6 kabels over een gewricht; 0 zonder bot overgeslagen`. Het script werkt; de overdracht zelf wacht op v4.
+
+## 24 dec, 01:00: v4 gebouwd, controles op het geheel (lead)
+
+- Vier Opus-bouwers bouwden `20_bovenarm`, `30_onderarm`, `40_hand` en `50_kabels` met `70_afwerking` volgens `briefs/v4_*.md`. De keuring van het maatbestand (`review/parts-check-v4.md`) is vooraf verwerkt.
+- Controles op het geheel (`logs/v4_geheel.log`, delen 06, 10, 20, 30, 40, 50, 70):
+  - `[check] sections 5; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`
+  - `[bot] 232 objecten, 0 fouten`
+  - `[pose] rasters: 0 cellen met botten door elkaar` en `[pose] totaal: 0 botparen door elkaar in 0 standen`
+  - `[check] pols: schoon tot minstens 61.0 graden kantelen in elke richting en bij elke rol; krapst op 37 mm tussen las_kegel_klem en 40_duimsteun; doel 55 PASS`
+- `pose_check` draait het pols- en het schouderraster nu standaard mee (`RASTERS=0` slaat ze over).
+- De bundel van de bovenarm las in het eerste beeld als één buis: B en C stonden achter de dikke buis A. Assen en stralen in `parts.json` aangepast (lucht A tot B 4,6 mm, A tot C 5,5, B tot C 13,3) en de bovenarm opnieuw gebouwd. Daarna opnieuw schoon (`logs/v5_keur.log`).
+- Afwijkingen van `parts.json` die de bouwer van de bovenarm meldde en die blijven staan: de dwarsband ligt op 37 tot 50 graden van de plaatas in plaats van 36, de gaten in de kraag zijn niet uitgeboord, het tandwiel hangt aan een beugel op hoek 156.
+
+## 24 dec, 03:35: blinde keuring ronde 2, en het lampje (lead)
+
+- Bladen ronde 2 lokaal in `review/blind/ronde2/` (staande en liggende beelden apart gezet, zodat geen beeld meer 200 px breed is). Twee nieuwe juryleden.
+- **Niet geslaagd, wel dichterbij.** Beide "een stap verschil": onze 6,5 en 6, de sheet 7,5 en 8, vakman de sheet met 65 en 70 procent zekerheid (ronde 1: 5 tegen 8, 85 en 93 procent). Bouw en detail scoren nu gelijk met of boven de sheet; silhouet, materialen en karakter blijven achter. Rapporten: `review/keuring-ronde2-jury1.md`, `-jury2.md`, `-uitslag.md`.
+- Drie gedeelde punten: een rechte stapel van bijna gelijke ringen op één as, met een bovenarm die dunner is dan de onderarm; één roest over alles; een hand als een hark zonder handrug.
+- Het lampje bleef bleek roze, wat de sterkte ook was. Oorzaak gemeten met een proefvlak: AgX maakt fel oranje bleek. `(1, 0.40, 0)` geeft bij sterkte 0.45 amber, bij 1.0 zalmroze en bij 2.7 bijna wit. De lens gloeit nu op 0.45 in de kern en 0.2 aan de rand, het glas zelf is bijna zwart, en `materials.lamp_oranje.emission_strength` staat op 1.0. De gloed op de plaat ernaast komt in de keuringsbeelden van een lichtje van 0,03 W voor de lens, dat de lens zelf overslaat (`gloed()` in `tools/keur_beelden.py`).
+- `HANG` in `keur_beelden.py` buigt de elleboog nu 18 graden in plaats van 12.

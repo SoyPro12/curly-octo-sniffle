@@ -86,7 +86,7 @@ def camera(scene, naam, focus, van, op, span, bx, by, rol=0.0):
     scene.render.resolution_x, scene.render.resolution_y = bx, by
 
 
-HANG = stand(12, 12, {"index": (14, 24, 16), "middle": (22, 32, 20), "ring": (30, 40, 26)}, (4, 6, 6))
+HANG = stand(18, 12, {"index": (14, 24, 16), "middle": (22, 32, 20), "ring": (30, 40, 26)}, (4, 6, 6))
 HANDKIJK = tuple(float(x) for x in os.environ.get("HANDKIJK", "0.12,-0.60,0.75").split(","))
 HANDROL = float(os.environ.get("HANDROL", "18"))
 # naam: (stand, doel, camera vanuit, boven in beeld, beeldhoogte in m, verhouding breed:hoog, rol)
@@ -165,6 +165,25 @@ def romp_donker():
         nt.links.new(n.outputs["Color"], b)
 
 
+def gloed(scene):
+    """Het lampje schijnt zwak op de plaat en de strips ernaast: een klein oranje lichtje 12 mm voor de lens. De lens
+    zelf krijgt dat licht niet (light linking): van zo dichtbij wordt ze anders wit, en AgX maakt daar zalmroze van.
+    In het spel doet de gloed van het materiaal (bloom) of een lichtje aan upperarm_r hetzelfde."""
+    lamp = next(i for i in kit.P["parts"]["20_bovenarm"]["items"] if i["id"] == "lampplaat")
+    d = Vector(lamp["richting"]).normalized()
+    L = bpy.data.lights.new("keur_gloed", "POINT")
+    L.energy, L.color, L.shadow_soft_size = float(os.environ.get("GLOED", "0.03")), (1.0, 0.36, 0.03), 0.004
+    ob = bpy.data.objects.new("keur_gloed", L)
+    scene.collection.objects.link(ob)
+    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(d * 0.0895)
+    wel = bpy.data.collections.new("keur_gloed_ontvangers")
+    for o in scene.objects:
+        if o.type == "MESH" and not any(sl.material and "lamp_oranje" in sl.material.name for sl in o.material_slots):
+            wel.objects.link(o)
+    ob.light_linking.receiver_collection = wel
+    return ob
+
+
 def masker(scene, naam, uit):
     """masker_<naam>.png: alfa 1 waar metaal van de arm in beeld is. De romp, de lamp, rubber en leer worden een gat.
     tools/sheet_meting.py meet daarbinnen."""
@@ -205,6 +224,7 @@ def main():
     scene.view_settings.exposure = float(os.environ.get("BELICHTING", BELICHTING))
     wereld(scene)
     romp_donker()
+    gloed(scene)
     for o in [o for o in bpy.data.objects if o.name.startswith("preview_") and o.type == "LIGHT"]:
         bpy.data.objects.remove(o)
     lang = int(os.environ.get("RES", "1280"))
