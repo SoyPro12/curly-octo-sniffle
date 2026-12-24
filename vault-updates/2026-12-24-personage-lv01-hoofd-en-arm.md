@@ -26,11 +26,23 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - De robotarm is herbouwd vanuit de omtrek van de sheet (v6) en haalde 7 tegen 8 en 7 tegen 7,5. Een herstelronde (v6b) gaf 6 tegen 8 en 7 tegen 7,5. De arm is vastgezet op v6b; alle controles zijn schoon.
 > - De kleren zijn gestart: vier Opus-bouwers in de cloud maken de broek met de riem, de laarzen, het onderhemd met het borststuk en de bretellen, en de batterij met de sigaret.
 
+> [!note] 24 dec 2026, middag
+> - Jonas koos het Tripo-hoofd (optie A). Versie 1 ging door MetaHuman: 97 procent van het gezicht binnen 1 mm, het rechteroor te klein, alle rimpels weg. Opus herstelt het oor en bakt de rimpels als normal map.
+> - Jonas vroeg het lichaam langs dezelfde weg: een Tripo-generatie die Opus bewerkt. De generatie (4K, 4,95 miljoen driehoeken) staat op ware grootte op Manny's rustpose, met hoofd en robotarm losgeknipt.
+> - De vier bouwers van de kleren uit code zijn klaar. Batterij, slang en sigaret liggen dicht bij de referentie; broek, laarzen en hemd met borststuk zijn eerste versies en blijven bewaard als alternatief.
+> - De arm uit code staat op Manny. Op het Tripo-lichaam ligt de arm van Tripo dichter bij de referentie; de keuze ligt bij Jonas.
+> - Drie Opus-agents lopen: het lichaam in materiaaldelen verdelen, een proef op het skelet met zeven vechtstanden, en de Tripo-arm in starre delen knippen.
+
 ## Beslissingen
 
 - **Hoofd: A en C proberen, ronde 4 bewaren** (Jonas, 23 dec 22:51): "Laat ons A eens proberen maar hou zeker het hoofd bij dat je nu al gemaakt hebt. Probeer ook eens C". A is het Tripo-hoofd dat Opus aanpast, C het hoofd van ronde 4 door MetaHuman.
 - **Open bij Jonas** (voorgelegd op 24 dec): welk hoofd verdergaat naar ogen, huid en gezichtsrig. Aanbevolen is A.
 - **Robotarm vastgezet op v6b** (coördinator, 24 dec, voorlopig): Jonas was weg en de keuze is terug te draaien. Open bij Jonas: de arm zo laten, een Tripo-arm als basis proberen (raming 80 credits) of nog een ronde op de vorm.
+
+- **Hoofd: optie A** (Jonas, 24 dec 11:27): het Tripo-hoofd dat Opus bewerkt gaat verder.
+- **Lichaam uit Tripo** (Jonas, 24 dec 11:30): "Zullen we voor de body anders niet dezelfde weg gaan als het hoofd? Behoud wat je hebt gemaakt tot nu toe maar start een Tripo en bewerk het daarna met Opus". Textures in 4K.
+- **Eén batterij** (Fable, 24 dec): Tripo gaf twee kastjes op de rechterheup, de referentie heeft er één. Ze worden vervangen door de batterij uit code.
+- **Open bij Jonas** (24 dec): welke robotarm op het lichaam komt. Aanbevolen is de Tripo-arm, in starre delen geknipt.
 
 ## Techniek
 
@@ -47,7 +59,13 @@ Voor de notitie `Techniek/Personage LV 01`:
 - De meetscripts renderen ook zonder beeldscherm, met Cycles op de processor (`LV01_ENGINE=CYCLES`). Zo kunnen de kleren in de cloud gebouwd worden terwijl de desktop uit staat.
 - Onder AgX verbleekt een felle, verzadigde kleur. Een gloeiend lampje hou je onder een sterkte van ongeveer 0,6; de gloed op de omgeving komt van een apart lichtje.
 
+- Een generatie van de hele figuur is één versmolten buitenschil: kleren, huid, riem en batterij lopen in elkaar over en onder de kleren zit niets. Voor materialen en starre delen is een label per driehoek nodig; knippen kan later.
+- Een vloeiende vervorming die huid en stof naar Manny's rustpose brengt, vervormt ook metaal. Harde delen vertrekken van de onvervormde vorm en krijgen een starre verplaatsing per bot.
+- Blender in de cloud leest geen GLB met meshopt-compressie. Eerst uitpakken met gltf-transform (`dequantize`, beide extensies weg).
+- Tripo raadt de diepte uit een voor- en een achteraanzicht: de broekspijpen zijn 2 tot 4 cm te diep en de bovenrug is te vlak. Wat op beide beelden staat (de batterij), kan dubbel in het model komen.
+
 ## Hub
 
 - Status personage LV 01: taak 2 (hoofd) gaat verder met versie 1 van het Tripo-hoofd door MetaHuman, zodra de desktop aan staat; taak 4 (robotarm) is na vijf rondes vastgezet op v6b (6 à 7 tegen 7,5 à 8), met de keuze voor een andere basis nog open bij Jonas; taak 5 (kleren) is gestart in de cloud.
+- Sinds de middag van 24 dec: hoofd en lichaam komen uit Tripo en worden door Opus bewerkt (keuze van Jonas). Het lichaam staat op Manny's rustpose; materiaaldelen, een rigproef en de robotarm lopen. Open bij Jonas: welke robotarm.
 - Nog geen PR: de branch `claude/project-thread-h7cawh` loopt door.
