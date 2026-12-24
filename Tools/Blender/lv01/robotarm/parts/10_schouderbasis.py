@@ -1,4 +1,4 @@
-"""v7: wat aan de romp vastzit (bot clavicle_r), gebouwd op de schouder van het Tripo-lichaam.
+"""v7b: wat aan de romp vastzit (bot clavicle_r), gebouwd op de schouder van het Tripo-lichaam.
 
 Het lichaam blijft overal minstens 84 mm van het schoudergewricht. Daarom zijn er drie schillen om hetzelfde middelpunt:
   naaf        binnen r 56,5: een stapel schijven op de as c, met tandkransen; het gewricht zelf
@@ -7,7 +7,8 @@ Het lichaam blijft overal minstens 84 mm van het schoudergewricht. Daarom zijn e
 Bollen om één punt raken elkaar bij geen enkele draaiing; alleen de nek (r 16) en het basisraam van de kooi tellen nog.
 
 De grondplaat neemt haar vorm van refs/romp_tripo.json: stralen langs c geven een hoogteveld, het gat wordt dichtgerekend,
-en de plaat ligt daar 3 mm boven. Het hoogteveld staat in ondergrond.json, zodat het deel ook zonder lichaam bouwt.
+en de plaat ligt daar 3 mm boven. v7b: de lap volgt de rand van het gat en blijft binnen het armsgat van het hemd (LAP), zodat er niets
+meer over de schoudertop naar de hals loopt. Het hoogteveld staat in ondergrond.json, zodat het deel ook zonder lichaam bouwt.
 """
 import json
 import math
@@ -22,14 +23,21 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOT = "clavicle_r"
 C, OP, VOOR = armkit._basis_c()
 STAP = 0.008
-MU, MV = 0.021, -0.004                           # midden van het gat: voor, omhoog
-XHS = [Matrix.Rotation(math.radians(t), 3, Vector((0, math.sin(math.radians(f)), math.cos(math.radians(f))))) @ Vector((1, 0, 0))
-       for t, f in ((30, 270), (60, 210), (60, 330), (45, 240), (45, 300))]      # de armas hangend en zwaaiend langs het lijf
+MU, MV = 0.0, -0.012                             # midden van het gat: voor, omhoog
+# omtrek van de lap in mm (voor, omhoog), met de klok mee vanaf de top. Boven raakt hij de armsboord van het hemd, opzij en onder
+# valt hij 5 mm over de rand van het gat; daarbuiten blijft de huid vrij. Afgelezen op een beeld van het lichaam langs c.
+LAP = [(-20, 66), (-6, 64), (4, 60), (14, 55), (26, 47), (38, 36), (49, 26), (56, 13), (60, 0), (62, -16), (62, -34), (60, -50), (58, -64), (52, -75), (38, -82), (24, -90),
+       (8, -95), (-10, -92), (-28, -87), (-44, -80), (-56, -70), (-62, -54), (-66, -38), (-64, -20), (-62, -2), (-60, 16), (-58, 34), (-54, 47), (-44, 56), (-32, 62)]
 NU, NV, U0, V0 = 32, 60, -0.120, -0.350          # raster: u = voor, v = omhoog
 
 
 def P(d, u, v):
     return C * d + VOOR * u + OP * v
+
+
+def _zacht(t):
+    t = min(max(t, 0), 1)
+    return t * t * (3 - 2 * t)
 
 
 def ondergrond():
@@ -76,18 +84,21 @@ def build(ctx):
 
     HOOGST = 0.0090
 
-    def op_lijf(u, v, los=0.004, ruimte=True):
-        d = hoogte(u, v) - HOOGST                  # eerst de plek van de bovenste laag; elke laag eronder ligt daarna even ver dieper
+    def hoogste(u, v):                             # het verst uitstekende punt binnen 6 mm: voor platen over de resten aan de rand van het gat
+        return min(hoogte(u + a, v + b) for a in (-0.006, 0, 0.006) for b in (-0.006, 0, 0.006))
+
+    def op_lijf(u, v, los=0.004, ruimte=True, veld=None):
+        hoogte_ = veld or hoogte
+        # v7b: onder in de oksel komt de kooi bij 60 graden zwaaien tot op 6 mm van het lichaam: daar ligt alles 2 mm lager. Aan de
+        # achterrand, waar het hoogteveld onder de huid duikt, juist 2 mm hoger.
+        diep = _zacht((-0.045 - v) / 0.025)
+        los += -0.0022 * diep + 0.0020 * (1 - diep) * _zacht((-0.046 - u) / 0.010)
+        d = hoogte_(u, v) - HOOGST                  # eerst de plek van de bovenste laag; elke laag eronder ligt daarna even ver dieper
         e = 0.006
-        n = (P(hoogte(u + e, v) - hoogte(u - e, v), 2 * e, 0).cross(P(hoogte(u, v + e) - hoogte(u, v - e), 0, 2 * e))).normalized()
+        n = (P(hoogte_(u + e, v) - hoogte_(u - e, v), 2 * e, 0).cross(P(hoogte_(u, v + e) - hoogte_(u, v - e), 0, 2 * e))).normalized()
         if n.dot(C) > 0:
             n = -n
         p = P(d, u, v)
-        for _ in range(30):                        # ruimte voor het basisraam als de arm hangt (30 graden naar de romp) of licht zwaait
-            if ruimte and p.dot(C) < 0.118 and any(0.045 < p.dot(x) < 0.22 and (p - x * p.dot(x)).length < 0.0640 for x in XHS):
-                p = p + C * 0.0015
-            else:
-                break
         for _ in range(12):
             if ruimte and v < 0.02 and p.length < 0.0930:
                 p = p + C * 0.0010
@@ -98,18 +109,15 @@ def build(ctx):
     b = s.Bak(ctx, "10_")
 
     # --- grondplaat: leren lap onder, plaatijzer erop ---
-    # het gat meet 125 bij 155 mm (gemeten op het lichaam); de lap valt er 6 tot 10 mm overheen en blijft binnen de armsboord
-    def vorm(k, n=72):
-        uit = []
-        for i in range(n):
-            h = math.tau * i / n
-            w = 1 + 0.030 * math.sin(3 * h + 0.6) + 0.018 * math.sin(7 * h)
-            uit.append((MU + math.cos(h) * 0.0720 * k * w, MV + math.sin(h) * 0.0930 * k * w))
-        return uit
-    b.bij("leren_lap", BOT, s.schaal("lap", vorm(1.0), [], lambda u, v: op_lijf(u, v, 0.0035), 0.0022, "leer_oud", 0.008, 0.0008, 0.0010))
+    lijn_lap = s.gladde_lijn([(u / 1000, v / 1000, 0) for u, v in LAP], 5, True)
+
+    def vorm(k, n=None):
+        q = lijn_lap if n is None else [lijn_lap[int(i * len(lijn_lap) / n)] for i in range(n)]
+        return [(MU + (p.x - MU) * k + 0.0007 * math.sin(i * 1.3), MV + (p.y - MV) * k + 0.0007 * math.cos(i * 1.9)) for i, p in enumerate(q)]
+    b.bij("leren_lap", BOT, s.schaal("lap", vorm(1.0), [], lambda u, v: op_lijf(u, v, 0.0052 + 0.0018 * math.exp(-((u + 0.020) / 0.012) ** 2 - ((v + 0.083) / 0.007) ** 2)), 0.0022, "leer_oud", 0.008, 0.0008, 0.0010))
     vlak = vorm(0.86)
     # het plaatijzer in drie banen die over elkaar liggen, met een kier en ongelijke randen
-    for k, (h0, h1, los, mat) in enumerate(((-35, 100, 0.0062, "roest_staal"), (95, 205, 0.0075, "roest_zwaar"), (200, 330, 0.0062, "roest_staal"))):
+    for k, (h0, h1, los, mat) in enumerate(((-35, 100, 0.0074, "roest_staal"), (95, 205, 0.0086, "roest_zwaar"), (200, 330, 0.0074, "roest_staal"))):
         n = 22
         buiten = []
         for i in range(n + 1):
@@ -120,7 +128,7 @@ def build(ctx):
         rand_ = [q for i, q in enumerate(buiten) if i == 0 or (V2(q) - V2(buiten[i - 1])).length > 1e-4] + binnen
         gaten = []
         if k == 2:
-            gaten = [s.rondje(0.010, -0.066, 0.0042), s.rondje(0.025, -0.066, 0.0042), s.rondje(0.040, -0.060, 0.0042)]
+            gaten = [s.rondje(-0.024, -0.066, 0.0042), s.rondje(-0.010, -0.069, 0.0042), s.rondje(0.004, -0.070, 0.0042)]
         b.bij(f"grondplaat_{k + 1}", BOT, s.schaal("gp", rand_, gaten, lambda u, v, los=los: op_lijf(u, v, los), 0.0022, mat, 0.008, 0.0007, 0.0009))
         for i in range(1, n, 3):
             u, v = buiten[i]
@@ -130,8 +138,17 @@ def build(ctx):
     # rijgnagels in het leer
     for i, (u, v) in enumerate(vorm(0.955, 40)):
         if i % 11 != 7:
-            p, nn = op_lijf(u, v, 0.0052)
+            p, nn = op_lijf(u, v, 0.0070)
             b.bij("leer_nagels", BOT, s.bout("l", p, nn, 0.0022, "messing_dof", "bol", False))
+
+    # v7b: geen uitwijkruimte meer voor het basisraam: gemeten in 14 standen blijft de arm overal minstens 6 mm boven het lichaam, en wat
+    # daarvoor naar binnen geduwd werd, liet de rand van het gat open. tools/lichaam_check.py en pose_check.py bewaken het.
+    # wangplaten voor en achter: klemmen de lap op de rand van het armsgat, waar de kraagbeugels hun kracht kwijt moeten
+    for nm, u0, v0, ru, rv in (("voor", 0.0555, 0.0025, 0.0105, 0.0180), ("achter", -0.0630, -0.0010, 0.0115, 0.0170)):
+        b.bij("wangplaten", BOT, s.schaal("wp", s.rondje(u0, v0, ru, 36, rv), [], lambda u, v: op_lijf(u, v, 0.0082, True, hoogste), 0.0028, "roest_staal" if nm == "voor" else "roest_zwaar", 0.005, 0.0008, 0.0006))
+        for x, y in ((0.0, 0.72), (0.0, -0.72)):
+            p, nn = op_lijf(u0 + x * ru, v0 + y * rv, 0.0108, True, hoogste)
+            b.bij("grondplaat_nagels", BOT, s.bout("w", p, nn, 0.0032, "roest_zwaar", "bol", False))
 
     # --- kraagring: brede smeedijzeren ring om c, vlak voor de grondplaat ---
     C2 = (C + Vector((-0.17, 0, 0))).normalized()           # weg van de armas, zodat het basisraam er bij 60 graden zwaaien langs kan
@@ -150,11 +167,9 @@ def build(ctx):
         p = ring(h, 0.0682, 0.0530)
         b.bij("kraagring_bouten", BOT, s.bout("kb", p + p.normalized() * 0.005, p, 0.0044 if i % 3 else 0.0052, "roest_zwaar", "zes" if i % 4 else "plat"))
     # beugels van de ring naar de grondplaat
-    for i, h in enumerate((38, 76, 108, 246, 282, 318)):
-        t = math.radians(h)
-        r2 = 0.070 if 60 < h < 120 else 0.062
-        u, v = math.sin(t) * r2 + 0.004, math.cos(t) * r2 - 0.004
-        p2, n2 = op_lijf(u, v, 0.0086)
+    for i, (h, u, v) in enumerate(((44, 0.032, 0.026), (78, 0.0570, 0.003), (112, 0.049, -0.038), (250, -0.053, -0.030), (280, -0.0625, 0.000), (304, -0.050, 0.019))):
+        wang = abs(u) > 0.055
+        p2, n2 = op_lijf(u, v, 0.0122 if wang else 0.0098, True, hoogste if wang else None)
         p0 = ring(h, 0.0625, 0.0610)
         p1 = p0.lerp(p2, 0.55) + p0.normalized() * -0.003
         b.bij("kraagbeugels", BOT, s.lat("bg", [p0, p1, p2, p2 + (p2 - p1).normalized() * 0.010], [p0.normalized() * -1, n2, n2, n2], 0.011 + 0.002 * (i % 2), 0.0034, "roest_zwaar" if i % 3 else "roest_staal", 5))
@@ -225,7 +240,12 @@ def build(ctx):
     for k, (zij, a0, a1, br) in enumerate(((0.027, -50, 5, 0.014), (-0.024, -48, 3, 0.013))):
         n = 9
         pts = [dak(a0 + (a1 - a0) * i / n, zij * (1.25 - 0.4 * i / n)) for i in range(n + 1)]
-        b.bij(f"dakbeugel_{k + 1}", BOT, s.lat("db", pts, [p.normalized() for p in pts], br, 0.0048, "roest_staal", 3, 0.0005))
+        # v7b: de beugel loopt door tot op de grondplaat en staat daar op een voet met een bout
+        fu, fv = ((0.027, 0.041), (-0.030, 0.049))[k]
+        f1, fn = op_lijf(fu, fv, 0.0102)
+        f0, _ = op_lijf(fu, fv - 0.011, 0.0102)
+        b.bij(f"dakbeugel_{k + 1}", BOT, s.lat("db", [f0, f1] + pts, [fn, (fn + pts[0].normalized()).normalized()] + [p.normalized() for p in pts], br, 0.0048, "roest_staal", 3, 0.0005))
+        b.bij("dak_bouten", BOT, s.bout("d", f0.lerp(f1, 0.35) + fn * 0.0046, fn, 0.0040, "roest_zwaar", "zes"))
         for i in (1, 5, 9):
             p = pts[i]
             b.bij("dak_bouten", BOT, s.bout("d", p + p.normalized() * 0.0046, p, 0.0042, "roest_zwaar", "zes" if i != 5 else "bol"))
@@ -246,8 +266,13 @@ def build(ctx):
              ([(-46, -0.036), (-26, -0.044), (-8, -0.036), (-1, -0.022)], 0.0056, "roest_staal"),
              ([(-47, 0.012), (-34, 0.016), (-24, 0.004), (-23, -0.014), (-32, -0.024), (-46, -0.020)], 0.0048, "roest_zwaar"),
              ([(-16, -0.010), (-6, -0.018), (1, -0.008), (2, 0.006), (-4, 0.016)], 0.0042, "messing_dof")]
+    VOETEN = ([(0, (0.041, 0.021))], [(0, (-0.047, 0.038))], [(0, (0.010, 0.046)), (1, (-0.011, 0.051))], [])
     for i, (w, dikte, mat) in enumerate(knoop):
         pts = [dak(a, z, r + 0.0022 * (j % 2)) for j, (a, z) in enumerate(w)]
+        for kant, (fu, fv) in VOETEN[i]:                     # v7b: elke leiding die naar de romp loopt, eindigt in een flens op de grondplaat
+            q, qn = op_lijf(fu, fv, 0.0095)
+            pts = [q, q + qn * 0.010] + pts if kant == 0 else pts + [q + qn * 0.010, q]
+            b.bij("dakleiding_flenzen", BOT, s.draai("df", [(-0.003, 0), (-0.003, dikte * 2.0), (0.0018, dikte * 2.0), (0.0026, dikte * 1.6), (0.0075, dikte * 1.45), (0.0085, dikte * 1.2), (0.0085, 0)], q, qn, mat, 24))
         lang = sum((q - p).length for p, q in zip(pts, pts[1:]))
         prof = [(0, dikte)]
         for f in (0.12, 0.45, 0.80):
@@ -260,7 +285,9 @@ def build(ctx):
     baan = [Vector(q) for q in ((-0.145, 0.020, 1.350), (-0.1430, 0.012, 1.320), (-0.140, 0.005, 1.290), (-0.143, 0.001, 1.260), (-0.139, 0.0005, 1.230), (-0.133, 0.001, 1.200),
                                 (-0.131, -0.001, 1.170), (-0.137, -0.004, 1.140), (-0.146, -0.002, 1.110), (-0.152, -0.002, 1.088))]
     pts = [W @ q for q in baan]
-    pts[0] = op_lijf(0.006, -0.100, 0.003)[0]
+    # v7b: de slang komt voor onder de lap uit, naast de flankstrook, waar de hangende arm de meeste ruimte laat
+    pts[:3] = [op_lijf(u, v, h)[0] for u, v, h in ((0.0400, -0.082, 0.0070), (0.0420, -0.098, 0.0100), (0.0450, -0.122, 0.0095), (0.0430, -0.138, 0.0095), (0.0330, -0.157, 0.0100))]
+    b.bij("slangklemmen", BOT, s.draai("sm", [(-0.004, 0), (-0.004, 0.0081), (0.0050, 0.0081), (0.0060, 0.0074), (0.0060, 0)], pts[0].lerp(pts[1], 0.25), pts[1] - pts[0], "roest_zwaar", 24))
     lang = sum((q - p).length for p, q in zip(pts, pts[1:]))
     prof, q, i = [(0, 0.0072)], 0.014, 0
     while q < lang - 0.004:                                  # ribbels van 3 mm
@@ -268,18 +295,23 @@ def build(ctx):
         q += 0.0034
     b.bij("batterijslang", BOT, s.buis("bs", pts, prof, "rubber_oud", 16, 10, 0.0, 0.004))
     lijn = s.gladde_lijn(pts, 10)
-    for f in (0.16, 0.45, 0.80):
+    for f in (0.27, 0.52, 0.82):
         i = int(len(lijn) * f)
         t = lijn[i + 1] - lijn[i]
-        b.bij("slangklemmen", BOT, s.draai("sk", [(-0.006, 0.0066), (-0.006, 0.0086), (0.006, 0.0086), (0.006, 0.0066)], lijn[i], t, "roest_zwaar", 24, True, 0.0002))
+        b.bij("slangklemmen", BOT, s.draai("sk", [(-0.006, 0.0066), (-0.006, 0.0082), (0.006, 0.0082), (0.006, 0.0066)], lijn[i], t, "roest_zwaar", 24, True, 0.0002))
     # herstelstrook van leer over de naad in de flank, met krammen
-    lap = s.gladde_lijn([(0.012, -0.078), (0.010, -0.110), (0.006, -0.150), (0.006, -0.190), (0.004, -0.245), (0.001, -0.300), (0.002, -0.338)], 6)
-    omtrek = [(p.x + (0.020 - 0.006 * i / len(lap) + 0.034 * max(0, 1 - i / 16)) + 0.0015 * math.sin(i * 1.9), p.y) for i, p in enumerate([Vector((*q, 0)) if len(q) == 2 else q for q in lap])]
-    omtrek += [(p.x - (0.019 - 0.005 * i / len(lap) + 0.018 * max(0, 1 - i / 14)) + 0.0015 * math.sin(i * 2.7), p.y) for i, p in reversed(list(enumerate(lap)))]
-    b.bij("flankstrook", BOT, s.schaal("fs", omtrek, [], lambda u, v: op_lijf(u, v, 0.0030, v > -0.150), 0.0018, "leer_oud", 0.008, 0.0006, 0.0008))
+    lap = s.gladde_lijn([(0.010, -0.074), (0.010, -0.110), (0.006, -0.150), (0.006, -0.190), (0.004, -0.245), (0.001, -0.300), (0.002, -0.338)], 6)
+    omtrek = [(p.x + (0.020 - 0.006 * i / len(lap) + 0.004 * max(0, 1 - i / 10)) + 0.0015 * math.sin(i * 1.9), p.y) for i, p in enumerate([Vector((*q, 0)) if len(q) == 2 else q for q in lap])]
+    omtrek += [(p.x - (0.019 - 0.005 * i / len(lap) + 0.022 * max(0, 1 - i / 14) ** 0.7) + 0.0015 * math.sin(i * 2.7), p.y) for i, p in reversed(list(enumerate(lap)))]
+    def strook(u, v):                              # achter de naad vlak op het lijf (daar scheert de hangende arm langs), ervoor hoger, over de rand van de naad
+        laag = 0.0026 * _zacht((v + 0.150) / 0.020) + 0.0038 * math.exp(-((u + 0.002) / 0.010) ** 2 - ((v + 0.118) / 0.010) ** 2)
+        return op_lijf(u, v, 0.0054 - laag * _zacht((0.018 - u) / 0.008), v > -0.150)
+    b.bij("flankstrook", BOT, s.schaal("fs", omtrek, [], strook, 0.0014, "leer_oud", 0.008, 0.0006, 0.0008))
+    # voering onder de strook: de strook duikt bij v -0.118 onder de rand van de naad, en zonder voering kijk je daar in het lichaam
+    b.bij("flankstrook", BOT, s.schaal("fv", s.rechthoek(-0.020, -0.152, 0.024, -0.094, 0.006), [], lambda u, v: op_lijf(u, v, -0.0045, v > -0.150), 0.0010, "leer_oud", 0.006, 0, 0.0004))
     for i, p in enumerate(lap[1:-1:2]):
         for z in (-1, 1):
-            pp, nn = op_lijf(p.x + z * 0.0125, p.y, 0.0040, p.y > -0.150)
+            pp, nn = op_lijf(p.x + z * 0.0125 - (0.018 * max(0, 1 - i / 9) if z < 0 else 0), p.y, 0.0044 if z < 0 else 0.0062, p.y > -0.150)
             b.bij("flank_nagels", BOT, s.bout("fn", pp, nn, 0.0022, "messing_dof", "bol", False))
     for nm, p, d, r_ in BUSSEN:
         p, d = Vector(p), Vector(d).normalized()

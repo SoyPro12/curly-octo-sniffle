@@ -43,6 +43,7 @@ Te verwerken in de vault (map Game) door de eerstvolgende sessie op de laptop. V
 > - Het MetaHuman-hoofd is afgewerkt: het rechteroor is hersteld (68,4 mm, versie 1 heeft 68,5) en de rimpels staan als normal map op de UV's van MetaHuman. Blinde keuring ronde 9: twee keer "dezelfde man", 7 en 7,5. Beide juryleden wijzen de ogen aan (te open, irissen samen 5 mm te dicht). Het hoofd gaat nu terug door MetaHuman op de desktop voor de gezichtsrig, echte ogen en een rustblik met zware oogleden.
 > - De Tripo-arm staat in 36 starre delen. Elleboog, pols, onderarm en vingers scharnieren schoon; de schouder kruist bij arm vooruit en omhoog.
 > - Jonas zag beide armen en koos de arm uit code. De Tripo-arm is gepauzeerd en bewaard. Opus zet de bevestiging van de arm aan het lichaam lager.
+> - De bevestiging van de arm uit code zit lager (v7b): het schild over de schoudertop is weg, hemdband, bretel en huid zijn weer te zien. Alle controles zijn schoon.
 > - De twee Tripo-batterijen zijn uit het lichaam; heup en hemd zijn dicht en de batterij uit code hangt los aan het bekken. In de hurkzit steekt de dij 53 mm in de kast: daar komt een hulpbot voor.
 > - Het afgewerkte hoofd past terug in MetaHuman tot op 0,001 mm. De rig van Epic vraagt een aanmelding en stuurt de vorm naar Epic: die keuze ligt bij Jonas. Een lokale proefrig toont knipperen, mond open, fronsen en een rustblik. De ogen staan te dicht bij elkaar en kijken naar buiten; Opus zet dat recht.
 

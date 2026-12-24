@@ -6,7 +6,7 @@
  "axis": "X",
  "origin_height": 0.6,
  "tolerance": 0.002,
- "version": "v7 (24 dec 2026): gebouwd op het Tripo-lichaam en naast arm A en de referentie gelegd. v6b staat in review/parts-v6b.json, het verhaal in BUILD-LOG.md. Nieuw: drie schillen om het schoudergewricht (naaf binnen r 0.0565, kooi r 0.058 tot 0.080 op upperarm_r, vast werk buiten r 0.0835 op clavicle_r), een grondplaat die het gat in het lichaam dekt, drie bijna gelijke buizen in boven- en onderarm, gegoten banden met opstaande randen, een hand met middenhand en gaffelgewrichten, en materialen die op `Standard` naast het lichaam zijn afgestemd. Band 3 is vervallen (de losse referentiebeelden hebben hem niet). De maten hieronder zijn die van de code in parts/; elk deel leest de botten uit kaders.json.",
+ "version": "v7b (24 dec 2026): de bevestiging aan het lichaam ligt lager en blijft binnen het armsgat van het hemd (deel 10). v7 staat in review/parts-v7.json. De rest is v7: gebouwd op het Tripo-lichaam en naast arm A en de referentie gelegd. v6b staat in review/parts-v6b.json, het verhaal in BUILD-LOG.md. Nieuw: drie schillen om het schoudergewricht (naaf binnen r 0.0565, kooi r 0.058 tot 0.080 op upperarm_r, vast werk buiten r 0.0835 op clavicle_r), een grondplaat die het gat in het lichaam dekt, drie bijna gelijke buizen in boven- en onderarm, gegoten banden met opstaande randen, een hand met middenhand en gaffelgewrichten, en materialen die op `Standard` naast het lichaam zijn afgestemd. Band 3 is vervallen (de losse referentiebeelden hebben hem niet). De maten hieronder zijn die van de code in parts/; elk deel leest de botten uit kaders.json.",
  "conventions": {
   "root_space": "De BOUWRUIMTE: Manny's rustpose met alleen de elleboog gestrekt, gezien vanuit de bovenarm. Oorsprong = middelpunt van het schoudergewricht (bot upperarm_r). +X loopt langs de arm naar de hand. Z is de scharnieras van de elleboog. -Y is de voorkant (de buigkant van de elleboog), +Y de achterkant (strekkant). -Z is de buitenkant (weg van het lichaam), +Z de binnenkant (naar de romp).",
   "angles": "kit.polar(a, r, deg): hoek 0 wijst naar +Z (binnen, naar de romp), 90 naar +Y (achter), 180 naar -Z (buiten), 270 naar -Y (voor).",
@@ -939,7 +939,7 @@
  },
  "parts": {
   "10_schouderbasis": {
-   "what": "Wat aan de romp vastzit (clavicle_r): leren lap en grondplaat over het gat in het lichaam, kraagring met beugels, de naaf van het gewricht met haar binnenkooi, het dak met de haak en leidingen, de slang naar de batterij en de lap over de naad in de flank.",
+   "what": "Wat aan de romp vastzit (clavicle_r): leren lap en grondplaat over het gat in het lichaam, kraagring met beugels, wangplaten op de rand van het armsgat, de naaf van het gewricht met haar binnenkooi, het dak met de haak en leidingen, de slang naar de batterij en de lap over de naad in de flank.",
    "bone": "clavicle_r",
    "envelope": {
     "min": [
@@ -1002,20 +1002,26 @@
     },
     {
      "id": "kraagbeugels",
-     "vorm": "strips van de kraagring naar de grondplaat",
+     "vorm": "strips van de kraagring naar de grondplaat en de wangplaten",
      "count": 6
     },
     {
      "id": "leren_lap",
-     "vorm": "leer op het lichaam, ovaal om het gat, volgt het hoogteveld van ondergrond.json",
+     "vorm": "leer op het lichaam, volgt de rand van het gat (LAP in 10_schouderbasis.py) en blijft binnen de armsboord van het hemd",
      "midden_voor_omhoog": [
-      0.021,
-      -0.004
+      0.0,
+      -0.012
      ],
-     "halve_assen": [
-      0.072,
-      0.093
-     ],
+     "reikt_voor_omhoog": {
+      "voor": [
+       -0.066,
+       0.062
+      ],
+      "omhoog": [
+       -0.095,
+       0.066
+      ]
+     },
      "nagels": 36
     },
     {
@@ -1025,8 +1031,14 @@
      "dik": 0.0022
     },
     {
+     "id": "wangplaten",
+     "vorm": "ovale plaat voor en achter op de rand van het armsgat, met twee nagels",
+     "count": 2,
+     "dik": 0.0028
+    },
+    {
      "id": "dakbeugel",
-     "vorm": "twee beugels over de kooi, r 0.0842 om het gewricht, met een dwarsstrip",
+     "vorm": "twee beugels over de kooi, r 0.0842 om het gewricht, met een dwarsstrip; elke beugel loopt door tot een voet op de grondplaat",
      "count": 2
     },
     {
@@ -1038,14 +1050,14 @@
     },
     {
      "id": "dakleiding",
-     "vorm": "leidingen en bochten rond de haak",
+     "vorm": "leidingen en bochten rond de haak; wat naar de romp loopt, eindigt in een flens op de grondplaat (dakleiding_flenzen, 4)",
      "count": 4
     },
     {
      "id": "batterijslang",
      "vorm": "ribbelslang over de flank naar de riem",
      "r": 0.007,
-     "note": "Volgt de slang van het lichaam. Hangt star aan clavicle_r; de rig moet hem aan de ribbenkast hangen."
+     "note": "Komt voor onder de lap uit, naast de flankstrook, en volgt lager de slang van het lichaam. Hangt star aan clavicle_r; de rig moet hem aan de ribbenkast hangen."
     },
     {
      "id": "flankstrook",

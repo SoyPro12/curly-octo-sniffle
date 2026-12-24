@@ -184,3 +184,25 @@ De tijden bij de ingangen van 23:10 tot 23:45 hierboven zijn geschat en lopen vo
 - `naar_manny.py` buigt kabels over een gewricht nu mee in de rustpose en schrijft vertexgroepen.
 - Nog anders dan de referentie: tussen kooi en grondplaat is van voren de naaf te zien, waar de referentie dicht is; de lap ligt over het hemd; de elleboog is van opzij smal; de hand is korter omdat Manny's botten vastliggen; er blijft een donkere holte in de oksel.
 - Open voor de rig: batterijslang en flankstrook hangen star aan `clavicle_r` en horen aan de ribbenkast. Kabels over een gewricht zijn niet op botsing getest. UE-import, skinning en het bakken van textures zijn niet geprobeerd.
+
+## 24 dec, 16:30: v7b, de bevestiging lager
+
+- Aanleiding: Jonas koos arm B en vond één ding fout: de plaat waarmee de arm aan het lichaam vastzit, zit te hoog. In v7 liep de lap als een schild over de schoudertop tot tegen de hals. v7 staat in `review/parts-v7.json` en in git. Alleen `parts/10_schouderbasis.py` en `parts.json` zijn gewijzigd; de arm zelf en het gewricht staan waar ze stonden.
+- Gemeten van voren, in mm. De referentie heeft een andere schouder, dus de verschillen tellen, niet de absolute plaatsen:
+  - top van het metaal aan de romp tegenover de bovenhoek van het armsgat: referentie 8 eronder, v7 24 erboven, v7b 2 eronder
+  - hoe ver de bevestiging voorbij die hoek naar de hals loopt: referentie 5, v7 66, v7b 9
+  - bovenrand van de lap: z 1542 in v7, 1516 in v7b; de voet van de haak ligt op 1519 en is niet verplaatst
+- De lap volgt nu de rand van het gat (`LAP`, afgelezen op een beeld langs c) en blijft binnen de armsboord. Hemdband, bretel en de huid voor en achter in de oksel zijn weer te zien. Een los stuk huid was niet nodig: ook bovenaan ligt de lap over het gat.
+- Twee kleine wangplaten zitten over de resten van de Tripo-arm die voor en achter op het lichaam staan.
+- Het dak steunt op de romp: elke dakbeugel loopt door tot een voet op de grondplaat, en de leidingen eindigen daar in een flens.
+- De batterijslang komt nu voor onder de lap uit, zoals op de referentie. De flankstrook ligt op het lijf in plaats van erin; in v7 zag je daar het gat.
+- De uitwijkruimte voor het basisraam (`XHS`) is weg: ze duwde de lap het lichaam in. Een eerste versie botste daardoor bij hangende arm en in 10 cellen van het schouderraster. Opgelost met een lagere lap in de oksel en een andere baan voor de slang; aan de controles is niets veranderd.
+- Controles op de laatste versie:
+  - `[check] sections 6; outside envelope 0; overlaps between unattached sections 0; open attachments 0; floating objects 0`
+  - `[bot] 169 objecten, 0 fouten`
+  - `[pose] totaal: 0 botparen door elkaar in 0 standen`
+  - pols schoon tot 56,1 graden (doel 55)
+  - `[check] arm tegen lichaam: 0 van de 8 standen niet schoon`; omhoog tot 70, vooruit 140, achteruit 90, gelijk aan v7
+- Krap: onder in de oksel blijft bij 60 graden zwaaien maar enkele millimeters tussen kooi en lap. De bouw verschilt per keer een fractie van een millimeter (dat was in v7 ook zo), dus draai `pose_check` opnieuw na elke wijziging hier.
+- Nog anders dan de referentie: de rand van metaal zit onderaan verder naar beneden, omdat het gat tot daar loopt; tussen kraagring en kooi zie je nog de naaf; voor op het armsgat steekt een donker stukje van de Tripo-arm achter de wangplaat uit, en dat hoort bij het lichaam.
+- Alles in deel 10 hangt aan `clavicle_r`, ook de flankstrook en de slang. Die twee horen in de rig aan de ribbenkast.
