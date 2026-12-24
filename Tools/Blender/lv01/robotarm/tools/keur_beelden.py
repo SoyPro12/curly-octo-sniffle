@@ -3,7 +3,8 @@
   python tools/bl.py --log logs/keur.log --extra tools/keur_beelden.py -- --parts 06,10,20,30,40,50,70 --views none
 
 Schrijft naar previews/keur/<naam>.png: schouder, hand, arm_zij en arm_voor, elk in de verhouding van de uitsnede uit
-de sheet in views/. Ernaast komt masker_<naam>.png voor tools/sheet_meting.py (MASKER=0 slaat het over). De arm hangt zoals op de sheet: de elleboog licht gebogen, de vingers ontspannen gekromd. De stand,
+de sheet in views/. Ernaast komt masker_<naam>.png voor tools/sheet_meting.py (MASKER=0 slaat het over). De arm hangt zoals
+op de sheet: iets naar voren, de elleboog 25 graden gebogen, de hand open (v6: stand en camera's uit review/silhouet-v6.md). De stand,
 de camera, de lampen (LAMPEN, vast aan de camera) en de achtergrond verschillen van een gewone preview; de materialen zijn
 die van de bouw.
 BEELDEN="hand,schouder" beperkt de run; RES=1280 zet de langste zijde; SAMPLES=64; UIT=previews/keur kiest de map;
@@ -42,6 +43,11 @@ def stand(elleboog, pols, k, duim):
     return p
 
 
+def stand3(s):
+    """s = {bot: (z, y, x)}: graden om Z, dan Y, dan X van de segmentruimte. Zo is de stand van de sheet gemeten (review/silhouet-v6.md)."""
+    return {b: rot("Z", z) @ rot("Y", y) @ rot("X", x) for b, (z, y, x) in s.items()}
+
+
 def delta(pose):
     D = {}
     for b in ORDE:
@@ -51,17 +57,37 @@ def delta(pose):
 
 
 def zet(D):
-    """Zet elk star object in de stand; kabels over een gewricht volgen het eerste bot en zijn in deze beelden dus te kort
-    of te lang bij een gebogen gewricht. Daarom blijven de standen hier dicht bij de bouwstand."""
+    """Zet elk star object in de stand. Een kabel over een gewricht (ob["bones"] met twee botten) buigt mee: zie huid()."""
     W = kit.root().matrix_world
     oud = {}
     for ob in bpy.data.objects:
-        if ob.type != "MESH":
+        if ob.type != "MESH" or "," in str(ob.get("bones", "")):
             continue
         bot = ob.get("bone") or (str(ob.get("bones", "")).split(",")[0] or None)
         if bot in D:
             oud[ob.name] = ob.matrix_world.copy()
             ob.matrix_world = W @ D[bot] @ W.inverted() @ ob.matrix_world
+    return oud
+
+
+def huid(D):
+    """Een kabel over een gewricht volgt beide botten, met een zachte overgang van 12 cm rond het tweede gewricht. Geeft de
+    oude punten terug om ze na het beeld terug te zetten. In het spel doet de rig dit met gewichten."""
+    W = kit.root().matrix_world
+    oud = {}
+    for ob in bpy.data.objects:
+        if ob.type != "MESH" or "," not in str(ob.get("bones", "")):
+            continue
+        a, b = [x.strip() for x in ob["bones"].split(",")][:2]
+        naar, terug = W.inverted() @ ob.matrix_world, ob.matrix_world.inverted() @ W
+        x0 = armkit.oorsprong(b).x
+        oud[ob.name] = [v.co.copy() for v in ob.data.vertices]
+        for v in ob.data.vertices:
+            q = naar @ v.co
+            t = min(max((q.x - x0 + 0.06) / 0.12, 0), 1)
+            t = t * t * (3 - 2 * t)
+            v.co = terug @ (D[a] @ q).lerp(D[b] @ q, t)
+        ob.data.update()
     return oud
 
 
@@ -86,20 +112,33 @@ def camera(scene, naam, focus, van, op, span, bx, by, rol=0.0):
     scene.render.resolution_x, scene.render.resolution_y = bx, by
 
 
-HANG = stand(18, 12, {"index": (14, 24, 16), "middle": (22, 32, 20), "ring": (30, 40, 26)}, (4, 6, 6))
-HANDKIJK = tuple(float(x) for x in os.environ.get("HANDKIJK", "0.12,-0.60,0.75").split(","))
-HANDROL = float(os.environ.get("HANDROL", "18"))
+# De stand van de sheet, gevonden door Manny's skelet op de uitsneden te leggen (review/silhouet-v6.md): de arm hangt
+# iets naar voren en van het lijf, de elleboog 25 graden gebogen, de hand open.
+STAND_ARM = {
+    "upperarm_r": (11, -19, -23), "lowerarm_r": (-25, 0, 0), "hand_r": (4, 7, 13),
+    "index_01_r": (-2, 0, 0), "index_02_r": (-10, 0, 0), "index_03_r": (-8, 0, 0),
+    "middle_01_r": (-15, 0, 0), "middle_02_r": (-15, 0, 0), "middle_03_r": (-10, 0, 0),
+    "ring_01_r": (-15, 0, 0), "ring_02_r": (-8, 0, 0), "ring_03_r": (-5, 0, 0),
+    "thumb_01_r": (-3, 0, 0), "thumb_02_r": (2, 0, 0), "thumb_03_r": (2, 0, 0)}
+STAND_HAND = {
+    "hand_r": (-2, -36, 0),
+    "index_01_r": (-10, 0, 0), "index_02_r": (58, 0, 0), "index_03_r": (13, 0, 0),
+    "middle_01_r": (3, 0, 0), "middle_02_r": (31, 0, 0), "middle_03_r": (16, 0, 0),
+    "ring_01_r": (3, 0, 0), "ring_02_r": (17, 0, 0), "ring_03_r": (14, 0, 0),
+    "thumb_01_r": (-8, 0, 0), "thumb_02_r": (-6, 0, 0), "thumb_03_r": (-4, 0, 0)}
+STAND_SCHOUDER = {"lowerarm_r": (-20, 0, 0)}
+_L = kit.P["conventions"]["lichaam"]
+HANDKIJK = tuple(float(x) for x in os.environ.get("HANDKIJK", "0.464,-0.617,0.636").split(","))
+HANDROL = float(os.environ.get("HANDROL", "28"))
 # naam: (stand, doel, camera vanuit, boven in beeld, beeldhoogte in m, verhouding breed:hoog, rol)
+# v6: doel, richting en beeldhoogte zijn die van tools/blockout_beelden.py, waar de omtrek van het grijze model over de sheet
+# is gelegd. De hele arm staat recht van opzij en recht van voren in beeld, zoals op de sheet. ("vinger", (x, y, z)) =
+# kijkrichting in de ruimte van de middelvinger: x naar de top, -y de handrug, z de scharnieras.
 BEELDEN = {
-    "schouder": (stand(20, 0, (0, 0, 0), (0, 0, 0)), (0.105, -0.005, 0.0), (0.05, -0.62, -0.78), (-1, 0, 0), 0.31, 1263 / 855, -42),
-    # de hand zoals op het handdetail van de sheet: schuin van boven op de handrug, de vingers hangen ongelijk en naast
-    # elkaar in beeld, de duim ligt eronder. ("vinger", (x, y, z)) = kijkrichting in de ruimte van de middelvinger:
-    # x naar de top, -y de handrug, z de scharnieras. In ronde 1 stond de camera recht op de scharnieras: de vingers
-    # lagen achter elkaar en vinger en duim lazen samen als een gesloten haak.
-    "hand": (stand(0, 18, {"index": (18, 38, 24), "middle": (28, 48, 30), "ring": (38, 56, 36)}, (-8, -6, -4)),
-             (0.630, -0.024, 0.0), ("vinger", HANDKIJK), None, 0.195, 1263 / 690, HANDROL),
-    "arm_zij": (HANG, (0.37, -0.02, 0.0), (0, -0.12, -1), (-1, 0, 0), 0.80, 540 / 1470, 0),
-    "arm_voor": (HANG, (0.37, -0.02, 0.0), (0, -1, -0.12), (-1, 0, 0), 0.80, 480 / 1440, 0),
+    "schouder": (stand3(STAND_SCHOUDER), (0.0998, -0.0151, 0.0007), (0.05, -0.62, -0.78), (-1, 0, 0), 0.290, 1263 / 855, -44),
+    "hand": (stand3(STAND_HAND), (0.5763, -0.0295, 0.0429), ("vinger", HANDKIJK), None, 0.151, 1263 / 690, HANDROL),
+    "arm_zij": (stand3(STAND_ARM), (0.3894, -0.0166, 0.0849), tuple(_L["lateraal"]), tuple(_L["omhoog"]), 0.878, 540 / 1470, 0),
+    "arm_voor": (stand3(STAND_ARM), (0.3062, 0.0086, 0.1375), tuple(_L["voor"]), tuple(_L["omhoog"]), 0.942, 480 / 1440, 0),
 }
 # Het licht hangt aan de camera, niet aan de wereld: zo is elk beeld even helder, vanuit welke hoek de arm ook in beeld
 # komt (in ronde 1 stond het vast en waren drie van de vier beelden te donker). Maten in beeldhoogten: rechts, op, naar
@@ -159,7 +198,7 @@ def romp_donker():
         b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
         n = nt.nodes.new("ShaderNodeMixRGB")
         n.blend_type = "MULTIPLY"
-        n.inputs["Fac"].default_value, n.inputs["Color2"].default_value = 1.0, (0.42, 0.42, 0.42, 1)
+        n.inputs["Fac"].default_value, n.inputs["Color2"].default_value = 1.0, (0.20, 0.165, 0.135, 1)      # v6: donker en warm, zoals de jas en het hemd achter de arm op de sheet (was 0.42 grijs: de bleke romp was het lichtste in beeld)
         if b.links:
             nt.links.new(b.links[0].from_socket, n.inputs["Color1"])
         nt.links.new(n.outputs["Color"], b)
@@ -169,13 +208,13 @@ def gloed(scene):
     """Het lampje schijnt zwak op de plaat en de strips ernaast: een klein oranje lichtje 8 mm voor de lens (0,007 W: op 0,03 W kleurde de hele lampplaat zalmroze). De lens
     zelf krijgt dat licht niet (light linking): van zo dichtbij wordt ze anders wit, en AgX maakt daar zalmroze van.
     In het spel doet de gloed van het materiaal (bloom) of een lichtje aan upperarm_r hetzelfde."""
-    lamp = next(i for i in kit.P["parts"]["20_bovenarm"]["items"] if i["id"] == "lampplaat")
+    lamp = next(i for i in kit.P["parts"]["20_bovenarm"]["items"] if i["id"] == "lamp")
     d = Vector(lamp["richting"]).normalized()
     L = bpy.data.lights.new("keur_gloed", "POINT")
     L.energy, L.color, L.shadow_soft_size = float(os.environ.get("GLOED", "0.007")), (1.0, 0.36, 0.03), 0.004
     ob = bpy.data.objects.new("keur_gloed", L)
     scene.collection.objects.link(ob)
-    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(d * 0.0855)
+    ob.matrix_world = kit.root().matrix_world @ Matrix.Translation(Vector(lamp["middelpunt"]) + d * 0.010)      # v6: de lamp zit op de hellende plaat
     wel = bpy.data.collections.new("keur_gloed_ontvangers")
     for o in scene.objects:
         if o.type == "MESH" and not any(sl.material and "lamp_oranje" in sl.material.name for sl in o.material_slots):
@@ -235,11 +274,10 @@ def main():
         if kies and naam not in kies:
             continue
         D = delta(pose)
-        oud = zet(D)
+        oud, punten = zet(D), huid(D)
         if van[0] == "vinger":
             R = D["hand_r"].to_3x3() @ armkit.seg("middle_01_r").to_3x3()      # de as van de vinger in rust, meegedraaid met de hand
             van, op = R @ Vector(van[1]), R @ Vector((0, -1, 0))
-            focus = tuple(Vector(focus) - op.normalized() * 0.022)             # het doel 22 mm naar de palm: de duim hangt onder de hand
         bx, by = (lang, round(lang / verh)) if verh >= 1 else (round(lang * verh), lang)
         camera(scene, naam, focus, van, op, span, bx, by, rol)
         lampen = licht(scene, scene.camera, focus, span)
@@ -252,6 +290,9 @@ def main():
             bpy.data.objects.remove(o)
         for n, m in oud.items():
             bpy.data.objects[n].matrix_world = m
+        for n, co in punten.items():
+            for v, c in zip(bpy.data.objects[n].data.vertices, co):
+                v.co = c
 
 
 main()
