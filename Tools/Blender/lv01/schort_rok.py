@@ -1,4 +1,4 @@
-"""Maakt het rokdeel van de leren schort van LV 01 en toont aan dat het beweegt: rendernet, simulatienet, botketens, proef in acht standen.
+"""Maakt het rokdeel van de leren schort van LV 01 en toont aan dat het beweegt: rendernet, simulatienet, botketens, proef in negen standen.
 
 Gebruik: python schort_rok.py <personage_haar_v2.blend> <uitvoermap> [--werk <map>] [--naam <bestandsnaam>] [--kopie <netwerkmap>] [stap ...]    zonder stap: alles
 De tussenbestanden staan in <uitvoermap>/werk; is de uitvoermap een netwerkmap, zet ze dan met --werk op een gewone schijf.
@@ -7,11 +7,11 @@ De tussenbestanden staan in <uitvoermap>/werk; is de uitvoermap een netwerkmap, 
   vorm      het vlak waarop het leer hangt, de vier panden, de zoom, het rendernet, de sleutels en het simulatienet
   textuur   kleur, ruwheid en normal van het leer (4096)
   bouw      <naam>.blend: collectie LV01_schort, botketens, gewichten, materialen
-  sim       doeksimulatie van rust naar acht standen (doek.npz)
+  sim       doeksimulatie van rust naar elke stand, tot het doek stil hangt (doek.npz)
   rokdoek   het rendernet op het einde van elke simulatie (Surface Deform)
   botten    botketens op het gesimuleerde doek passen, acties SCHORT_* in de blend
   meten     cijfers.json, alles teruggelezen uit de blend
-  beelden   panelen in <uitvoermap>/beelden; een deel kan met beelden:naast,dichtbij,standen,botten,zonder,simnet
+  beelden   panelen in <uitvoermap>/beelden; een deel kan met beelden:naast,dichtbij,standen,botten,zonder,rondom,v1v2,simnet
   bewaar    de blend in de uitvoermap zetten en teruglezen
 
 Maten in meters, Z omhoog, hij kijkt langs -Y, zijn linkerkant is +X. Het vlak wordt beschreven met s (lengte langs de heup,
@@ -31,20 +31,26 @@ sys.path.insert(0, HIER)
 import lichaam_batterij as L  # noqa: E402
 import lichaam_rig as R  # noqa: E402
 
+V1 = "/mnt/project-files/personage-lv01/schort/v1/beelden/"
 REFS = "/mnt/project-files/personage-lv01/referenties-met-schort/"
 ZAAD = 20261226
 E, glad = L.eenheid, R.glad
-STANDEN = ("hoge_trap", "uitval", "hurkzit", "voorover_draai", "stoot_links", "op_de_tenen", "ontspannen", "armen_omhoog")
+STANDEN = ("hoge_trap", "uitval", "hurkzit", "voorover_draai", "stoot_links", "op_de_tenen", "ontspannen_schort", "armen_omhoog", "ontspannen")
+EIGEN_STAND = "ontspannen_schort"  # kopie van ontspannen met zijn linkerarm verder van de heup
 PANDEN = ("voor_r", "voor_l", "achter_l", "achter_r")
 HALF = 0.0014  # halve dikte van het leer
 Z_REF = 0.93  # hoogte waarop s gemeten wordt
 MAAS = 0.0155  # ribbe van het simulatienet
 BOTS = 0.004  # afstand die de simulatie tussen net en lichaam houdt
-BEELD_UIT, BEELD_NEER = 20, 20  # beelden van rust naar de stand, en uithangen
+BEELD_UIT, BEELD_NEER = 20, 80  # beelden van rust naar de stand, en hoogstens zoveel om uit te hangen
+STOOT = ((1, 0.050), (4 + BEELD_UIT, 0.050), (20 + BEELD_UIT, 0.020))  # (beeld, rem op de stoten van botsingen): ruim tijdens de beweging, anders gaat het been door het leer
+VLOER = 0.5  # wrijving van leer op de vloer
+STIL = 0.002  # m per beeld: daaronder hangt het doek stil en stopt de simulatie
+HAND_VRIJ = 0.018  # m tussen zijn linkerhand en zijn broek in ontspannen_schort
 
 
 class Paden:
-    def __init__(self, bron, uit, werk=None, naam="personage_schort_v1"):
+    def __init__(self, bron, uit, werk=None, naam="personage_schort_v2"):
         self.bron, self.uit = os.path.abspath(bron), os.path.abspath(uit)
         self.werk, self.beelden = os.path.abspath(werk or os.path.join(self.uit, "werk")), os.path.join(self.uit, "beelden")
         for m in (self.werk, self.beelden):
@@ -80,6 +86,30 @@ def _neem(o, namen):
     return v, L._haal(me.loop_triangles, "vertices", 3, np.int32), bb, gg
 
 
+HAND = ("hand", "thumb", "index", "middle", "ring", "pinky")
+
+
+def maak_schortstand(sk, graden):
+    """Actie ST_ontspannen_schort: ST_ontspannen, met zijn linkerbovenarm zoveel graden zijwaarts van het lichaam af. ST_ontspannen zelf blijft zoals ze is."""
+    import bpy
+    from mathutils import Matrix
+
+    naam = "ST_" + EIGEN_STAND
+    if naam in bpy.data.actions:
+        bpy.data.actions.remove(bpy.data.actions[naam])
+    act = bpy.data.actions["ST_ontspannen"].copy()
+    act.name, act.use_fake_user = naam, True
+    sk.animation_data.action = act
+    bpy.context.scene.frame_set(1)
+    bpy.context.view_layer.update()
+    b = sk.pose.bones["upperarm_l"]
+    M = b.matrix.copy()
+    kop = Matrix.Translation(M.to_translation())
+    b.matrix = kop @ Matrix.Rotation(-math.radians(float(graden)), 4, "Y") @ kop.inverted() @ M
+    b.keyframe_insert({"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}.get(b.rotation_mode, "rotation_euler"), frame=1)
+    return act
+
+
 def stap_haal(p):
     import bpy
 
@@ -97,6 +127,25 @@ def stap_haal(p):
             n += len(a[0])
         np.savez(p.w(naam + ".npz"), v=np.concatenate(V), f=np.concatenate(F), bot=np.concatenate(B), gew=np.concatenate(G))
     M0 = np.array([np.array(q.matrix_local) for q in sk.data.bones])
+    kb = b[np.arange(len(v)), g.argmax(1)]
+    groep = lambda w: np.isin(kb, [i for i, n in enumerate(namen) if n.endswith("_l") and any(q in n for q in w)])
+    hand, been = groep(HAND), groep(("thigh",))
+    from scipy.spatial import cKDTree
+
+    def vrij(graden):
+        maak_schortstand(sk, graden)
+        bpy.context.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        x = R.vervorm(v, b, g, np.array([np.array(sk.pose.bones[n].matrix) for n in namen]) @ np.linalg.inv(M0))
+        return float(cKDTree(x[been]).query(x[hand])[0].min())
+
+    ruimte = {}
+    for graden in np.arange(0, 20.1, 0.5):
+        ruimte[float(graden)] = vrij(graden)
+        if ruimte[float(graden)] >= HAND_VRIJ:
+            break
+    print("   linkerarm van de heup af:", graden, "graden; hand tot broek mm", {k: round(q * 1e3, 1) for k, q in ruimte.items()}, flush=True)
+    np.savez(p.w("schortstand.npz"), graden=graden, reeks=np.array(list(ruimte.items())))
     D = []
     for s in STANDEN:
         sk.animation_data.action = bpy.data.actions["ST_" + s]
@@ -141,15 +190,15 @@ def _z(x, pt):
 
 # randen van elk pand in s (vooraan: s = x); bij de achterpanden ten opzichte van het midden achteraan, naar zijn linkerkant negatief
 RAND = {
-    "voor_r": ([(1.08, -0.086), (0.95, -0.082), (0.50, -0.066), (0.07, -0.050)], [(1.08, 0.0325), (0.94, 0.0310), (0.70, 0.020), (0.45, 0.010), (0.07, -0.002)]),
-    "voor_l": ([(1.08, 0.0350), (0.94, 0.0350), (0.70, 0.046), (0.45, 0.062), (0.20, 0.076)], [(1.08, 0.226), (0.90, 0.232), (0.20, 0.236)]),
-    "achter_l": ([(1.08, 0.262), (0.90, 0.270), (0.20, 0.284)], [(1.08, -0.006), (0.85, -0.038), (0.45, -0.066), (0.20, -0.080)]),
+    "voor_r": ([(1.08, -0.080), (0.90, -0.0686), (0.70, -0.0614), (0.40, -0.0491), (0.18, -0.0413), (0.07, -0.0377)], [(1.08, 0.0345), (0.90, 0.0344), (0.70, 0.0203), (0.40, 0.0041), (0.18, -0.0041), (0.07, -0.0064)]),
+    "voor_l": ([(1.08, 0.0370), (0.96, 0.0370), (0.90, 0.0403), (0.70, 0.0610), (0.40, 0.0880), (0.20, 0.0985)], [(1.08, 0.2480), (0.90, 0.2500), (0.70, 0.2520), (0.20, 0.2530)]),
+    "achter_l": ([(1.08, 0.316), (0.90, 0.316), (0.20, 0.312)], [(1.08, -0.006), (0.85, -0.038), (0.45, -0.066), (0.20, -0.080)]),
     "achter_r": ([(1.08, 0.006), (0.85, 0.030), (0.45, 0.050), (0.20, 0.058)], [(1.08, 0.112), (0.85, 0.124), (0.20, 0.124)]),
 }
-ZOOM = {"voor_r": 0.190, "voor_l": 0.265, "achter_l": 0.262, "achter_r": 0.268}  # gemiddelde hoogte van de zoom
-LAAGST = {"voor_r": 0.072, "voor_l": 0.195, "achter_l": 0.200, "achter_r": 0.215}
+ZOOM = {"voor_r": 0.145, "voor_l": 0.255, "achter_l": 0.270, "achter_r": 0.282}  # gemiddelde hoogte van de zoom
+LAAGST = {"voor_r": 0.073, "voor_l": 0.195, "achter_l": 0.205, "achter_r": 0.208}
 OP_DE_RIEM = ((-155.5, -136.5), (-111, -99.5), (-36.5, -26), (4, 22), (34, 45.5), (91.5, 102), (134.5, 151.5))  # hoeken (graden, 0 = voor) met een bretel, riemlus of gesp
-ZAK = dict(s0=0.068, s1=0.176, boven=0.974, onder=0.802)  # de opgenaaide zak op zijn linkerdij
+ZAK = dict(s0=0.068, s1=0.192, boven=0.990, onder=0.817, rug=1.006, band=0.021)  # de opgenaaide zak op zijn linkerdij
 
 
 class Vlak:
@@ -233,17 +282,23 @@ class Vlak:
             a, b = a + self.s_achter, b + self.s_achter
         return a, b
 
+    def hang(self, s, z):
+        """De voorpanden hangen in de referentie (Left.png) schuin naar voren, het rechterpand het meest."""
+        voor = glad((0.075 - s) / 0.060) * glad((s + 0.150) / 0.050)
+        return voor * _z(z, [(1.02, 0.0), (0.90, 0.008), (0.70, 0.010), (0.40, 0.018), (0.07, 0.019)])
+
     def deining(self, s, z):
-        """Lichte plooien die naar de zoom toe groter worden; alleen naar buiten."""
+        """Lichte plooien die naar de zoom toe groter worden; alleen naar buiten. Op zijn linkerheup klein: daar bepaalt de broek de breedte."""
         w = 0
         for (f, g), lang, a in zip(self.golf, (0.115, 0.071, 0.21), (0.5, 0.25, 0.4)):
             w = w + a * (1 + np.sin(2 * np.pi * s / lang + f + 1.4 * np.sin(z * 5 + g)))
-        return 0.0065 * w * glad((0.98 - z) / 0.65)
+        heup = glad((s - 0.120) / 0.060) * glad((0.330 - s) / 0.050)
+        return 0.0065 * w * (1 - 0.80 * heup) * glad((0.98 - z) / 0.65)
 
     def punt(self, s, z):
         s, z = np.broadcast_arrays(np.asarray(s, float), np.asarray(z, float))
         t = self.hoek(s)
-        r = self.sp(z.ravel(), t.ravel(), grid=False).reshape(z.shape) + self.deining(s, z)
+        r = self.sp(z.ravel(), t.ravel(), grid=False).reshape(z.shape) + self.deining(s, z) + self.hang(s, z)
         return np.stack([r * np.sin(t), -r * np.cos(t), z], -1)
 
     def met_normaal(self, s, z, d=0.0015):
@@ -305,9 +360,23 @@ def rafelzone(pand, s, z, V):
     """0 waar de rand recht gesneden is, 1 waar hij kapot is."""
     a, b = V.rand(pand, z)
     u = np.clip((s - a) / (b - a), 0, 1)
-    links = {"voor_r": 0.27, "voor_l": 0.30, "achter_l": 0.42, "achter_r": 0.36}[pand]
-    rechts = {"voor_r": 0.30, "voor_l": 0.52, "achter_l": 0.36, "achter_r": 0.42}[pand]
+    links = {"voor_r": 0.29, "voor_l": 0.32, "achter_l": 0.37, "achter_r": 0.34}[pand]
+    rechts = {"voor_r": 0.31, "voor_l": 0.44, "achter_l": 0.42, "achter_r": 0.42}[pand]
     return glad((links + (rechts - links) * u - z) / 0.05)
+
+
+# de zoomlijn over de breedte van het pand: (plaats 0..1, hoogte), afgelezen in Front.png, Left.png en Back.png
+ZOOMLIJN = {
+    "voor_r": [(0, 0.174), (0.16, 0.158), (0.32, 0.128), (0.50, 0.104), (0.66, 0.120), (0.84, 0.150), (1, 0.178)],
+    "voor_l": [(0, 0.236), (0.25, 0.240), (0.50, 0.246), (0.75, 0.262), (1, 0.300)],
+    "achter_l": [(0, 0.262), (0.30, 0.238), (0.60, 0.248), (0.85, 0.300), (1, 0.345)],
+    "achter_r": [(0, 0.258), (0.30, 0.284), (0.60, 0.288), (1, 0.300)],
+}
+
+
+def zoomlijn(pand, u):
+    a = np.array(ZOOMLIJN[pand])
+    return np.interp(u, a[:, 0], a[:, 1])
 
 
 def masker(V, pand):
@@ -321,62 +390,94 @@ def masker(V, pand):
     S, Z = np.meshgrid(np.arange(s0, s1, CEL), np.arange(z0, z1, CEL))
     a, b = V.rand(pand, Z)
     kapot = rafelzone(pand, S, Z, V)
-    # alles vervormen met fijne ruis, zodat scheuren en punten grillig lopen
+    # vervormen met fijne ruis, zodat scheuren en gaten grillig lopen; de slierten zelf hangen recht
     nr = 40 + PANDEN.index(pand)
-    Sw = S + kapot * (0.0014 * ruis(S, Z, 0.013, nr) + 0.0008 * ruis(S, Z, 0.0036, nr + 5))
-    Zw = Z + kapot * (0.0030 * ruis(S, Z, 0.012, nr + 10) + 0.0008 * ruis(S, Z, 0.0036, nr + 15))
-    zoom, laag = ZOOM[pand], LAAGST[pand]
+    Sw = S + kapot * (0.0006 * ruis(S, Z, 0.013, nr) + 0.0006 * ruis(S, Z, 0.0036, nr + 5))
+    Zw = Z + kapot * (0.0022 * ruis(S, Z, 0.012, nr + 10) + 0.0007 * ruis(S, Z, 0.0036, nr + 15))
+    laag = LAAGST[pand]
+    zoom = ZOOM[pand]
     u = (Sw - a) / (b - a)
-    lijn = zoom + 0.013 * ruis(Sw, 0 * Zw, 0.045, nr + 20, 3) + {"voor_r": 0.02, "voor_l": -0.012, "achter_l": 0.014, "achter_r": -0.006}[pand] * (2 * u - 1)
-    if pand == "voor_r":  # het rechterpand loopt in het midden spits door
-        lijn = lijn + 0.055 * (np.abs(2 * u - 0.95) ** 1.4) - 0.010
+    lijn = zoomlijn(pand, np.clip(u, 0, 1)) + 0.006 * ruis(Sw, 0 * Zw, 0.026, nr + 20, 2)
     m = Zw > lijn
-    breed = float((b - a)[Z.shape[0] // 3].mean())
     a1, b1 = V.rand(pand, zoom)
-    # punten en slierten onder de zoom
-    n = int(breed / 0.0078)
+    breed = float(b1 - a1)
+    onder = lambda q: float(zoomlijn(pand, np.clip((q - a1) / breed, 0, 1)))
+    Sr = S + kapot * (0.00035 * ruis(S, Z, 0.020, nr) + 0.00030 * ruis(S, Z, 0.0036, nr + 5))  # slierten hangen bijna recht
+    stuk = lambda p0, p1, w0, w1: _masker_stuk(m, Sr, Z, s0, z0, p0, p1, w0, w1)
+    # tongen: het leer valt uiteen in smalle punten, en elke punt loopt uit in een sliert
+    smal = pand == "voor_r"  # het smalle pand blijft lang een geheel en loopt dan in een paar brede punten uit
+    n = max(4, int(breed / 0.0135))
     for i in range(n):
-        q = a1 + (b1 - a1) * (i + 0.15 + 0.7 * r.random()) / n
-        uq = (q - a1) / (b1 - a1)
-        top = zoom + 0.030
-        diep = zoom - laag
-        lang = diep * (0.12 + 0.88 * r.random() ** 2.4)
-        if pand == "voor_r":
-            lang = diep * (0.25 + 0.75 * r.random() ** 1.3) * max(0.25, 1 - 1.15 * abs(2 * uq - 0.95) ** 1.3)
-        w = 0.0034 + 0.0062 * r.random()
-        eind = (q + r.normal() * 0.006, zoom - lang)
-        m |= _stuk(Sw, Zw, (q, top), eind, w, 0.0004) < 0
+        q = a1 + breed * (i + 0.15 + 0.7 * r.random()) / n
+        lijn_, w = onder(q), (0.0058 if smal else 0.0042) + 0.0044 * r.random()
+        ruim = lijn_ - laag
+        l1 = ruim * (0.15 + 0.38 * r.random())
+        l2 = min(ruim, l1 + 0.012 + ruim * 0.75 * r.random() ** 1.2)
+        k = q + r.normal() * 0.0022
+        stuk((q, lijn_ + 0.018), (k, lijn_ - l1), w, 0.0015)
+        stuk((k, lijn_ - l1 + 0.002), (k + r.normal() * 0.0009, lijn_ - l2), 0.0014, 0.0005)
+    # losse slierten, enkele millimeters breed
+    n = max(4, int(breed / 0.0085))
+    for i in range(n):
+        q = a1 + breed * (i + 0.1 + 0.8 * r.random()) / n
+        lijn_ = onder(q)
+        lang = (lijn_ - laag) * (0.20 + 0.80 * r.random() ** 1.6)
+        stuk((q, lijn_ + 0.012), (q + r.normal() * 0.0010, lijn_ - lang), 0.0015 + 0.0013 * r.random(), 0.00045)
+    # een lange sliert die het laagste punt haalt
+    q = a1 + breed * {"voor_r": 0.46, "voor_l": 0.20, "achter_l": 0.42, "achter_r": 0.16}[pand]
+    stuk((q, onder(q) + 0.012), (q + 0.0006, laag + 0.002), 0.0030, 0.0006)
     # de zijkanten: recht waar het leer heel is, met happen eruit waar het kapot is
-    hap = lambda k: kapot * np.maximum(0.004 * ruis(0 * S, Z, 0.030, nr + k, 3) + 0.0045 * ruis(S, Z, 0.010, nr + k + 3) + 0.0015, 0) * (0.6 if pand == "voor_r" else 1)
+    hap = lambda k: kapot * np.maximum(0.0026 * ruis(0 * S, Z, 0.030, nr + k, 3) + 0.0026 * ruis(S, Z, 0.008, nr + k + 3) + 0.0006, 0) * (0.35 if pand == "voor_r" else 1)
     m &= (S > a + hap(25)) & (S < b - hap(30))
-    # scheuren van de zoom naar boven en vanaf de zijkant naar binnen
-    for i in range(int(breed / 0.030) + 1):
-        q = a1 + (b1 - a1) * r.random()
-        h = 0.030 + 0.080 * r.random() ** 1.5
-        m &= _stuk(Sw, Zw, (q, zoom - 0.02), (q + r.normal() * 0.012, zoom + h), 0.0022 + 0.0030 * r.random(), 0.0003) > 0
+    # vezels die langs de zijkant losgekomen zijn en naar beneden hangen
     for kant in (0, 1):
-        for i in range(5):
-            z_ = zoom + 0.015 + 0.17 * r.random() ** 1.3
+        for i in range(4 if smal else 9):
+            z_ = zoom + 0.005 + 0.150 * r.random()
+            q = float(V.rand(pand, z_)[kant])
+            if rafelzone(pand, q, z_, V) < 0.4:
+                continue
+            uit, l_ = (0.0012 if smal else 0.0022 + 0.0030 * r.random()) * (2 * kant - 1), 0.012 + 0.030 * r.random()
+            stuk((q - 0.0025 * (2 * kant - 1), z_ + 0.010), (q + uit, z_ - 0.3 * l_), 0.0020, 0.0011)
+            stuk((q + uit, z_ - 0.3 * l_), (q + uit * 1.15, z_ - l_), 0.0011, 0.0005)
+    # scheuren van de zoom naar boven en vanaf de zijkant naar binnen
+    for i in range(int(breed / (0.040 if smal else 0.024)) + 1):
+        q = a1 + breed * r.random()
+        h = 0.018 + 0.060 * r.random() ** 1.5
+        m &= _stuk(Sw, Zw, (q, onder(q) - 0.02), (q + r.normal() * 0.004, onder(q) + h), 0.0016 + 0.0016 * r.random(), 0.0003) > 0
+    for kant in (0, 1):
+        for i in range(4):
+            z_ = zoom + 0.015 + 0.15 * r.random() ** 1.3
             q = V.rand(pand, z_)[kant]
             if rafelzone(pand, q, z_, V) < 0.3:
                 continue
-            d = (0.008 + 0.016 * r.random()) * (1 - 2 * kant) * (0.5 if pand == "voor_r" else 1)
-            m &= _stuk(Sw, Zw, (q - 0.2 * d, z_), (q + d, z_ + 0.004 + 0.020 * r.random()), 0.0022 + 0.0018 * r.random(), 0.0003) > 0
-    # gaten: grote bij de zoom, kleine verspreid
-    for i in range(int(breed / 0.011)):
-        q, z_ = a1 + (b1 - a1) * (0.06 + 0.88 * r.random()), zoom + 0.010 + 0.085 * r.random() ** 1.5
-        g, h, sch = 0.0016 + 0.0050 * r.random() ** 2.2, 1.1 + 1.2 * r.random(), r.normal() * 0.5
-        m &= np.hypot((Sw - q + sch * (Zw - z_)), (Zw - z_) / h) > g
+            d = (0.006 + 0.010 * r.random()) * (1 - 2 * kant) * (0.5 if pand == "voor_r" else 1)
+            m &= _stuk(Sw, Zw, (q - 0.2 * d, z_), (q + d, z_ + 0.006 + 0.020 * r.random()), 0.0013 + 0.0010 * r.random(), 0.0003) > 0
+    # gaten: een zone vol kleine gaatjes boven de zoom, een paar grote scheuren, en kleine gaatjes over het hele pand
     klein = []
-    for i in range(int(26 * breed / 0.2)):
-        z_ = zoom + 0.08 + (1.01 - zoom - 0.08) * r.random() ** 1.25
+
+    def gat(q, z_, g, h, sch, ruw=0.0):
+        nonlocal m
+        k = 3.2 * g * h + 0.002
+        i0, i1 = max(0, int((z_ - k - z0) / CEL)), max(0, int((z_ + k - z0) / CEL))
+        k = 3.2 * g * (1 + abs(sch) * h) + 0.002
+        j0, j1 = max(0, int((q - k - s0) / CEL)), max(0, int((q + k - s0) / CEL))
+        w = np.s_[i0:i1, j0:j1]
+        m[w] &= np.hypot(Sw[w] - q + sch * (Zw[w] - z_) + ruw, (Zw[w] - z_) / h) > g
+
+    for i in range(int(breed / (0.0042 if smal else 0.0026))):
+        q = a1 + breed * (0.05 + 0.90 * r.random())
+        gat(q, onder(q) + 0.004 + 0.110 * r.random() ** 1.5, 0.0008 + 0.0022 * r.random() ** 2.4, 1.1 + 1.6 * r.random(), r.normal() * 0.35)
+    for i in range(max(1, int(breed / 0.060))):
+        q = a1 + breed * (0.15 + 0.70 * r.random())
+        gat(q, onder(q) + 0.012 + 0.060 * r.random(), 0.0024 + 0.0020 * r.random(), 2.0 + 1.4 * r.random(), r.normal() * 0.25)
+    for i in range(int(48 * breed / 0.2)):
+        z_ = zoom + 0.08 + (1.01 - zoom - 0.08) * r.random() ** 1.15
         aa, bb = V.rand(pand, z_)
-        q = aa + 0.016 + (bb - aa - 0.032) * r.random()
-        if pand == "voor_l" and ZAK["s0"] - 0.012 < q < ZAK["s1"] + 0.012 and ZAK["onder"] - 0.012 < z_ < 1.04:
+        q = float(aa + 0.016 + (bb - aa - 0.032) * r.random())
+        if pand == "voor_l" and ZAK["s0"] - 0.012 < q < ZAK["s1"] + 0.012 and ZAK["onder"] - 0.012 < z_ < 1.065:
             continue
-        g, h, sch = 0.0011 + 0.0016 * r.random() ** 2, 1.0 + 1.1 * r.random(), r.normal() * 0.5
-        w = np.hypot(S - q + sch * (Z - z_) + 0.0005 * ruis(S, Z, 0.003, nr + 33), (Z - z_) / h)
-        m &= w > g
+        g, h = 0.0009 + 0.0019 * r.random() ** 2.2, 1.0 + 1.3 * r.random()
+        gat(q, z_, g, h, r.normal() * 0.5)
         klein.append((q, z_, g * h))
     m &= Z < V.top(S)
     lab, k = label(m)  # losse snippers weg
@@ -386,8 +487,17 @@ def masker(V, pand):
     # langs een rechte snijrand telt de echte afstand: het rooster geeft op een schuine lijn een trapje, en dat worden tandjes
     recht = np.minimum(S - a, b - S)
     d = np.where((kapot < 0.01) & (np.abs(recht) < 0.0016) & (np.abs(recht - d) < 0.0008), recht, d)
-    g = gaussian_filter(d, 1.1)
+    g = gaussian_filter(d, 0.8)
     return dict(g=g.astype(np.float32), s0=s0, z0=z0, gaten=np.array(klein))
+
+
+def _masker_stuk(m, S, Z, s0, z0, p0, p1, w0, w1):
+    """Zet een spits staafje in het masker, alleen in de buurt gerekend."""
+    k = max(w0, w1) + 0.006
+    i0, i1 = (int((q - z0) / CEL) for q in (min(p0[1], p1[1]) - k, max(p0[1], p1[1]) + k))
+    j0, j1 = (int((q - s0) / CEL) for q in (min(p0[0], p1[0]) - k, max(p0[0], p1[0]) + k))
+    w = np.s_[max(i0, 0) : max(i1, 0), max(j0, 0) : max(j1, 0)]
+    m[w] |= _stuk(S[w], Z[w], p0, p1, w0, w1) < 0
 
 
 def bemonster(M, s, z, orde=1):
@@ -575,6 +685,7 @@ def indeling(V):
     for naam, k, b, h in (("zak", PXM, ZAK["s1"] - ZAK["s0"] + 0.004, ZAK["boven"] - ZAK["onder"] + 0.020), ("zakbinnen", PXB, ZAK["s1"] - ZAK["s0"] + 0.004, ZAK["boven"] - ZAK["onder"] + 0.020)):
         uit[naam] = (x0, y, k, ZAK["s0"] - 0.002, ZAK["onder"] - 0.004, b * k, h * k)
         x0 += b * k + 20
+    uit["zakrug"] = (x0, y, PXM, ZAK["s0"] - 0.002, ZAK["onder"] + 0.102, (ZAK["s1"] - ZAK["s0"] + 0.004) * PXM, (ZAK["rug"] - ZAK["onder"] - 0.098) * PXM)
     uit["metaal"] = (uit["binnen", "voor_r"][0], y + uit["zak"][6] + 24, PXM * 1.25, 0, 0, 0.25 * PXM * 1.25, 0.10 * PXM * 1.25)
     return uit
 
@@ -595,39 +706,38 @@ def zoomlaag(M):
 
 
 def simnet(V, maskers):
-    """Enkellaags net van vierhoeken per pand; de onderrand volgt de zoom, de bovenrand de riem."""
+    """Enkellaags net van vierhoeken per pand, met rijen op vaste hoogte. Onderaan vallen de vakken weg waar geen leer meer is, zodat geen ribbe uitrekt."""
     v, f, s_, z_, deel, rij, kol, n = [], [], [], [], [], [], [], 0
     for i, pand in enumerate(PANDEN):
         sm, laag = zoomlaag(maskers[pand])
         a, b = V.rand(pand, 0.6)
         breed = np.linalg.norm(np.diff(V.punt(np.linspace(a, b, 40), 0.6), axis=0), axis=1).sum()
-        nk = 5 if pand == "voor_r" else int(round(breed / MAAS))  # het smalle pand loopt spits toe: met meer kolommen worden de vierhoeken onderaan te smal en gaat het trillen
+        nk = max(5, int(round(breed / MAAS)))
         u = np.linspace(0, 1, nk + 1)
-        onder = np.empty(nk + 1)
-        for k in range(nk + 1):
-            a, b = V.rand(pand, ZOOM[pand])
-            q = a + (b - a) * u[k]
-            w = np.abs(sm - q) < 0.75 * (b - a) / nk + 0.002
-            onder[k] = np.nanmin(np.where(np.isnan(laag[w]), 9, laag[w])) if w.any() and not np.isnan(laag[w]).all() else np.nan
-        onder[onder > 1] = np.nan
-        ok = ~np.isnan(onder)
-        onder = np.interp(u, u[ok], onder[ok])
-        for _ in range(2):
-            q = np.r_[onder[0], onder, onder[-1]]
-            onder = np.minimum(onder, (q[:-2] + q[2:]) / 2 * 0.5 + onder * 0.5 + 0.004)
-        sb = [V.rand(pand, 1.08)[0] + (V.rand(pand, 1.08)[1] - V.rand(pand, 1.08)[0]) * w for w in u]
-        boven = np.interp(np.degrees(V.hoek(np.array(sb))), np.degrees(V.th), V.riem, period=360) - 0.002
-        nr = int(round((boven.mean() - onder.mean()) / MAAS))
-        t = np.linspace(0, 1, nr + 1)[:, None]
-        Z = boven[None] + (onder - boven)[None] * t
+        a, b = V.rand(pand, ZOOM[pand])
+        # tot waar elke kolom vakken loopt: het laagste leer, hoogstens 5 cm onder de zoomlijn (de dunste slierten volgen het laatste vak)
+        onder = np.empty(nk)
+        for k in range(nk):
+            w = (sm >= a + (b - a) * u[k]) & (sm <= a + (b - a) * u[k + 1])
+            onder[k] = max(np.nanmin(laag[w]), zoomlijn(pand, (u[k] + u[k + 1]) / 2) - 0.050)
+        q = np.r_[9, onder, 9]
+        onder = np.maximum(onder, np.minimum(q[:-2], q[2:]))  # nergens een strook van een vak breed
+        sb = V.rand(pand, 1.08)[0] + (V.rand(pand, 1.08)[1] - V.rand(pand, 1.08)[0]) * u
+        boven = np.interp(np.degrees(V.hoek(sb)), np.degrees(V.th), V.riem, period=360) - 0.002
+        nr = int(math.ceil((boven.mean() - onder.min()) / MAAS))
+        t = np.arange(nr + 1)
+        Z = (boven.mean() - MAAS * t)[:, None] + (boven - boven.mean())[None] * np.maximum(0, 1 - t / 14)[:, None]
         a, b = V.rand(pand, Z)
         S = a + (b - a) * u[None]
-        v.append(V.punt(S, Z).reshape(-1, 3))
-        s_.append(S.ravel()), z_.append(Z.ravel()), deel.append(np.full(S.size, i))
-        rij.append(np.repeat(np.arange(nr + 1), nk + 1)), kol.append(np.tile(np.arange(nk + 1), nr + 1))
-        I = np.arange(S.size).reshape(S.shape) + n
-        f.append(np.stack([I[1:, :-1], I[1:, 1:], I[:-1, 1:], I[:-1, :-1]], -1).reshape(-1, 4))
-        n += S.size
+        vak = np.minimum(Z[:-1, :-1], Z[:-1, 1:]) > onder[None]
+        I = np.arange(S.size).reshape(S.shape)
+        q = np.stack([I[1:, :-1], I[1:, 1:], I[:-1, 1:], I[:-1, :-1]], -1)[vak]
+        hou, q = np.unique(q, return_inverse=True)
+        v.append(V.punt(S, Z).reshape(-1, 3)[hou])
+        s_.append(S.ravel()[hou]), z_.append(Z.ravel()[hou]), deel.append(np.full(len(hou), i))
+        rij.append(np.repeat(np.arange(nr + 1), nk + 1)[hou]), kol.append(np.tile(np.arange(nk + 1), nr + 1)[hou])
+        f.append(q.reshape(-1, 4) + n)
+        n += len(hou)
     return dict(v=np.concatenate(v), f=np.concatenate(f), s=np.concatenate(s_), z=np.concatenate(z_), deel=np.concatenate(deel), rij=np.concatenate(rij), kol=np.concatenate(kol))
 
 
@@ -644,9 +754,9 @@ def oneffen(s, z):
 
 
 def zakrand(s):
-    """Bovenrand van de zak: vooraan iets hoger, in het midden wat doorgezakt."""
+    """Bovenrand van de zak: loopt naar de heup toe af en is in het midden wat doorgezakt."""
     u = np.clip((s - ZAK["s0"]) / (ZAK["s1"] - ZAK["s0"]), 0, 1)
-    return ZAK["boven"] - 0.013 * u - 0.006 * np.sin(np.pi * u)
+    return ZAK["boven"] - 0.022 * u - 0.004 * np.sin(np.pi * u)
 
 
 def zakmasker():
@@ -661,6 +771,19 @@ def zakmasker():
     return dict(g=gaussian_filter(d, 1.5).astype(np.float32), s0=s0, z0=z0)
 
 
+def rugmasker():
+    """Het lapje leer waar de zak aan hangt: steekt achter de sleutels boven de zak uit."""
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+
+    s0, z0 = ZAK["s0"] - 0.006, ZAK["onder"] + 0.100
+    S, Z = np.meshgrid(np.arange(s0, ZAK["s1"] + 0.006, CEL), np.arange(z0, ZAK["rug"] + 0.006, CEL))
+    boven = ZAK["rug"] - 0.006 * (S - ZAK["s0"]) / (ZAK["s1"] - ZAK["s0"])
+    m = (S > ZAK["s0"] + 0.0010) & (S < ZAK["s1"] - 0.0010) & (Z > ZAK["onder"] + 0.106) & (Z < boven + 0.0006 * ruis(S, 0 * Z, 0.03, 74))
+    m &= np.minimum(S - ZAK["s0"], ZAK["s1"] - S) + boven - Z > 0.008
+    d = (distance_transform_edt(m) - distance_transform_edt(~m)) * CEL
+    return dict(g=gaussian_filter(d, 1.5).astype(np.float32), s0=s0, z0=z0)
+
+
 def sleutelmasker(lang, kop, steel, bek):
     """Steeksleutel plat, langs x: de bek bij x = lang, het andere eind bij 0."""
     from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -668,16 +791,24 @@ def sleutelmasker(lang, kop, steel, bek):
     x0, y0 = -0.020, -0.025
     X, Y = np.meshgrid(np.arange(x0, lang + 0.025, CEL), np.arange(y0, 0.025, CEL))
     m = _stuk(X, Y, (0, 0), (lang, 0), steel * 1.05, steel * 0.92) < 0
+    m |= _stuk(X, Y, (lang - 1.9 * kop, 0), (lang - 0.60 * kop, 0), steel * 0.92, kop * 0.66) < 0  # de hals loopt breed uit in de kop
     m |= np.hypot(X - lang, (Y - 0) * 1.03) < kop
-    a = math.radians(15)
+    a = math.radians(6)
     u, w = (X - lang) * math.cos(a) + Y * math.sin(a), -(X - lang) * math.sin(a) + Y * math.cos(a)
-    m &= ~((u > 0.06 * kop) & (np.abs(w) < bek)) & ~(np.hypot(u - 0.06 * kop, w) < bek)
+    m &= ~((u > 0.18 * kop) & (np.abs(w) < bek)) & ~(np.hypot(u - 0.18 * kop, w) < bek)
     m |= (np.hypot(X, Y) < steel * 1.7) & (np.hypot(X, Y) > steel * 0.85)
     d = (distance_transform_edt(m) - distance_transform_edt(~m)) * CEL
     return dict(g=gaussian_filter(d, 1.2).astype(np.float32), s0=x0, z0=y0)
 
 
-SLEUTELS = (dict(lang=0.178, kop=0.0180, steel=0.0062, bek=0.0080, dik=0.0033, s=0.097, z=1.028, scheef=-1.5), dict(lang=0.150, kop=0.0112, steel=0.0046, bek=0.0050, dik=0.0025, s=0.1355, z=1.000, scheef=-4.0))
+def uitholling(q, x, y):
+    """1 in de verzonken baan van de steel, met een spits einde onder de kop; 0 elders."""
+    a = np.abs(y)
+    return glad((0.46 * q["steel"] - a) / 0.0009 + 0.5) * glad((x - 0.018) / 0.004) * glad((q["lang"] - 1.75 * q["kop"] - 1.3 * a - x) / 0.0012)
+
+
+# de lengte loopt tot 4 cm onder de zakrand: wat dieper zit ziet niemand, en een langere steel steekt bij het bukken door de voorkant van de zak
+SLEUTELS = (dict(lang=0.102, kop=0.0205, steel=0.0070, bek=0.0108, dik=0.0034, s=0.1225, z=1.037, scheef=-1.0), dict(lang=0.0785, kop=0.0100, steel=0.0054, bek=0.0058, dik=0.0027, s=0.1530, z=1.0085, scheef=-3.0))
 
 
 def terug(V, q):
@@ -713,6 +844,7 @@ def stap_vorm(p):
     r = np.random.default_rng(ZAAD)
     V = Vlak(p)
     A = indeling(V)
+    RUG = 0.0016  # dikte van het lapje achter de zak
     B, W = Bouwsel(), Bouwsel()
     maskers = {}
     for i, pand in enumerate(PANDEN):
@@ -736,7 +868,7 @@ def stap_vorm(p):
         d = bemonster(M, x[:, 0], x[:, 1])
         half = q["dik"] * np.sqrt(np.clip(1 - (1 - np.clip(d / 0.0011, 0, 1)) ** 2, 0.05, 1))
         steel = glad((x[:, 0] - 0.018) / 0.004) * glad((q["lang"] - q["kop"] * 1.1 - x[:, 0]) / 0.004)
-        half = half * (1 - 0.10 * steel) - 0.0009 * steel * glad((d - 0.0017) / 0.0009)
+        half = half * (1 - 0.10 * steel) - 0.0016 * uitholling(q, x[:, 0], x[:, 1])  # de steel is uitgehold, zoals in de referentie
         zm = q["z"] - q["lang"] / 2
         o, n, a, b = V.met_normaal(np.array([q["s"]]), np.array([zm]))
         # langs de sleutel de koorde van het vlak volgen
@@ -750,13 +882,20 @@ def stap_vorm(p):
         plek = lambda y, z: (o + (y - q["lang"] / 2)[:, None] * b - z[:, None] * a, np.tile(n, (len(y), 1)))
         Q = plek(x[:, 0], x[:, 1])[0]
         h = terug(V, Q - half[:, None] * n)[2]
-        o = o + n * (HALF + 0.0016 - h.min())  # 1,6 mm: ruimte voor de bultjes in het leer
+        o = o + n * (HALF + RUG + 0.0016 - h.min())  # 1,6 mm: ruimte voor de bultjes in het leer
         vak = A["metaal"]
         uv = lambda y: np.stack([(vak[0] + (y[..., 0] + 0.021) * vak[2]) / TEX, (vak[1] + (y[..., 1] + 0.024 + 0.045 * k) * vak[2]) / TEX], -1)
         schil(W, x, t, plek, half, -half, uv, uv, k)
         s, z, h = terug(V, plek(x[:, 0], x[:, 1])[0] + half[:, None] * n)
         top_h.append(np.c_[s, z, h])
     top_h = np.concatenate(top_h)
+
+    # ---- het lapje achter de zak
+    M = rugmasker()
+    np.savez(p.w("zakrug.npz"), **M)
+    x, t = driehoeken(M, lambda s, z: 0.0022 + 0 * s, [(lambda d, s, z: d >= 0, 0.0034)], r)
+    laag = HALF + 0.0002 + oneffen(x[:, 0], x[:, 1])
+    schil(B, x, t, lambda s, z: V.met_normaal(s, z)[:2], laag + RUG - 0.0003, laag, naar_uv(A["zakrug"]), naar_uv(A["zakbinnen"]), 6)
 
     # ---- zak: ligt op het leer, bolt over de sleutels
     M = zakmasker()
@@ -777,18 +916,17 @@ def stap_vorm(p):
         zij = np.minimum(np.minimum(s - ZAK["s0"], ZAK["s1"] - s), z - ZAK["onder"])
         h = map_coordinates(ruim, np.stack([(z - M["z0"]) / CEL, (s - M["s0"]) / CEL]), order=1, mode="nearest")
         lucht = 0.0035 * np.exp(-open_ / 0.05) * glad(zij / 0.03)
-        laag = HALF + 0.0003 + oneffen(s, z)
+        laag = HALF + 0.0003 + oneffen(s, z) + RUG * glad((z - ZAK["onder"] - 0.098) / 0.006)  # over het lapje heen
         return laag + np.maximum(h + 0.0005 - laag, lucht) * glad((zij - 0.003) / 0.013), d
 
     h, d = hoogte(x[:, 0], x[:, 1])
-    dik = 0.0021 + 0.0008 * glad((0.0150 - (zakrand(x[:, 0]) - x[:, 1])) / 0.0015)
+    dik = 0.0021 + 0.0013 * glad((ZAK["band"] - (zakrand(x[:, 0]) - x[:, 1])) / 0.0015)  # dikke omgeslagen bovenrand
     schil(B, x, t, lambda s, z: V.met_normaal(s, z)[:2], h + dik, h, naar_uv(A["zak"]), naar_uv(A["zakbinnen"]), 4)
     print("   zak", len(x), len(t), "grootste afstand binnenkant mm", round(h.max() * 1e3, 1), flush=True)
-    for s in (ZAK["s0"] + 0.0075, ZAK["s1"] - 0.0075):
-        for dz, ra in ((0.0075, 0.0046),):
-            z = zakrand(s) - dz
+    for s in (ZAK["s0"] + 0.0085, ZAK["s1"] - 0.0085):  # klinknagels op de hoeken van de zak en van het lapje
+        for op, z, ra in (("zak", zakrand(s) - 0.0090, 0.0046), ("rug", ZAK["rug"] - 0.0105 - 0.006 * (s > 0.12), 0.0042)):
             o, n, a, _ = V.met_normaal(np.array([s]), np.array([z]))
-            h1 = hoogte(np.array([s]), np.array([z]))[0][0] + 0.0029
+            h1 = hoogte(np.array([s]), np.array([z]))[0][0] + 0.0034 if op == "zak" else HALF + RUG + float(oneffen(np.array([s]), np.array([z]))[0])
             klinknagel(B, o[0] + n[0] * h1, n[0], a[0], ra, A["metaal"], 5, 1)
             B.s[-1], B.z[-1] = np.full(len(B.v[-1]), s), np.full(len(B.v[-1]), z)
     rok, sl = B.klaar(), W.klaar()
@@ -875,9 +1013,11 @@ def stap_textuur(p):
     print("   borststuk: gemiddelde kleur", gem.round(3), "ruwheid", round(ruw0, 3), flush=True)
     kleur, ruw, hoog, schaal = np.tile(gem.astype(np.float32), (TEX, TEX, 1)), np.full((TEX, TEX), 0.8, np.float32), np.zeros((TEX, TEX), np.float32), np.ones((TEX, TEX), np.float32) * PXM
     licht = np.array([0.66, 0.41, 0.235])  # afgesleten randen en krassen
-    taan = np.array([0.47, 0.325, 0.215])  # uitgedroogd leer bij de zoom
+    taan = np.array([0.42, 0.295, 0.190])  # uitgedroogd leer bij de zoom
     Z_ = p.lees("zak")
     zak = {"g": Z_["g"], "s0": float(Z_["s0"]), "z0": float(Z_["z0"])}
+    Z_ = p.lees("zakrug")
+    rug = {"g": Z_["g"], "s0": float(Z_["s0"]), "z0": float(Z_["z0"])}
     meng = lambda c, naar, a: c + (naar - c) * np.asarray(a)[..., None]
     for nr, (sleutel, vak) in enumerate(A.items()):
         x, y, k, s0, z0, b, h = vak
@@ -888,12 +1028,17 @@ def stap_textuur(p):
         r = np.random.default_rng(ZAAD + 900 + nr)
         soort, pand = sleutel if isinstance(sleutel, tuple) else (sleutel, None)
         binnen = soort in ("binnen", "zakbinnen")
-        verz = 0.31 if soort == "zak" else 0.0  # de zak is uit een ander stuk leer gesneden
+        verz = 0.31 if soort in ("zak", "zakrug") else 0.0  # de zak is uit een ander stuk leer gesneden
         # vlekken: koel donker tegen warm roest, met de kleuren van het borststuk
-        v = 0.80 * ruis(S + verz, Z, 0.048, 90, 3) + 0.62 * ruis(S + verz, Z, 0.012, 91, 3)
-        toon = np.clip(gelijk(v - 0.10), 0, 0.999)
+        v = 0.62 * ruis(S + verz, Z, 0.050, 90, 3) + 0.62 * ruis(S + verz, Z, 0.016, 91, 3) + 0.42 * ruis(S, Z, 0.0042, 119, 3)
+        toon = np.clip(gelijk(1.05 * v - (0.02 if soort == "zak" else 0.12)), 0, 0.999)
         c = lut[(toon * 255).astype(int)]
-        c = c * (1 + 0.11 * ruis(S + verz, Z, 0.070, 92, 2) + 0.10 * ruis(S, Z, 0.0065, 93, 2))[..., None]
+        grijs = c.mean(-1, keepdims=True)
+        c = (grijs + (c - grijs) * (1.14 - 0.12 * toon)[..., None]) * [1.02, 0.970, 0.885] * (1 - 0.14 * toon)[..., None]  # het borststuk is onder dit licht iets grijzer dan de referentie
+        c = c * (0.98 + 0.07 * ruis(S + verz, Z, 0.070, 92, 2) + 0.12 * ruis(S, Z, 0.0065, 93, 2))[..., None]
+        # vuile, bijna zwarte plekken met een zachte rand, van een halve tot enkele centimeters
+        vlek = np.maximum(glad((ruis(S + verz, Z, 0.034, 105, 2) - 0.55) / 0.75), 0.8 * glad((ruis(S + verz, Z, 0.013, 106, 2) - 0.95) / 0.6))
+        c = c + (np.array([0.175, 0.150, 0.135]) - c) * (0.50 * vlek)[..., None]
         korrel = ruis(S, Z, 0.0016, 94, 2)
         nerf = np.abs(ruis(S, Z, 0.0042, 95, 2))  # fijne plooitjes in het leer
         c = c * (1 + 0.10 * korrel - 0.20 * np.exp(-nerf / 0.10))[..., None]
@@ -901,35 +1046,41 @@ def stap_textuur(p):
         rw = ruw0 + 0.07 + 0.05 * korrel + 0.08 * (0.5 - toon)
         # vuil: grote donkere en stoffige plekken
         vuil = glad((ruis(S, Z, 0.16, 97, 3) - 0.25) / 1.1)
-        c = c * (1.06 - 0.32 * vuil)[..., None]
+        c = c * (1.04 - 0.34 * vuil)[..., None]
         if soort == "buiten":
             M = dict(np.load(p.w(f"masker_{pand}.npz")))
             M["s0"], M["z0"] = float(M["s0"]), float(M["z0"])
             d = bemonster(M, S, Z).astype(np.float32)
             kapot = rafelzone(pand, S, Z, V)
             o, dz = omslag(V, pand, S, Z)
-        elif soort == "zak":
-            d, kapot, dz = bemonster(zak, S, Z).astype(np.float32), 0 * S, None
+        elif soort in ("zak", "zakrug"):
+            d, kapot, dz = bemonster(zak if soort == "zak" else rug, S, Z).astype(np.float32), 0 * S, None
         else:
             d, kapot, dz = None, 0 * S, None
         if not binnen:
-            dun, dik = krassen(S.shape, k, r, 3.2, 0.0075, 0.00034, 0.7), krassen(S.shape, k, r, 1.3, 0.0110, 0.00065, 0.6)
-            waar = 0.55 + 0.45 * glad((ruis(S, Z, 0.05, 98) + 0.6) / 1.2)
-            kr = np.clip(0.55 * dun + 0.75 * dik, 0, 1) * waar
-            c = meng(c, licht * (0.86 + 0.18 * ruis(S, Z, 0.03, 99))[..., None], 0.85 * kr)
+            # krassen: weinig, in groepjes, en stukgesleten door de korrel, zodat ze geen patroon vormen
+            dun, dik, nick = krassen(S.shape, k, r, 1.5, 0.0060, 0.00034, 0.8), krassen(S.shape, k, r, 0.28, 0.0120, 0.00060, 0.9), krassen(S.shape, k, r, 0.9, 0.0018, 0.00055, 0.3)
+            waar = glad((ruis(S, Z, 0.040, 98, 2) + 0.15) / 0.9) * np.clip(0.75 + 0.5 * ruis(S, Z, 0.0030, 107, 2), 0.1, 1.2)
+            kr = np.clip((0.50 * dun + 0.75 * dik) * waar + 0.55 * nick * np.clip(0.5 + 0.6 * ruis(S, Z, 0.02, 108), 0, 1), 0, 1)
+            # afgesleten hoogtes: vaag lichter, met de korrel mee
+            sleets = glad((ruis(S, Z, 0.026, 109, 3) - 0.7) / 1.0) * np.clip(0.5 + 0.55 * korrel, 0, 1)
+            c = meng(c, licht * 0.80, 0.42 * sleets)
+            c = meng(c, licht * (0.86 + 0.18 * ruis(S, Z, 0.03, 99))[..., None], 0.80 * kr)
             hg = hg + 0.00010 * gaussian_filter(kr, 0.7) - 0.00013 * np.roll(gaussian_filter(kr, 0.9), 2, 0)
-            gat, rand = putjes(S.shape, k, r, 0.32, 0.0008)
-            c = meng(c * (1 - 0.70 * gat)[..., None], licht, 0.85 * rand)
+            g1, r1 = putjes(S.shape, k, r, 0.27, 0.00090)
+            g2, r2 = putjes(S.shape, k, r, 2.2, 0.00034)
+            gat, rand = np.maximum(g1, 0.85 * g2), np.maximum(r1, 0.55 * r2)
+            c = meng(c * (1 - 0.78 * gat)[..., None], licht, 0.70 * rand)
             hg = hg - 0.0005 * gat + 0.00012 * rand
             rw = rw - 0.10 * kr
             # kapot leer bij de zoom: droog, licht, met rafelige vezels
-            droog = np.clip(kapot * (0.55 * np.exp(-np.maximum(d, 0) / 0.022) + 0.30 * glad((0.5 + ruis(S, Z, 0.03, 100, 2)) / 1.4)), 0, 0.85)
+            droog = np.clip(kapot * (0.50 * np.exp(-np.maximum(d, 0) / 0.012) + 0.26 * glad((0.5 + ruis(S, Z, 0.03, 100, 2)) / 1.4)), 0, 0.85)
             c = meng(c, taan * (1 + 0.16 * ruis(S, Z, 0.012, 101, 2) + 0.10 * korrel)[..., None], droog)
             rw = rw + 0.08 * droog
             # snijrand: afgesleten, licht; vlak daarbinnen een donkere lijn
             ruwrand = 0.7 + 0.5 * ruis(S, Z, 0.008, 102, 2)
-            c = c * (1 - 0.22 * np.exp(-(((d - 0.0026) / 0.0011) ** 2)))[..., None]
-            c = meng(c, licht, np.clip(0.80 * (1 - glad((d - 0.0003) / 0.0011)) * ruwrand, 0, 0.9))
+            c = c * (1 - 0.22 * (1 - 0.8 * kapot) * np.exp(-(((d - 0.0026) / 0.0011) ** 2)))[..., None]
+            c = meng(c, licht * (1 - 0.6 * kapot)[..., None] + taan * 1.12 * (0.6 * kapot)[..., None], np.clip(0.80 * (1 - glad((d - 0.0003) / 0.0011)) * ruwrand, 0, 0.9))
         else:
             c = meng(c, np.array([0.30, 0.225, 0.165]) * (1 + 0.12 * ruis(S, Z, 0.03, 103, 2) + 0.10 * korrel)[..., None], 0.72)
             rw = rw + 0.12
@@ -949,7 +1100,17 @@ def stap_textuur(p):
         if soort == "buiten":
             heel = 1 - kapot
             cc, hh = c, hg
-            stiksel(dz, Z, 0.0072)
+            # stikgaatjes langs de zijranden: de draad is er bijna overal uit
+            f_ = ((Z + 0.0006 * ruis(0 * S, Z, 0.012, 116)) / 0.0050) % 1.0
+            for plek in (0.0070,):
+                q = np.hypot(dz - plek, (f_ - 0.5) * 0.0050)
+                g_ = (1 - glad((q - 0.00048) / 0.00040)) * np.clip(0.75 + 0.5 * ruis(S, Z, 0.011, 120), 0.15, 1)
+                c = c * (1 - 0.80 * g_ - 0.20 * np.exp(-(((dz - plek) / 0.0011) ** 2)))[..., None]
+                c = meng(c, licht, 0.50 * np.exp(-(((q - 0.00115) / 0.00028) ** 2)) * glad((ruis(S, Z, 0.010, 117) + 0.4) / 0.8))
+                hg = hg - 0.00045 * g_
+            draad = glad((ruis(S, Z, 0.030, 118) - 0.75) / 0.2) * np.exp(-(((dz - 0.0058) / 0.00055) ** 2))
+            c = meng(c, np.array([0.60, 0.42, 0.27]), 0.6 * draad)
+            hg = hg + 0.00035 * draad
             c, hg = cc + (c - cc) * heel[..., None], hh + (hg - hh) * heel
             c = c * (1 - 0.30 * np.exp(-(((dz - 0.0112) / 0.0012) ** 2)) * heel)[..., None]  # de rand van de omslag
             c = c * (1 - 0.45 * (1 - glad((V.top(S[0])[None] - Z) / 0.016)))[..., None]  # onder de riem
@@ -962,8 +1123,12 @@ def stap_textuur(p):
             zij = np.minimum(np.minimum(S - ZAK["s0"], ZAK["s1"] - S), np.minimum(Z - ZAK["onder"], (S - ZAK["s0"] + Z - ZAK["onder"] - 0.013) * 0.707))
             zij = np.minimum(zij, (ZAK["s1"] - S + Z - ZAK["onder"] - 0.013) * 0.707)
             stiksel(zij, S + Z, 0.0050)
-            stiksel(boven, S, 0.0130)
-            c = c * (1 - 0.25 * np.exp(-(((boven - 0.0165) / 0.0014) ** 2)))[..., None]
+            stiksel(boven, S, ZAK["band"] - 0.0035)
+            c = c * (1 - 0.45 * np.exp(-(((boven - ZAK["band"] - 0.0008) / 0.0014) ** 2)))[..., None]
+            c = c * [1.10, 1.07, 1.03]
+            c = c * (1 - 0.30 * glad((0.022 - np.minimum(zij, 0.022)) / 0.022) * (boven > ZAK["band"]))[..., None]  # vuil langs de naad
+        if soort == "zakrug":
+            c = c * (0.55 + 0.25 * glad((Z - ZAK["rug"] + 0.022) / 0.014))[..., None]  # donker achter de zak
         vakje = np.s_[y : y + h, x : x + b]
         kleur[vakje], ruw[vakje], hoog[vakje], schaal[vakje] = np.clip(c, 0.02, 0.92), np.clip(rw, 0.35, 0.97), hg, k
         print("   vak", sleutel, S.shape, flush=True)
@@ -973,12 +1138,20 @@ def stap_textuur(p):
     r = np.random.default_rng(ZAAD + 990)
     S, Z = np.meshgrid(np.arange(b) / k, np.arange(h) / k)
     roest = glad((ruis(S, Z, 0.014, 110, 3) + 0.15) / 1.0)
-    c = np.array([0.46, 0.425, 0.385]) * (1 + 0.10 * ruis(S, Z, 0.006, 111, 2) + 0.05 * ruis(S, Z, 0.0012, 112))[..., None]
-    c = meng(c, np.array([0.36, 0.235, 0.15]) * (1 + 0.2 * ruis(S, Z, 0.004, 113, 2))[..., None], 0.62 * roest)
+    c = np.array([0.44, 0.395, 0.335]) * (1 + 0.10 * ruis(S, Z, 0.006, 111, 2) + 0.05 * ruis(S, Z, 0.0012, 112))[..., None]
+    c = meng(c, np.array([0.36, 0.235, 0.15]) * (1 + 0.2 * ruis(S, Z, 0.004, 113, 2))[..., None], 0.45 * roest)
+    for i, q in enumerate(SLEUTELS):  # blank gesleten randen, donker vuil in de uitholling van de steel en in de bek
+        M = sleutelmasker(q["lang"], q["kop"], q["steel"], q["bek"])
+        x_, y_ = S - 6 / k - 0.021, Z - 6 / k - 0.024 - 0.045 * i
+        d = np.where((np.abs(y_) < 0.0225) & (x_ < q["lang"] + 0.024), bemonster(M, x_, y_), -1)
+        c = meng(c, np.array([0.66, 0.61, 0.53]), 0.75 * np.exp(-(((d - 0.0006) / 0.0008) ** 2)))
+        kuil = uitholling(q, x_, y_)
+        c = meng(c, np.array([0.23, 0.17, 0.125]), 0.80 * kuil)
+        c = meng(c, np.array([0.66, 0.61, 0.53]), 0.9 * np.clip(kuil * (1 - kuil) * 4, 0, 1) * (np.abs(y_) < 0.012))
     kr = krassen(S.shape, k, r, 3.0, 0.006, 0.00012, 0.3)
     c = meng(c, np.array([0.68, 0.64, 0.58]), 0.5 * kr)
     messing = glad((S - 0.222 - 6 / k) / 0.001)
-    c = meng(c, np.array([0.50, 0.36, 0.22]) * (1 + 0.15 * ruis(S, Z, 0.002, 114))[..., None], messing)
+    c = meng(c, np.array([0.37, 0.27, 0.175]) * (1 + 0.15 * ruis(S, Z, 0.002, 114))[..., None], messing)
     vakje = np.s_[y : y + h, x : x + b]
     kleur[vakje], ruw[vakje] = np.clip(c, 0, 1), np.clip(0.42 + 0.30 * roest - 0.08 * kr, 0.2, 0.9)
     hoog[vakje], schaal[vakje] = 0.00005 * ruis(S, Z, 0.0025, 115, 2) - 0.00004 * roest - 0.00003 * kr, k
@@ -1005,8 +1178,9 @@ def ketens(V, net):
         m = net["deel"] == i
         for k in range(nk):
             u = (k + 0.5) / nk
-            onder = np.interp(u, net["kol"][m][net["rij"][m] == net["rij"][m].max()] / net["kol"][m].max(), net["z"][m][net["rij"][m] == net["rij"][m].max()])
-            zb = 1.038 if pand.startswith("voor") else 1.030  # midden in de overgang van de riem naar de ketens: zo rekt die overgang het minst als het been omhoog gaat
+            kn = net["kol"][m].max()
+            onder = np.interp(u, np.arange(kn + 1) / kn, [net["z"][m][net["kol"][m] == c].min() for c in range(kn + 1)])
+            zb = 1.030 if pand.startswith("voor") else 1.030  # midden in de overgang van de riem naar de ketens: zo rekt die overgang het minst als het been omhoog gaat
             z = zb + (onder + 0.012 - zb) * np.linspace(0, 1, nr + 1) ** 1.0
             a, b = V.rand(pand, z)
             uit.append(dict(pand=pand, kolom=k + 1, u=u, z=z, x=V.punt(a + (b - a) * u, z)))
@@ -1051,7 +1225,7 @@ def vast(z):
 
 def riemdeel(z, voor):
     """Deel van het gewicht dat de broek onder de riem volgt; begint lager dan `vast`, zodat het vaste stuk nergens aan de schortbotten hangt. Vooraan kort (daar gaat het been omhoog), achteraan lang (daar verschuift de riem tegenover de heup)."""
-    return np.where(voor, glad((z - 1.020) / 0.034), glad((z - 0.992) / 0.062))
+    return np.where(voor, glad((z - 1.004) / 0.050), glad((z - 0.992) / 0.062))
 
 
 def beperk(bot, gew, n=4):
@@ -1219,8 +1393,11 @@ def stap_bouw(p):
     bpy.ops.wm.open_mainfile(filepath=p.bron)
     sc, sk = bpy.context.scene, bpy.data.objects["Armature"]
     actie = sk.animation_data.action
+    stand0 = {b.name: (b.rotation_mode, b.matrix_basis.copy()) for b in sk.pose.bones}
+    maak_schortstand(sk, p.lees("schortstand")["graden"])
     sk.animation_data.action = None
     for b in sk.pose.bones:
+        b.rotation_mode = stand0[b.name][0]
         b.matrix_basis.identity()
     bestaand = [b.name for b in sk.data.bones]
     nieuw, c = zet_ketens(sk, K)
@@ -1243,9 +1420,14 @@ def stap_bouw(p):
     # hoe dik het rendernet hier is, van het net tot de verste punt naar binnen, als deel van 10 mm; onder de zak en de sleutels meer naar buiten
     g = n.vertex_groups.new(name="dikte_botsing")
     zak = (net["deel"] == 1) & (net["s"] > ZAK["s0"]) & (net["s"] < ZAK["s1"]) & (net["z"] > ZAK["onder"]) & (net["z"] < 1.02)
-    dik = np.where(zak, 0.60, 0.40)
+    dik = np.where(zak, 0.60, 0.40)  # alleen ter informatie voor Unreal; de simulatie hier houdt overal BOTS aan
     for w in np.unique(dik):
         g.add(np.flatnonzero(dik == w).tolist(), float(w), "REPLACE")
+    # dubbel leer met sleutels ertussen buigt nauwelijks: extra stug rond de zak
+    g = n.vertex_groups.new(name="stijf")
+    w = stijfte(net)
+    for i in np.flatnonzero(w > 0.002):
+        g.add([int(i)], float(w[i]), "REPLACE")
     # de sleutels hangen star aan het bot van de zak
     zb = next(k for k in K if k["pand"] == "voor_l" and k["kolom"] == 2)
     i = int(np.argmin(np.abs((zb["z"][:-1] + zb["z"][1:]) / 2 - 0.89)))
@@ -1278,18 +1460,25 @@ def stap_bouw(p):
 # ================================================================ simulatie
 
 
+def stijfte(net):
+    """1 onder de zak en de sleutels, vloeiend naar 0 eromheen."""
+    s, z = net["s"], net["z"]
+    w = glad((s - ZAK["s0"] + 0.012) / 0.012) * glad((ZAK["s1"] + 0.012 - s) / 0.012) * glad((z - ZAK["onder"] + 0.012) / 0.012) * glad((1.050 - z) / 0.030)
+    return np.where(net["deel"] == 1, w, 0)
+
+
 def doekregels(m):
     """Stug leer: weinig rek, veel weerstand tegen buigen."""
     s, c = m.settings, m.collision_settings
-    s.quality, s.mass, s.air_damping = 60, 0.3, 8
-    s.bending_model = "LINEAR"
-    s.tension_stiffness = s.compression_stiffness = 500
-    s.shear_stiffness, s.bending_stiffness = 200, 40
-    s.tension_damping = s.compression_damping = 12
-    s.shear_damping, s.bending_damping = 12, 5
+    s.quality, s.mass, s.air_damping = 60, 0.3, 10
+    s.bending_model = "LINEAR"  # met hoekveren en driehoeken wringen de smalle panden vanzelf 70 tot 90 graden, ook als ze vrij hangen
+    s.tension_stiffness = s.compression_stiffness = 800
+    s.shear_stiffness, s.bending_stiffness = 200, 150
+    s.tension_damping = s.compression_damping = s.shear_damping = s.bending_damping = 5  # meer demping laat het leer juist langer natrillen
+    s.vertex_group_bending, s.bending_stiffness_max = "stijf", 600
     s.vertex_group_mass, s.pin_stiffness = "vast", 40
     c.collision_quality, c.use_collision, c.distance_min = 3, True, BOTS - 0.001
-    c.impulse_clamp = c.self_impulse_clamp = 0.02  # zonder rem op de stoten schiet het doek weg zodra het klem zit; met 0,005 zakt het in de hurkzit onderweg door de vloer
+    c.impulse_clamp = c.self_impulse_clamp = STOOT[0][1]  # blijft dit zo hoog, dan trilt het pand eindeloos na waar het op een been ligt: stap_sim laat het zakken
     c.friction, c.damping = 0.5, 0.6
     c.use_self_collision, c.self_distance_min, c.self_friction = True, 0.002, 0.5
 
@@ -1387,11 +1576,17 @@ def stap_sim(p, wat=STANDEN):
     for o in (bots, vl):
         c = o.collision
         c.thickness_outer, c.thickness_inner, c.damping, c.cloth_friction, c.use_culling, c.use_normal = 0.001, 0.02, 0.5, 0.5, True, False
+    vl.collision.cloth_friction = VLOER
     m = n.modifiers["Doeksim"]
     m.show_viewport = m.show_render = True
     doekregels(m)
+    # tijdens het uithangen worden de stoten van botsingen kleiner: waar leer op een been ligt trilt het anders eindeloos na
+    for beeld, rem in STOOT:
+        for naam in ("impulse_clamp", "self_impulse_clamp"):
+            setattr(m.collision_settings, naam, rem)
+            m.collision_settings.keyframe_insert(naam, frame=beeld)
     sc.render.fps = 24
-    eind = 1 + BEELD_UIT + BEELD_NEER
+    eind = 1 + BEELD_UIT + BEELD_NEER  # hoogstens; zodra het doek stil hangt stopt het
     sc.frame_start, sc.frame_end = 1, eind
     m.point_cache.frame_start, m.point_cache.frame_end = 1, eind
     f = p.w("doek.npz")
@@ -1426,6 +1621,8 @@ def stap_sim(p, wat=STANDEN):
             e = n.evaluated_get(bpy.context.evaluated_depsgraph_get())
             X.append(L._haal(e.data.vertices, "co", 3, np.float32))
             D.append(np.array([np.array(b_.matrix) @ np.linalg.inv(np.array(b_.bone.matrix_local)) for b_ in sk.pose.bones], np.float32))
+            if beeld > 1 + BEELD_UIT + 4 and np.linalg.norm(X[-1] - X[-2], axis=1).max() < STIL:
+                break
         uit["x_" + s], uit["D_" + s] = np.array(X), np.array(D)
         print("   ", s, round(time.time() - t0, 1), "s", json.dumps(kijk_doek(p, uit, s)), flush=True)
         np.savez(f, **uit)
@@ -1441,11 +1638,29 @@ def rekking(x0, x1, e):
     return b / a - 1
 
 
+def gedraaid(net, x):
+    """Per pand: de hoek tussen de dwarsrichting van elke rij en die van de bovenste rij, in graden. Omvallen over een been verandert de
+    dwarsrichting niet, wringen om de lengteas wel. Gemeten tot waar het net nog minstens 60 % van zijn breedte heeft; daaronder zijn het losse flarden."""
+    uit = {}
+    for i, pand in enumerate(PANDEN):
+        m, w = net["deel"] == i, []
+        for r in range(net["rij"][m].max() + 1):
+            q = np.flatnonzero(m & (net["rij"] == r))
+            q = q[np.argsort(net["kol"][q])]
+            if len(q) < 0.6 * (net["kol"][m].max() + 1):
+                break
+            w.append(np.asarray(x[q[-1]] - x[q[0]], float))
+        w = E(np.array(w))
+        h = np.degrees(np.arccos(np.clip(w @ w[0], -1, 1)))
+        uit[pand] = {"onderaan": round(float(h[-1])), "grootste": round(float(h.max()))}
+    return uit
+
+
 def kijk_doek(p, uit, s):
     net = p.lees("net")
     x = uit["x_" + s]
     r = rekking(net["v"], x[-1], net_randen(net["f"]))
-    return {"rek_%": [round(float(r.max() * 100), 1), round(float(np.percentile(r, 99) * 100), 1)], "krimp_%": round(float(r.min() * 100), 1), "laatste_beweging_mm": round(float(np.linalg.norm(x[-1] - x[-2], axis=1).max() * 1e3), 1), "laagste": round(float(x[-1][:, 2].min()), 3)}
+    return {"beelden_uithangen": len(x) - 1 - BEELD_UIT, "gedraaid": [w["grootste"] for w in gedraaid(net, x[-1]).values()], "zelf": snijdt_zichzelf(x[-1].astype(float), net["f"])[0], "rek_%": [round(float(r.max() * 100), 1), round(float(np.percentile(r, 99) * 100), 1)], "krimp_%": round(float(r.min() * 100), 1), "laatste_beweging_mm": round(float(np.linalg.norm(x[-1] - x[-2], axis=1).max() * 1e3), 1), "laagste": round(float(x[-1][:, 2].min()), 3)}
 
 # ================================================================ botten volgen het doek
 
@@ -1769,8 +1984,13 @@ def rok_op_doek(o, n, x):
     return L._haal(e.data.vertices, "co", 3, np.float32).astype(float)
 
 
+def meetbeelden(n):
+    """De vier beelden onderweg en het laatste, bij een simulatie van n beelden."""
+    return (8, 14, 1 + BEELD_UIT, min(28, n), n)
+
+
 def stap_rokdoek(p):
-    """Het rendernet op het einde van elke simulatie, door Blender uitgerekend."""
+    """Het rendernet op het einde van elke simulatie, door Blender uitgerekend, en waar de sleutels dan zitten (ook onderweg)."""
     import bpy
 
     bpy.ops.wm.open_mainfile(filepath=p.werkblend)
@@ -1793,7 +2013,69 @@ def stap_rokdoek(p):
     print("   punten die aan een ander pand hangen", los, flush=True)
     for s in STANDEN:
         uit[s] = rok_op_doek(o, n, doek["x_" + s][-1])
+    diep, sl, nb = Diep(p), p.lees("sleutels"), len(p.lees("ketens")["bestaand"])
+    for s in STANDEN:
+        for i, beeld in enumerate(meetbeelden(len(doek["x_" + s]))):
+            diep.stand(doek["D_" + s][beeld - 1].astype(float)[:nb])
+            uit[f"sl_{s}_{i}"], plek = sleutels_op_doek(net, sl, doek["x_" + s][beeld - 1].astype(float), diep)
+        uit["plek_" + s] = plek
+        print("   sleutels", s, "van het leer mm, gekanteld graden, in de zak gezakt mm", (np.array(plek) * [1e3, 1, 1e3]).round(1).tolist(), flush=True)
     np.savez(p.w("rokdoek.npz"), los=los, **uit)
+
+
+def sleutels_op_doek(net, sl, x, diep=None):
+    """De sleutels in de doekvariant: elke sleutel volgt star het simulatienet onder de zak (kleinste kwadraten over dat stuk).
+    Waar het leer onder de sleutel verder naar buiten komt dan in rust, kantelt en schuift hij net genoeg mee: staal zakt niet in het leer.
+    Met diep (de stand al gezet) zoekt hij ook de kleinste verplaatsing waarbij hij niet in het lichaam steekt; dan mag hij dieper in de zak zakken.
+    Geeft de punten, en per sleutel hoeveel hij in de zak van zijn plaats is (m), hoeveel graden hij kantelt en hoe ver hij in de zak zakt (m)."""
+    v, y, uit = net["v"], sl["v"].copy(), []
+    voor = net["deel"] == 1
+    for k, q in enumerate(SLEUTELS):
+        z0, z1 = q["z"] - q["lang"], q["z"] + q["kop"]
+        zak = np.flatnonzero(voor & (np.abs(net["s"] - q["s"]) < 0.030) & (net["z"] > z0 - 0.010) & (net["z"] < z1))
+        c0, c1 = v[zak].mean(0), x[zak].mean(0)
+        a, _, b = np.linalg.svd((v[zak] - c0).T @ (x[zak] - c1))
+        Q = b.T @ np.diag([1, 1, np.sign(np.linalg.det(b.T @ a.T))]) @ a.T
+        p_ = sl["v"][sl["deel"] == k]
+        mid = p_.mean(0)
+        n, _, as_ = np.linalg.eigh((p_ - mid).T @ (p_ - mid))[1].T  # dunste en langste richting van de sleutel
+        n, as_ = n * np.sign(n @ (mid * [1, 1, 0])), as_ * np.sign(as_[2])
+        onder = np.flatnonzero(voor & (np.abs(net["s"] - q["s"]) < np.where(net["z"] > q["z"] - 1.5 * q["kop"], q["kop"], q["steel"]) + 0.008) & (net["z"] > z0 - 0.008) & (net["z"] < z1 + 0.008))
+        rust = ((v[onder] - mid) @ n).max()
+        g_, dwars = p_ - mid, np.cross(as_, n)
+        w = (x[voor] - c1) @ Q + c0 - mid  # het leer van nu, gezien vanuit de zak; wat nu onder de sleutel ligt telt, ook als dat in rust ergens anders zat
+        langs, opzij, hoogte = w @ as_, np.abs(w @ dwars), w @ n
+        lo, hi = (g_ @ as_).min(), (g_ @ as_).max()
+        z_ = float((v[zak][net["z"][zak] < zakrand(q["s"])] - mid).mean(0) @ as_)
+        kans = []
+        for zakt in (0.0,) if diep is None else (0.0, 0.010, 0.020, 0.030):
+            la = langs + zakt
+            i = (opzij < np.where(la > hi - 2.2 * q["kop"], q["kop"], q["steel"]) + 0.007) & (la > lo - 0.006) & (la < hi + 0.012) & (np.abs(hoogte) < 0.06)
+            tekort, la = hoogte[i] - rust, la[i]
+            for hoek in np.radians(np.arange(-40, 40.1, 0.5 if diep is None else 2)):
+                hoog = float((tekort / math.cos(hoek) - math.tan(hoek) * la).max())  # hoogte van de sleutel bij langs = 0
+                in_zak = max(0.0, hoog + math.tan(hoek) * z_)
+                for extra in (0.0,) if diep is None else (0.0, 0.004, 0.008, 0.012, 0.016):
+                    kans.append((in_zak + extra + 0.004 * abs(hoek) + 0.2 * zakt, hoek, in_zak + extra - math.tan(hoek) * z_, in_zak + extra, zakt))
+
+        def leg(hoek, hoog, zakt, punten):
+            # kantelen rond het punt langs = 0 en opschuiven langs n
+            K_ = schuin((dwars * hoek)[None])[0]
+            if (K_ @ as_) @ n * hoek < 0:
+                K_ = K_.T
+            return (punten @ K_.T + mid + hoog * n - zakt * as_ - c0) @ Q.T + c1
+
+        beste = None
+        for k_ in sorted(kans):
+            d = 0.0 if diep is None else float(diep.meet(leg(k_[1], k_[2], k_[4], g_[::12]))[0].max())
+            if beste is None or d < beste[0] - 0.0005:
+                beste = (d, k_)
+            if d < 0.001:
+                break
+        _, hoek, hoog, in_zak, zakt = beste[1]
+        y[sl["deel"] == k] = leg(hoek, hoog, zakt, g_)
+        uit.append((in_zak, math.degrees(hoek), zakt))
+    return y, uit
 
 
 def varianten(p, s):
@@ -1805,9 +2087,10 @@ def varianten(p, s):
     volg = bo["M_" + s]
     stil = np.concatenate([D, np.tile(D[alle.index("pelvis")], (len(k["namen"]), 1, 1))])
     zb = alle.index(str(k["zakbot"]))
+    x_doek = doek["x_" + s][-1].astype(float)
     star = lambda M: sl["v"] @ M[zb][:3, :3].T + M[zb][:3, 3]
     lbs = lambda M: (R.vervorm(rok["v"], k["rok_bot"].astype(int), k["rok_gew"], M), R.vervorm(net["v"], k["net_bot"].astype(int), k["net_gew"], M), star(M))
-    return D, {"doek": (rd[s], doek["x_" + s][-1].astype(float), star(volg)), "botten_volgen": lbs(volg), "botten_in_rust": lbs(stil)}
+    return D, {"doek": (rd[s], x_doek, rd[f"sl_{s}_4"]), "botten_volgen": lbs(volg), "botten_in_rust": lbs(stil)}
 
 
 def stap_standen(p, wat=STANDEN):
@@ -1836,23 +2119,42 @@ def stap_standen(p, wat=STANDEN):
             d, waar, _ = diep.meet(x)
             np.save(p.w(f"diep_{s}_{naam}.npy"), d)
             ds, ws, _ = diep.meet(xs)
-            uit["standen"][s][naam] = {"rok": kort(d, waar), "sleutels": kort(ds, ws), "rek_simulatienet": rek_kort(net, xn), "doorsnijdt_zichzelf_ribben": snijdt_zichzelf(xn, net["f"])[0]}
+            uit["standen"][s][naam] = {"gedraaid_graden": gedraaid(net, xn), "rok": kort(d, waar), "sleutels": kort(ds, ws), "rek_simulatienet": rek_kort(net, xn), "doorsnijdt_zichzelf_ribben": snijdt_zichzelf(xn, net["f"])[0]}
         a = uit["standen"][s]
         a["beweging_laatste_beeld_mm"] = [round(float(q), 1) for q in np.percentile(np.linalg.norm(np.diff(p.lees("doek")["x_" + s][-2:], axis=0)[0], axis=1) * 1e3, [50, 95, 100])]
         # ook onderweg: het simulatienet tegen de volle meshes, op vier beelden van de beweging
-        dk, a["doek_onderweg_simulatienet"] = p.lees("doek"), {}
-        for beeld in (8, 14, 1 + BEELD_UIT, 28):
+        dk, a["doek_onderweg_simulatienet"], a["sleutels_onderweg"] = p.lees("doek"), {}, {}
+        a["beelden_uithangen"] = len(dk["x_" + s]) - 1 - BEELD_UIT
+        rd = p.lees("rokdoek")
+        a["sleutels_van_het_leer_mm_gekanteld_graden_in_de_zak_gezakt_mm"] = (rd["plek_" + s] * [1e3, 1, 1e3]).round(1).tolist()
+        for i, beeld in enumerate(meetbeelden(len(dk["x_" + s]))[:4]):
             diep.stand(dk["D_" + s][beeld - 1].astype(float)[: len(D)])
             d, waar, _ = diep.meet(dk["x_" + s][beeld - 1].astype(float))
             a["doek_onderweg_simulatienet"][f"beeld_{beeld}"] = kort(d, waar)
-        print("   onderweg", s, json.dumps(a["doek_onderweg_simulatienet"]), flush=True)
+            d, waar, _ = diep.meet(rd[f"sl_{s}_{i}"])
+            a["sleutels_onderweg"][f"beeld_{beeld}"] = kort(d, waar)
+        print("   onderweg", s, {k: (q["dieper_dan_3_mm"], q["diepst_mm"], a["sleutels_onderweg"][k]["diepst_mm"]) for k, q in a["doek_onderweg_simulatienet"].items()}, "gedraaid", a["doek"]["gedraaid_graden"], "beelden", a["beelden_uithangen"], a["beweging_laatste_beeld_mm"], flush=True)
         t = np.linalg.norm(V_["botten_volgen"][0] - V_["doek"][0], axis=1) * 1e3
         a["botten_tot_doek_mm"] = {"mediaan": round(float(np.median(t)), 1), "95_%": round(float(np.percentile(t, 95)), 1), "grootste": round(float(t.max()), 1)}
-        print("  ", s, {k: (v["rok"]["dieper_dan_1_mm"], v["rok"]["dieper_dan_3_mm"], v["rok"]["diepst_mm"], v["rok"].get("in"), "sleutels", v["sleutels"]["dieper_dan_3_mm"], "rek", v["rek_simulatienet"]["grootste_%"], v["rek_simulatienet"]["grootste_erbuiten_%"], "zelf", v["doorsnijdt_zichzelf_ribben"]) for k, v in a.items() if "rok" in v}, a["botten_tot_doek_mm"], flush=True)
+        print("  ", s, {k: (v["rok"]["dieper_dan_1_mm"], v["rok"]["dieper_dan_3_mm"], v["rok"]["diepst_mm"], v["rok"].get("in"), "sleutels", v["sleutels"]["dieper_dan_3_mm"], "rek", v["rek_simulatienet"]["grootste_%"], v["rek_simulatienet"]["grootste_erbuiten_%"], "zelf", v["doorsnijdt_zichzelf_ribben"]) for k, v in a.items() if isinstance(v, dict) and "rok" in v}, a["botten_tot_doek_mm"], flush=True)
     json.dump(uit, open(p.w("standen.json"), "w"), indent=1)
 
 
 # ---------------------------------------------------------------- cijfers.json
+
+
+def actiesom(a):
+    """Controlesom over alle sleutels van een actie."""
+    import hashlib
+
+    h = hashlib.sha1()
+    for laag in a.layers:
+        for strook in laag.strips:
+            for zak in strook.channelbags:
+                for f in zak.fcurves:
+                    h.update(f"{f.data_path}{f.array_index}".encode())
+                    h.update(L._haal(f.keyframe_points, "co", 2, np.float32).tobytes())
+    return h.hexdigest()
 
 
 def vingerafdruk():
@@ -1882,15 +2184,57 @@ def vingerafdruk():
     return uit, [(b.name, b.parent.name if b.parent else None, np.array(b.matrix_local), b.length) for b in sk.data.bones]
 
 
-# Afgelezen in Front.png en Left.png (beeldpunten); de schaal komt uit de lichaamslengte van 1,804 m.
+# Afgelezen in Front.png, Left.png en Back.png (beeldpunten); de schaal komt uit de lichaamslengte van 1,804 m.
 REF_MAAT = {
-    "Front.png": {"figuur": (11, 1510), "breedte": {"0.90": (451, 671), "0.70": (452, 678.5), "0.40": (459, 690)}, "voor_r": {"0.90": (451, 542), "0.70": (452, 531), "0.40": (459, 516)}, "voor_l": {"0.90": (547, 671), "0.70": (564, 678.5), "0.40": (595.5, 690)}, "laagst": {"voor_r": 0.073, "voor_l": 0.200}, "zoom_hoogste_inkeping": {"voor_r": 0.175, "voor_l": 0.300}, "bovenrand": (1.085, 1.105)},
+    "Front.png": {"figuur": (11, 1510), "breedte": {"0.90": (451, 671), "0.70": (452, 678.5), "0.40": (459, 690)}, "voor_r": {"0.90": (451, 542), "0.70": (452, 531), "0.40": (459, 516), "0.18": (466, 508)}, "voor_l": {"0.90": (547, 671), "0.70": (564, 678.5), "0.40": (595.5, 690)}, "laagst": {"voor_r": 0.073, "voor_l": 0.200}},
     "Left.png": {"figuur": (18, 1499), "breedte": {"0.90": (392, 495), "0.70": (379, 495), "0.40": (371, 491)}, "laagst": {"voor_r": 0.100, "voor_l": 0.175}},
 }
+# zak en sleutels in Front.png: (links, rechts) of (boven, onder) in beeldpunten; het midden van de figuur ligt op 512, de zool op 1510
+REF_ZAK = {
+    "zak breedte halverwege": (571, 658),
+    "zak hoogte aan de binnenkant": (688, 829),
+    "zak hoogte aan de heupkant": (706, 833),
+    "zak bovenrand tot riem (leer) binnenkant": (605, 688),
+    "grote sleutel breedte van de kop": (587.5, 618),
+    "grote sleutel boven de zakrand": (632, 698),
+    "grote sleutel breedte van de steel": (598, 610),
+    "kleine sleutel breedte van de kop": (622, 636.5),
+    "kleine sleutel boven de zakrand": (663.5, 702),
+}
+REF_INKEPING = {"voor_r": 0.178, "voor_l": 0.300, "achter_l": 0.355, "achter_r": 0.283}  # hoogste inkeping in de onderrand
 
 
-def maten(rok):
-    """Dezelfde maten op het model als in de referentie: in het aanzicht van voren en van links, voorpanden."""
+def zakmaten(rok, sl):
+    """Zak en sleutels in het aanzicht van voren, zoals ze in Front.png gemeten zijn."""
+    v, deel, s, z = rok["v"], rok["deel"], rok["s"], rok["z"]
+    k = 1804.0 / (REF_MAAT["Front.png"]["figuur"][1] - REF_MAAT["Front.png"]["figuur"][0])
+    zak = deel == 4
+    halver = zak & (np.abs(z - 0.900) < 0.004)
+    m = {"zak breedte halverwege": np.ptp(v[halver, 0])}
+    top = {}
+    for naam, a, b in (("zak hoogte aan de binnenkant", 0.010, 0.022), ("zak hoogte aan de heupkant", ZAK["s1"] - ZAK["s0"] - 0.022, ZAK["s1"] - ZAK["s0"] - 0.010)):
+        q = v[zak & (s > ZAK["s0"] + a) & (s < ZAK["s0"] + b), 2]
+        m[naam], top[naam] = np.ptp(q), q.max()
+    leer = v[(deel == 1) & (s > ZAK["s0"]) & (s < ZAK["s0"] + 0.02), 2].max()
+    m["zak bovenrand tot riem (leer) binnenkant"] = leer - top["zak hoogte aan de binnenkant"]
+    for i, naam in enumerate(("grote", "kleine")):
+        q, w = sl["v"][sl["deel"] == i], SLEUTELS[i]
+        kop = q[np.abs(q[:, 2] - w["z"]) < 0.3 * w["kop"]]
+        steel = q[np.abs(q[:, 2] - w["z"] + 3.2 * w["kop"]) < 0.004]
+        rand = v[zak & (np.abs(v[:, 0] - np.median(steel[:, 0])) < 0.004), 2].max()
+        m[naam + " sleutel breedte van de kop"], m[naam + " sleutel boven de zakrand"] = np.ptp(kop[:, 0]), q[:, 2].max() - rand
+        if i == 0:
+            m["grote sleutel breedte van de steel"] = np.ptp(steel[:, 0])
+    uit = {}
+    for naam, (a, b) in REF_ZAK.items():
+        uit[naam] = {"model_mm": round(float(m[naam] * 1e3), 1), "referentie_mm": round((b - a) * k, 1), "verschil_%": round(float(m[naam] * 1e5 / ((b - a) * k) - 100), 1)}
+    uit["kop van de grote sleutel als deel van de zakbreedte"] = {"model": round(float(m["grote sleutel breedte van de kop"] / m["zak breedte halverwege"]), 2), "referentie": round((618 - 587.5) / (658 - 571), 2)}
+    return uit
+
+
+def maten(p, rok):
+    """Dezelfde maten op het model als in de referentie: in het aanzicht van voren en van links, voorpanden, de zak en de sleutels."""
+    V = Vlak(p)
     v, deel = rok["v"], rok["deel"]
     voor = (deel == 0) | (deel == 1) | (deel == 4)
     uit = {}
@@ -1903,22 +2247,26 @@ def maten(rok):
             for h, (a, b) in R_[soort].items():
                 m = (np.abs(v[:, 2] - float(h)) < 0.004) & (voor if soort == "breedte" else deel == PANDEN.index(soort))
                 x = v[m, as_]
-                u[f"{soort} op z {h}"] = {"model_mm": round(float(np.ptp(x) * 1e3)), "referentie_mm": round((b - a) * k)}
+                u[f"{soort} op z {h}"] = {"model_mm": round(float(np.ptp(x) * 1e3)), "referentie_mm": round((b - a) * k), "verschil_%": round(float(np.ptp(x) * 1e5 / ((b - a) * k) - 100), 1)}
         for pand, z in R_["laagst"].items():
             u["laagste punt " + pand] = {"model_mm": round(float(v[deel == PANDEN.index(pand), 2].min() * 1e3)), "referentie_mm": round(z * 1e3)}
         uit[beeld] = {"mm_per_beeldpunt": round(k, 4), "maten": u}
+    uit["zak_en_sleutels_van_voren"] = zakmaten(rok, p.lees("sleutels"))
     zoom = {}
     for i, pand in enumerate(PANDEN):
+        # alleen langs de onderrand: kolommen die over de hele kapotte zone tussen de twee zijranden liggen
+        M = p.lees(f"masker_{pand}")
+        sm, laag = zoomlaag(M)
+        a, b = V.rand(pand, np.linspace(LAAGST[pand], ZOOM[pand] + 0.12, 40))
+        w = (sm > a.max() + 0.003) & (sm < b.min() - 0.003) & ~np.isnan(laag)
+        laag = laag[w]
+        zoom[pand] = {"zoom_laagste_mm": round(float(laag.min() * 1e3)), "zoom_hoogste_mm": round(float(laag.max() * 1e3)), "zoom_gemiddeld_mm": round(float(laag.mean() * 1e3)), "referentie_hoogste_inkeping_mm": round(REF_INKEPING[pand] * 1e3)}
         m = np.flatnonzero(deel == i)
-        s = np.floor(rok["s"][m] / 0.004).astype(int)
-        laag = np.array([v[m[s == q], 2].min() for q in np.unique(s)[1:-1]])
-        zoom[pand] = {"zoom_laagste_mm": round(float(laag.min() * 1e3)), "zoom_hoogste_mm": round(float(laag.max() * 1e3)), "zoom_gemiddeld_mm": round(float(laag.mean() * 1e3))}
         w = m[rok["z"][m] > 1.05]
         q = [v[w[np.abs(rok["s"][w] - a) < 0.003], 2].max() for a in np.linspace(rok["s"][w].min() + 0.004, rok["s"][w].max() - 0.004, 24)]
         zoom[pand]["bovenrand_z_mm"] = [round(float(min(q) * 1e3)), round(float(max(q) * 1e3))]
     uit["panden"] = zoom
-    r = REF_MAAT["Front.png"]
-    uit["referentie_afgelezen"] = {"bovenrand_z_mm": [round(q * 1e3) for q in r["bovenrand"]], "zoom_hoogste_inkeping_mm": {k: round(q * 1e3) for k, q in r["zoom_hoogste_inkeping"].items()}, "nauwkeurigheid": "met het oog afgelezen, ongeveer 3 beeldpunten (4 mm); in de kapotte zoom 10 mm"}
+    uit["referentie_afgelezen"] = {"bovenrand_z_mm": [1085, 1105], "nauwkeurigheid": "met het oog afgelezen, ongeveer 3 beeldpunten (4 mm) voor de panden en 1 beeldpunt voor zak en sleutels; in de kapotte zoom 10 mm"}
     return uit
 
 
@@ -1927,7 +2275,7 @@ def stap_meten(p):
 
     bpy.ops.wm.open_mainfile(filepath=p.bron)
     oud, oudb = vingerafdruk()
-    stand_oud = {a.name: len(a.layers) for a in bpy.data.actions}
+    stand_oud = {a.name: actiesom(a) for a in bpy.data.actions}
     bpy.ops.wm.open_mainfile(filepath=p.werkblend)
     nieuw, nieuwb = vingerafdruk()
     nb = [b for b in nieuwb if not b[0].startswith("LV01_schort_")]
@@ -1943,7 +2291,9 @@ def stap_meten(p):
         "botten_lengte_grootste_verschil": max(abs(a[3] - b[3]) for a, b in zip(oudb, nb)),
         "manny_botten": sum(not b[0].startswith("LV01_") for b in oudb),
         "haarbotten": sum(b[0].startswith("LV01_") for b in oudb),
-        "acties_van_vroeger_weg": [a for a in stand_oud if a not in bpy.data.actions],
+        "acties_vergeleken": len(stand_oud),
+        "acties_van_vroeger_weg_of_anders": [n for n, q in stand_oud.items() if n not in bpy.data.actions or actiesom(bpy.data.actions[n]) != q],
+        "acties_erbij": [a.name for a in bpy.data.actions if a.name not in stand_oud],
     }
     print("   onveranderd", json.dumps(ongewijzigd), flush=True)
     obj = {}
@@ -1969,7 +2319,7 @@ def stap_meten(p):
     o, eigen = bpy.data.objects["LV01_schort_rok"], {}
     for s in ("hoge_trap", "hurkzit"):
         sk.animation_data.action = bpy.data.actions["SCHORT_" + s]
-        bpy.context.scene.frame_set(1 + BEELD_UIT + BEELD_NEER)
+        bpy.context.scene.frame_set(len(p.lees("doek")["x_" + s]))
         bpy.context.view_layer.update()
         x = L._haal(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices, "co", 3, np.float32).astype(float)
         eigen["SCHORT_" + s] = round(float(np.linalg.norm(x - varianten(p, s)[1]["botten_volgen"][0], axis=1).max() * 1e3), 4)
@@ -1989,12 +2339,13 @@ def stap_meten(p):
     p.cijfers(
         objecten=obj,
         dikte_mm={"heel": round(2 * HALF * 1e3, 2), "omslag": round(2 * HALF * 1e3 + 0.7, 2), "kapotte_zoom": round(2 * HALF * 1e3 * 0.7, 2)},
-        maten=maten(rok),
+        maten=maten(p, rok),
         onveranderd=ongewijzigd,
         botten={"aantal": len(botten), "lijst": botten, "bot_van_de_zak_en_de_sleutels": str(k["zakbot"])},
         actie_in_de_blend_tegenover_rekenwerk_mm=eigen,
         rendernet_aan_ander_pand=[{"pand": q, "punten_aan_ander_pand": a, "eigen_punten_niet_mee": b} for q, (a, b) in zip(PANDEN, los)],
-        simulatie={"beelden_naar_de_stand": BEELD_UIT, "beelden_uithangen": BEELD_NEER, "beelden_per_s": 24, "botsafstand_mm": BOTS * 1e3},
+        simulatie={"beelden_naar_de_stand": BEELD_UIT, "beelden_uithangen_hoogstens": BEELD_NEER, "stil_onder_mm_per_beeld": STIL * 1e3, "beelden_per_s": 24, "botsafstand_mm": BOTS * 1e3},
+        stand_ontspannen_schort={"actie": "ST_" + EIGEN_STAND, "linkerbovenarm_graden_van_de_heup_af": float(p.lees("schortstand")["graden"]), "hand_tot_broek_mm_per_graden": {str(a): round(b * 1e3, 1) for a, b in p.lees("schortstand")["reeks"].tolist()}},
         **proef,
     )
 
@@ -2041,6 +2392,7 @@ class Toneel:
 
         self.p, self.sc, self.sk = p, sc, sk
         self.o, self.n = bpy.data.objects["LV01_schort_rok"], bpy.data.objects["LV01_schort_rok_sim"]
+        self.sl = bpy.data.objects["LV01_schort_sleutels"]
         self.ketens = p.lees("ketens")["namen"].tolist()
         self.pelvis = p.lees("skelet")["namen"].tolist().index("pelvis")
         self.rust = p.lees("net")["v"]
@@ -2051,13 +2403,17 @@ class Toneel:
         for b in self.sk.pose.bones:
             b.matrix_basis.identity()
         self.sk.animation_data.action = bpy.data.actions["SCHORT_" + s]
-        self.sc.frame_set(1 + BEELD_UIT + BEELD_NEER)
+        self.sc.frame_set(len(self.p.lees("doek")["x_" + s]))
         if variant == "botten_in_rust":
             self.sk.animation_data.action = None
             for n in self.ketens:
                 self.sk.pose.bones[n].matrix_basis.identity()
         bpy.context.view_layer.update()
         doek = self.p.lees("doek")
+        sl = self.p.lees("sleutels")
+        self.sl.data.vertices.foreach_set("co", (self.p.lees("rokdoek")[f"sl_{s}_4"] if variant == "doek" else sl["v"]).astype(np.float32).ravel())
+        self.sl.data.update()
+        self.sl.modifiers["Botten"].show_viewport = self.sl.modifiers["Botten"].show_render = variant != "doek"
         if variant == "doek":
             rok_op_doek(self.o, self.n, doek["x_" + s][-1])
         else:
@@ -2069,7 +2425,32 @@ class Toneel:
         return q[0], q[1] - 0.08, 0.60
 
 
-def stap_beelden(p, wat=("naast", "dichtbij", "standen", "botten", "zonder", "simnet")):
+def blad_v1v2(p, paneel, pad):
+    """Referentie, versie 1 en versie 2 naast elkaar: voor, links, achter en de zak van dichtbij. Knipt uit de bladen die er al zijn."""
+    from PIL import Image
+
+    def vak(map_, blad, kolom, rij, b, h):
+        im = Image.open(os.path.join(map_, blad + ".jpg")).convert("RGB")
+        x, y = kolom * (b + 4), rij * (h + 26) + 22
+        return im.crop((x, y, x + b, y + h))
+
+    rijen, titels = [], []
+    for naam, blad, kolom, b, h in (("voor", "rok_naast_referentie", 0, 600, 1040), ("links", "rok_naast_referentie", 2, 600, 1040), ("achter", "rok_naast_referentie", 3, 600, 1040), ("zak", "rok_dichtbij", 0, 620, 620)):
+        drie = [vak(p.beelden, blad, kolom, 0, b, h), vak(V1, blad, kolom, 1, b, h), vak(p.beelden, blad, kolom, 1, b, h)]
+        if naam == "zak":  # even hoog als de andere rijen
+            drie = [q.resize((1040, 1040), Image.LANCZOS) for q in drie]
+        rijen.append([np.asarray(q) / 255.0 for q in drie]), titels.append([f"{w}, {naam}" for w in ("referentie", "versie 1", "versie 2")])
+    # boven voor, links en achter; onder de zak
+    paneel([rijen[0] + rijen[1] + rijen[2]], [titels[0] + titels[1] + titels[2]], pad)
+    a = Image.open(pad).copy()
+    paneel([rijen[3]], [titels[3]], pad)
+    b = Image.open(pad).copy()
+    blad = Image.new("RGB", (max(a.width, b.width), a.height + b.height), (28, 28, 28))
+    blad.paste(a, (0, 0)), blad.paste(b, (0, a.height))
+    blad.save(pad, quality=90)
+
+
+def stap_beelden(p, wat=("naast", "dichtbij", "standen", "botten", "zonder", "rondom", "v1v2", "simnet")):
     import bpy
     from samen_arm import paneel
 
@@ -2093,10 +2474,16 @@ def stap_beelden(p, wat=("naast", "dichtbij", "standen", "botten", "zonder", "si
         for q in schort:
             q.hide_render = q.name.endswith("_sim")
         paneel([rij], [["met schort, voor", "met schort, schuin", "schort verborgen, voor", "schort verborgen, schuin"]], pad("met_en_zonder"))
+    if "rondom" in wat:
+        rij = [neem((0, 0, 0.93), 0.96, a, 0, True, 620, 1100) for a in range(0, 360, 45)]
+        t = ["voor", "schuin links voor", "links", "schuin links achter", "achter", "schuin rechts achter", "rechts", "schuin rechts voor"]
+        paneel([rij[:4], rij[4:]], [t[:4], t[4:]], pad("heel_personage_rondom"))
+    if "v1v2" in wat:
+        blad_v1v2(p, paneel, pad("rok_v1_v2_referentie"))
     if "standen" in wat:
         T, rijen, titels = Toneel(p, sc, sk), [], []
         c = json.load(open(p.w("standen.json")))["standen"]
-        for i in range(0, 8, 2):
+        for i in range(0, len(STANDEN), 2):
             r, t = [], []
             for s in STANDEN[i : i + 2]:
                 m = T.zet(s, "doek")
@@ -2185,7 +2572,12 @@ def stap_bewaar(p):
     som = lambda f: hashlib.sha1(open(f, "rb").read()).hexdigest()
     paren = [(p.werkblend, p.blend)] + [(p.w(f"schort_{s}.png"), os.path.join(p.uit, f"schort_{s}.png")) for s in ("kleur", "ruwheid", "normal")]
     for a, b in paren:
-        shutil.copyfile(a, b)
+        if os.path.exists(b):
+            os.remove(b)
+        try:
+            os.link(a, b)  # zelfde schijf: geen tweede kopie van 300 MB
+        except OSError:
+            shutil.copyfile(a, b)
     if p.kopie:
         os.makedirs(os.path.join(p.kopie, "beelden"), exist_ok=True)
         namen = [os.path.basename(b) for _, b in paren] + ["cijfers.json"] + ["beelden/" + f for f in sorted(os.listdir(p.beelden))]
@@ -2203,12 +2595,15 @@ STAPPEN = {"haal": stap_haal, "vorm": stap_vorm, "textuur": stap_textuur, "bouw"
 def main(argv):
     import time
 
-    argv, optie = list(argv), {"--werk": None, "--naam": "personage_schort_v1", "--kopie": None}
+    argv, optie = list(argv), {"--werk": None, "--naam": "personage_schort_v2", "--kopie": None}
     for k in optie:
         if k in argv:
             i = argv.index(k)
             optie[k] = argv[i + 1]
             del argv[i : i + 2]
+    import bpy
+
+    bpy.context.preferences.filepaths.save_version = 0  # geen .blend1 naast elk werkbestand
     p = Paden(*argv[:2], optie["--werk"], optie["--naam"])
     p.kopie = optie["--kopie"]
     for stap in argv[2:] or list(STAPPEN):
