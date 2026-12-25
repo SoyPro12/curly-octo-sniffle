@@ -49,6 +49,8 @@ VASTE_HALS = None  # pad van een bestaande doel_hals.txt: de hals wordt dan niet
 # In die lijst mag ook de rest van het hoofd anders zijn dan in doel_ogen.txt, zoals de mond in mh_v6_doel/doel_mond_hals_v2.txt.
 KAARTEN = os.path.join(HOOFD, "mh_v2", "kaarten")  # kleur.png en normal.png van het hoofd; voor v6: mh_v6/kaarten (hoofd_mh_v6.py)
 
+HERSTEL = None  # functie(p, d) die de lijsten van het nieuwe lichaam nog aanpast voor de blend gemaakt wordt (samen_herstel.py)
+
 
 class Paden:
     def __init__(self, lichaam, kaart, uit):
@@ -1066,6 +1068,8 @@ def stap_blend(p):
     from lichaam_rig import STAPJES
 
     d, V, G = nieuw_lichaam(p), p.lees("vorm"), p.lees("gewicht")
+    if HERSTEL:
+        HERSTEL(p, d)
     namen = d["botnamen"].tolist()
     bpy.ops.wm.open_mainfile(filepath=p.lichaam)
     arm, ob = bpy.data.objects["Armature"], bpy.data.objects["LV01_T_lichaam"]

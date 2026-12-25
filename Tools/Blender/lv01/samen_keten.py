@@ -3,6 +3,8 @@
 Gebruik: python samen_keten.py <doellijst.txt> <map voor het hoofd> <map voor het personage> <werkmap> [opties]
   bijvoorbeeld: python samen_keten.py doel_mond_hals_v3.txt .../hoofd/mh_v7/ .../samen/geheel_v3/ <scratch>/keten_v3 --naam personage_v3 --obj MHC_tripo_v1_huid_v7.obj
 Opties: --naam <naam van de blend>   --obj <naam van de OBJ>   --vorige <blend voor het blad hoofd_v1_naast_v2.jpg>
+        --herstel      ook de herstellingen van samen_herstel.py, met de bladen slang_, kleren_ en nek_achter_
+        --kaarten <map>  bestaande kaarten gebruiken: er wordt niet gebakken en <map voor het hoofd> blijft ongemoeid
         --bron <map>   de map met hoofd-mh, lichaam en arm-b-plaat (standaard de map drie boven de Python-omgeving)
 
 Alles wordt in de werkmap gemaakt en pas als het klaar is naar de twee mappen gekopieerd en teruggelezen. Een map die al een andere
@@ -63,6 +65,8 @@ def main():
     k.add_argument("--obj", default="MHC_tripo_v1_huid_v6.obj")
     k.add_argument("--vorige", default=LV01 + "/samen/geheel/personage_v1.blend")
     k.add_argument("--bron", default=os.path.abspath(os.path.join(sys.prefix, "..")))
+    k.add_argument("--herstel", action="store_true")
+    k.add_argument("--kaarten")
     a = k.parse_args()
     doel, werk = os.path.abspath(a.doel), os.path.abspath(a.werk)
     blend = os.path.join(a.personage, a.naam + ".blend")
@@ -76,11 +80,13 @@ def main():
         subprocess.run([sys.executable, os.path.join(HIER, script), *arg], check=True)
         print("== %s: %.1f minuten" % (script, (time.time() - t) / 60), flush=True)
 
-    draai("hoofd_mh_v6.py", bron("hoofd-mh", "in"), bron("hoofd-mh", "werk"), LV01 + "/hoofd", os.path.join(werk, "bak"), h, "--doel", doel, "--obj", a.obj, "vorm", "bak", "meng", "meten")
-    basis = [bron("lichaam", "batterij", "lichaam_v2.blend"), bron("arm-b-plaat", "robotarm_manny.blend"), bron("lichaam", "rig"), doel, g, "--kaarten", os.path.join(h, "kaarten"), "--naam", a.naam]
+    if not a.kaarten:
+        draai("hoofd_mh_v6.py", bron("hoofd-mh", "in"), bron("hoofd-mh", "werk"), LV01 + "/hoofd", os.path.join(werk, "bak"), h, "--doel", doel, "--obj", a.obj, "vorm", "bak", "meng", "meten")
+    basis = [bron("lichaam", "batterij", "lichaam_v2.blend"), bron("arm-b-plaat", "robotarm_manny.blend"), bron("lichaam", "rig"), doel, g, "--kaarten", a.kaarten or os.path.join(h, "kaarten"), "--naam", a.naam] + ["--herstel"] * a.herstel
     draai("samen_geheel.py", *basis)
-    draai("samen_geheel.py", *basis, "naast:" + os.path.abspath(a.vorige))
-    lever(h, a.hoofd, [a.obj, "cijfers.json", "kaarten/kleur.png", "kaarten/normal.png"])
+    draai("samen_geheel.py", *basis, "naast:" + os.path.abspath(a.vorige), *["naast_herstel:" + os.path.abspath(a.vorige)] * a.herstel)
+    if not a.kaarten:
+        lever(h, a.hoofd, [a.obj, "cijfers.json", "kaarten/kleur.png", "kaarten/normal.png"])
     lever(g, a.personage, [a.naam + ".blend", "kaart.npz", "cijfers.json"] + ["beelden/" + n for n in sorted(os.listdir(os.path.join(g, "beelden"))) if n.endswith(".jpg")])
     print("KLAAR %s in %.1f minuten" % (blend, (time.time() - begin) / 60), flush=True)
 

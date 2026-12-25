@@ -1,10 +1,11 @@
 """Voegt LV01 samen tot een personage: lichaam met batterij, robotarm B en het hoofd met MetaHuman-topologie.
 
-Gebruik: python samen_geheel.py <lichaam_v2.blend> <robotarm_manny.blend> <map lichaam/rig> <doel_hals.txt> <uitvoermap> [--kaarten <map>] [--naam <naam>] [stap ...]
+Gebruik: python samen_geheel.py <lichaam_v2.blend> <robotarm_manny.blend> <map lichaam/rig> <doel_hals.txt> <uitvoermap> [--kaarten <map>] [--naam <naam>] [--herstel] [stap ...]
 Naast de lichaam-blend horen kaart.npz en werk/slangpad.npy te liggen (lichaam_batterij.py maakt ze). Zonder stap loopt alles.
 
   --kaarten   map met kleur.png en normal.png van het hoofd (standaard hoofd/mh_v2/kaarten)
   --naam      naam van de blend (standaard personage_v1)
+  --herstel   de herstellingen van samen_herstel.py: kleren over het hoofd, kraag in de nek, open randen en de slang (personage_v3)
 personage_v1 is gemaakt met samen/geheel/doel_hals_v2.txt en zonder opties; personage_v2 met hoofd/mh_v6_doel/doel_mond_hals_v2.txt
 (ogen, mond en hals), --kaarten hoofd/mh_v6/kaarten (hoofd_mh_v6.py) en --naam personage_v2.
 
@@ -14,6 +15,7 @@ personage_v1 is gemaakt met samen/geheel/doel_hals_v2.txt en zonder opties; pers
   meten     cijfers.json: halsnaad, doorsteken, binnenkant, rek, handen, rechterarmsgat, onveranderde punten
   beelden   panelen in <uitvoermap>/beelden; een deel kan met beelden:rust,standen,schouder,hals,armsgat
   naast     alleen op verzoek, naast:<andere blend>: hoofd van die blend naast dat van deze, zonder haar en baard, zelfde camera en licht
+  naast_herstel  alleen op verzoek, naast_herstel:<andere blend>: slang, kleren en nek van die blend naast die van deze
 
 Waarom de armketen opnieuw loopt en niet verder gaat op lichaam_v3.blend: de gewichten rond de schouder, de huidkap, de slang en
 de standen veranderen, en de hoofdketen neemt daar de gewichten van de hals uit over. Zo blijft de naad vanzelf dicht.
@@ -44,6 +46,8 @@ import samen_arm as A  # noqa: E402  (brengt bpy mee)
 import samen_hoofd as H  # noqa: E402
 import lichaam_batterij as L  # noqa: E402
 import lichaam_rig as R  # noqa: E402
+
+HERSTEL = False  # zie --herstel
 
 # De rechterarm per stand. De standen waren gemaakt voor de dunnere arm van Tripo. u = bovenarm, l = onderarm (richting).
 STANDEN_R = {
@@ -94,7 +98,45 @@ def stap_arm(p):
 def stap_hoofd(p):
     for stap in ("haal", "lijn", "vorm", "rand", "kleur", "haar", "gewichten", "blend"):
         print("== hoofd:", stap, flush=True)
-        H.STAPPEN[stap](p.hoofd)
+        if stap == "blend" and HERSTEL:
+            stap_herstel(p)
+        else:
+            H.STAPPEN[stap](p.hoofd)
+
+
+def stap_herstel(p):
+    """De blend van de hoofdketen, met de herstellingen van samen_herstel.py erin."""
+    import bpy
+    import samen_herstel as X
+    from scipy.spatial import cKDTree
+
+    A_, namen, _ = A.verzamel(p.arm)
+    standen = {n: R.matrices(P) for n, P in A.alle_standen(p).items()}
+    d_ = p.hoofd.lees("skelet")
+    hoofd = {"hoofd_" + n: R.matrices(R.maak_stand({"hoofd": v}, d_["namen"].tolist(), d_["ouder"], d_["kop"].astype(float))) for n, v in H.HOOFDSTANDEN.items()}
+    star = {n: v for n, v in A_.items() if n.startswith(A.ARM) and v[2].shape[1] == 1}
+    cl = namen.index("clavicle_r")
+    werk = {n[len(A.ARM):]: v[:2] for n, v in star.items() if v[2][0, 0] == cl}
+    arm = [(v[0], v[2], v[3]) for v in star.values() if v[2][0, 0] != cl]
+    pad = np.load(p.arm.w("slangpad.npy"))
+    q, _, b, g = A_["LV01_K_batterij_slang"]
+    W = X.vol(b, g, len(namen))[cKDTree(q).query(pad, 24)[1]].mean(1)
+    uit = {}
+
+    def pas_aan(ph, d):
+        uit["kleren"] = X.kleren(ph, d, {**standen, **hoofd}, werk, cl)
+        uit["pad"], uit["gewicht"], uit["slang"] = X.slang(d, pad, W, arm, standen)
+
+    H.HERSTEL = pas_aan
+    try:
+        H.stap_blend(p.hoofd)
+    finally:
+        H.HERSTEL = None
+    bpy.ops.wm.open_mainfile(filepath=p.hoofd.blend)
+    np.save(p.hoofd.w("slangpad.npy"), A.herbouw_slang(uit["pad"], uit["gewicht"]))
+    bpy.context.view_layer.update()
+    bpy.ops.wm.save_as_mainfile(filepath=p.hoofd.blend, compress=True)
+    p.cijfers(herstel={k: uit[k] for k in ("kleren", "slang")})
 
 
 def stap_bewaar(p):
@@ -137,6 +179,9 @@ def stap_meten(p, alleen=None):
     c0 = q[t].mean(1)
     kraag = np.zeros(len(t), bool)  # de verborgen kraag is het laatste stuk dat de hoofdketen toevoegt
     kraag[np.flatnonzero(nieuw)[-len(p.hoofd.lees("rand")["kraag"]):]] = True
+    if HERSTEL:  # met de omslag erbij
+        kraag[:] = False
+        kraag[np.load(p.hoofd.w("herstel_randen.npz"))["kraag_driehoeken"]] = True
     kraag &= c0[:, 0] < -0.06
     skelet, sc = bpy.data.objects["Armature"], bpy.context.scene
     per = {}
@@ -166,6 +211,10 @@ def stap_meten(p, alleen=None):
     x[nr] = q
     e = e[np.linalg.norm(x[e].mean(1) - A.J, axis=1) < A.REIK]
     uit["open_randen_bij_de_schouder"] = sorted((len(r) for r, _ in L.lussen(e)), reverse=True)
+    if HERSTEL:
+        import samen_herstel as X
+
+        uit["zicht_op_losse_randen"] = X.zicht_op_randen(p.hoofd, A_, kaart, {n: R.matrices(P) for n, P in A.alle_standen(p).items()})
     p.cijfers(**uit)
     samenvatting(p)
 
@@ -392,14 +441,50 @@ def stap_naast(p, wat):
     for d in delen:
         blad.paste(d, (0, y))
         y += d.height
-    blad.save(os.path.join(p.beelden, "hoofd_v1_naast_v2.jpg"), quality=92)
+    kort = [n.replace("personage_", "") for n in namen]
+    blad.save(os.path.join(p.beelden, "hoofd_%s_naast_%s.jpg" % tuple(kort)), quality=92)
 
 
-STAPPEN = {"arm": stap_arm, "hoofd": stap_hoofd, "bewaar": stap_bewaar, "meten": stap_meten, "beelden": stap_beelden, "naast": stap_naast}
+def stap_naast_herstel(p, wat):
+    """slang_, kleren_ en nek_achter_<oud>_naast_<nieuw>.jpg: elke rij oud naast nieuw, zelfde camera en licht."""
+    import types
+
+    import bpy
+
+    alle = A.alle_standen(p)
+    # stand, plek in rust, bot dat die plek volgt, halve breedte, hoek, helling, zonder haar
+    blad = {
+        "slang": [(n, (-0.150, -0.02, 1.225), "spine_03", 0.115, az, el, False) for n in ("ontspannen", "op_de_tenen", "arm_langs_dij", "rust", "armen_omhoog") for az, el in ((-25, 4), (-80, 4))],
+        "kleren": [("uitval", (-0.047, -0.053, 1.467), "spine_05", 0.045, -15, 15, True), ("stoot_links", (-0.058, -0.018, 1.501), "spine_05", 0.045, -40, 30, True), ("armen_omhoog", (-0.051, -0.045, 1.478), "spine_05", 0.045, -15, 20, True),
+                   ("armen_omhoog", (-0.052, 0.062, 1.533), "spine_05", 0.045, -170, 25, True), ("hurkzit", (0.084, 0.021, 1.540), "spine_05", 0.045, 60, 35, True), ("rust", (-0.050, -0.040, 1.478), "spine_05", 0.045, -15, 20, True)],
+        "nek_achter": [("rust", (0.0, 0.07, 1.52), "spine_05", h, 180, el, True) for h, el in ((0.10, 12), (0.045, 10), (0.045, 50))] + [(n, (0.0, 0.07, 1.52), "spine_05", 0.10, 180, 12, True) for n in ("hurkzit", "stoot_links")],
+    }  # fmt: skip
+    beeld = {}
+    for k, blend in enumerate((os.path.abspath(wat[0]), p.blend)):
+        sc, neem, _, skelet = A.opstelling(types.SimpleNamespace(blend=blend, werk=p.werk, beelden=p.beelden))
+        sc.cycles.samples, sc.render.threads = 24, 4
+        for naam, rijen in blad.items():
+            for i, (stand, q, bot, half, az, el, kaal) in enumerate(rijen):
+                A.zet_stand(sc, skelet, stand)
+                bpy.data.objects["LV01_T_haar_voorlopig"].hide_render = kaal
+                D = alle[stand].D(bot)
+                beeld[naam, i, k] = neem((D @ np.array([*q, 1.0]))[:3], half, az + math.degrees(math.atan2(D[1, 0], D[0, 0])), el, True, 620, 620)
+    kort = [os.path.splitext(os.path.basename(q))[0].replace("personage_", "") for q in (wat[0], p.blend)]
+    for naam, rijen in blad.items():
+        cellen = [(beeld[naam, i, k], f"{kort[k]}: {v[0]}, hoek {v[4]}, helling {v[5]}") for i, v in enumerate(rijen) for k in (0, 1)]
+        rij = [cellen[i : i + 4] for i in range(0, len(cellen), 4)]
+        A.paneel([[c[0] for c in r_] for r_ in rij], [[c[1] for c in r_] for r_ in rij], os.path.join(p.beelden, "%s_%s_naast_%s.jpg" % (naam, *kort)))
+
+
+STAPPEN = {"arm": stap_arm, "hoofd": stap_hoofd, "bewaar": stap_bewaar, "meten": stap_meten, "beelden": stap_beelden, "naast": stap_naast, "naast_herstel": stap_naast_herstel}
 
 
 def main(argv):
+    global HERSTEL
     argv, naam = list(argv), "personage_v1"
+    if "--herstel" in argv:
+        argv.remove("--herstel")
+        HERSTEL = True
     for optie in ("--kaarten", "--naam"):
         if optie in argv:
             i = argv.index(optie)
@@ -411,7 +496,7 @@ def main(argv):
                 H.KAARTEN = os.path.abspath(waarde)
                 assert all(os.path.exists(os.path.join(H.KAARTEN, k + ".png")) for k in ("kleur", "normal")), H.KAARTEN
     p = Paden(*argv[:5], naam)
-    for stap in argv[5:] or [k for k in STAPPEN if k != "naast"]:
+    for stap in argv[5:] or [k for k in STAPPEN if not k.startswith("naast")]:
         print("==", stap, flush=True)
         stap, _, wat = stap.partition(":")
         STAPPEN[stap](p, *([wat.split(",")] if wat else []))

@@ -815,13 +815,7 @@ def _slang(p, d, col_arm, lijn, skelet, namen, Vector, BVHTree):
     raak, nr = np.array(raak), np.array(nr)
     bocht = K.kromme(np.array([pad[-1] - eind * 0.004, pad[-1] + eind * 0.005, raak + nr * 0.0075, raak + nr * 0.001, raak - nr * 0.004]), 0.0008)
     tuit = K.koppel(K.buis(bocht, 0.0052, 20), K.draaivorm(raak - nr * 0.001, nr, [(0.0, 0.0), (0.0098, 0.0), (0.0098, 0.0020), (0.0085, 0.0030), (0.0066, 0.0032), (0.0066, 0.0055), (0.0050, 0.0058)], 28))
-    nieuw = [(n_, q, mt, rw, "LV01_K_batterij_" + n_) for n_, q, mt, rw in K.bouw_slang(pad)]
-    as_top = eind
-    for i, (n_, (punten, v_), mt, rw, vol) in enumerate(nieuw):
-        if n_ == "wartelmoer_boven":  # smaller dan op de batterij getekend: hier komt de kooi van de arm langs
-            r_ = np.asarray(punten) - pad[-1]
-            langs = (r_ @ as_top)[:, None] * as_top
-            nieuw[i] = (n_, (pad[-1] + langs + (r_ - langs) * MOER, v_), mt, rw, vol)
+    nieuw = slangdelen(pad, eind)
     hoogtes = np.array([d["co"][:, 0] < 0, d["co"][:, 2] > 1.0, d["co"][:, 2] < 1.40]).all(0)
     rechts = np.flatnonzero(hoogtes)
     kd = cKDTree(d["co"][rechts])
@@ -830,6 +824,41 @@ def _slang(p, d, col_arm, lijn, skelet, namen, Vector, BVHTree):
     top_ = min(plek_[n_].min() for n_ in METAAL_TOP)
     worm = plek_[METAAL_LAAG[0]]
     f = slangverloop(p, pad, lang, [(top_, lang[-1]), tuple(np.percentile(worm, [10, 90])), (0.0, 0.004)])
+
+    def gewicht(kort, q):
+        return slanggewicht(q, pad, lang, f, kd, d["bot"][rechts], d["gewicht"][rechts], namen, RINGEN.get(kort, 1))
+
+    zet_slang(nieuw, gewicht, col, skelet, oude, namen, zaden)
+    assert not oude, f"overgebleven slangdelen: {list(oude)}"
+    o = K.zet(ARM + "10_slangtuit", *tuit, "staal", col_arm, pad[-1], 0.0, 1)
+    o.data.materials.clear()
+    o.data.materials.append(mat_)
+    o["bone"] = "clavicle_r"
+    o.parent = skelet
+    o.vertex_groups.new(name="clavicle_r").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+    o.modifiers.new("Armature", "ARMATURE").object = skelet
+    ruim_materiaal(col)
+
+
+def slangdelen(pad, eind):
+    """De losse delen van de slang op de hartlijn pad. eind = richting waarin hij de lap in gaat."""
+    import batterij as K
+
+    nieuw = [(n_, q, mt, rw, "LV01_K_batterij_" + n_) for n_, q, mt, rw in K.bouw_slang(pad)]
+    as_top = eind
+    for i, (n_, (punten, v_), mt, rw, vol) in enumerate(nieuw):
+        if n_ == "wartelmoer_boven":  # smaller dan op de batterij getekend: hier komt de kooi van de arm langs
+            r_ = np.asarray(punten) - pad[-1]
+            langs = (r_ @ as_top)[:, None] * as_top
+            nieuw[i] = (n_, (pad[-1] + langs + (r_ - langs) * MOER, v_), mt, rw, vol)
+    return nieuw
+
+
+def zet_slang(nieuw, gewicht, col, skelet, oude, namen, zaden):
+    """Maakt de objecten van de slang; gewicht(naam, punten) geeft botten en gewichten van de zachte delen."""
+    import batterij as K
+    import bpy
+
     for naam, (punten, vlakken), mt, ruw, vol in nieuw:
         o = oude.pop(vol, None)
         if o:
@@ -845,23 +874,50 @@ def _slang(p, d, col_arm, lijn, skelet, namen, Vector, BVHTree):
         else:
             o["bones"] = K.BOTTEN_SLANG
             q, t = drie(o)
-            b, g = slanggewicht(np.tile(np.median(q, 0), (len(q), 1)) if kort in METAAL_LAAG else q, pad, lang, f, kd, d["bot"][rechts], d["gewicht"][rechts], namen, RINGEN.get(kort, 1))
+            b, g = gewicht(kort, np.tile(np.median(q, 0), (len(q), 1)) if kort in METAAL_LAAG else q)
             L._groepen(o, b, g, namen, R.STAPJES)
         o.modifiers.new("Armature", "ARMATURE").object = skelet
-    assert not oude, f"overgebleven slangdelen: {list(oude)}"
-    o = K.zet(ARM + "10_slangtuit", *tuit, "staal", col_arm, pad[-1], 0.0, 1)
-    o.data.materials.clear()
-    o.data.materials.append(mat_)
-    o["bone"] = "clavicle_r"
-    o.parent = skelet
-    o.vertex_groups.new(name="clavicle_r").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
-    o.modifiers.new("Armature", "ARMATURE").object = skelet
+
+
+def ruim_materiaal(col):
+    import bpy
+
     # oude, naamloos geworden materialen van K.zet niet dubbel houden
     for o in col.objects:
         for sl in o.material_slots:
             basis = sl.material.name.rsplit(".", 1)[0]
             if sl.material.name != basis and basis in bpy.data.materials:
                 sl.material = bpy.data.materials[basis]
+
+
+def herbouw_slang(pad, W):
+    """Vervangt de slang in de open blend: hartlijn pad (grof) en gewichten W per punt daarvan, over alle botten (samen_herstel.slang)."""
+    import bpy
+    from scipy.spatial import cKDTree
+
+    sys.path.insert(0, os.path.join(HIER, "kleren"))
+    import batterij as K
+
+    lijn = K.kromme(pad, 0.00040)
+    lang, lang0 = (np.r_[0, np.cumsum(np.linalg.norm(np.diff(v, axis=0), axis=1))] for v in (lijn, pad))
+    W = np.stack([np.interp(lang / lang[-1], lang0 / lang0[-1], k) for k in W.T], 1)
+    col, skelet, boom = bpy.data.collections["LV01_K_batterij"], bpy.data.objects["Armature"], cKDTree(lijn)
+    namen = np.load(os.path.join(os.path.dirname(bpy.data.filepath), "kaart.npz"))["botnamen"].tolist()
+    nieuw = slangdelen(lijn, L.eenheid(lijn[-1] - lijn[-40]))
+    oude = {v[4]: bpy.data.objects[v[4]] for v in nieuw}
+
+    def gewicht(kort, q):
+        k, ring = boom.query(q)[1], RINGEN.get(kort, 1)
+        m = len(q) // ring
+        k[: m * ring] = np.repeat(np.median(k[: m * ring].reshape(m, ring), 1).astype(int), ring)
+        return R.rond_af(W[k])
+
+    zet_slang(nieuw, gewicht, col, skelet, oude, namen, 400)
+    for v in nieuw:
+        if "bones" in bpy.data.objects[v[4]]:
+            bpy.data.objects[v[4]]["bones"] = ",".join(namen[k] for k in np.flatnonzero(W.max(0) > 1e-3))
+    ruim_materiaal(col)
+    return lijn
 
 
 # ================================================================ standen
