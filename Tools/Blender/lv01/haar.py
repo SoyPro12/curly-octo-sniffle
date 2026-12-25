@@ -1,14 +1,16 @@
 """Maakt het haar, de baard en de wenkbrauwen van LV 01: strengen voor de cutscenes en haarkaarten voor het spel.
 
-Gebruik: python haar.py <personage_v3.blend> <uitvoermap> [--werk <map>] [stap ...]          zonder stap: alles
+Gebruik: python haar.py <personage_v3.blend> <uitvoermap> [--werk <map>] [--naam <bestandsnaam>] [--kopie <netwerkmap>] [stap ...]    zonder stap: alles
 De tussenbestanden staan in <uitvoermap>/werk; is de uitvoermap een netwerkmap, zet ze dan met --werk op een gewone schijf.
 
   haal      hoofd, lichaam, kleren, skelet en standen uit de blend lezen
   groei     strengen laten groeien (strengen.npz): wortels op de huid, geleidestrengen, plukjes, losse haren
   kaarten   kaarten en atlas uit dezelfde strengen (kaarten.npz, haar_kleur.png, haar_data.png)
-  bouw      personage_haar_v1.blend: curven, kaarten, plukbotten, materialen, het oude haar in de collectie `oud`
+  gewicht   botgewichten van de kaarten, zo dat ze in geen stand in de huid, de kleren of de arm zakken
+  bouw      <naam>.blend: curven, kaarten, plukbotten, materialen, het oude haar in de collectie `oud`
   abc       haar_strengen.abc in centimeters en met de assen van Unreal
   meten     cijfers.json, alles teruggelezen uit de blend
+  kleur     gemiddelde kleur van strengen tegenover kaarten, in cijfers.json
   beelden   panelen in <uitvoermap>/beelden; een deel kan met beelden:haar,baard,kaarten,plukken,oud,heel
   bewaar    de blend in de uitvoermap zetten en teruglezen
 
@@ -29,23 +31,25 @@ import lichaam_batterij as L  # noqa: E402
 import lichaam_rig as R  # noqa: E402
 
 REFS = "/mnt/project-files/personage-lv01/"
+V1 = REFS + "haar/v1/"  # ronde 1, alleen om naast te leggen
 ZAAD = 20261225
 AS = np.array([0.0, -0.015])  # as van het hoofd in x, y
 E = L.eenheid
 OMLAAG, ACHTER = np.array([0, 0, -1.0]), np.array([0, 1.0, 0])
 
-N_HAAR, N_LOS, N_BAARD, N_BROUW = 8000, 900, 6800, 330  # strengen; N_LOS = losse haren bovenop N_HAAR, N_BROUW per kant
+N_HAAR, N_ONDER, N_LOS, N_BAARD, N_BROUW = 8600, 2600, 260, 4600, 430  # lokken, korte haren dicht op het hoofd, losse haren, baard, wenkbrauw per kant
+LOKKEN = 320  # elke lok is een groep strengen met een gedeelde golf, en krijgt een kaart
 PUNTEN = {"haar": 28, "baard": 9, "wenkbrauwen": 8}
 NAMEN = {"haar": "LV01_haar", "baard": "LV01_baard", "wenkbrauwen": "LV01_wenkbrauwen"}
 
 
 class Paden:
-    def __init__(self, bron, uit, werk=None):
+    def __init__(self, bron, uit, werk=None, naam="personage_haar_v2"):
         self.bron, self.uit = os.path.abspath(bron), os.path.abspath(uit)
         self.werk, self.beelden = os.path.abspath(werk or os.path.join(self.uit, "werk")), os.path.join(self.uit, "beelden")
         for m in (self.werk, self.beelden):
             os.makedirs(m, exist_ok=True)
-        self.blend = os.path.join(self.uit, "personage_haar_v1.blend")
+        self.blend, self.werkblend = os.path.join(self.uit, naam + ".blend"), os.path.join(self.werk, naam + ".blend")
 
     def w(self, naam):
         return os.path.join(self.werk, naam)
@@ -206,9 +210,9 @@ def haarlijn(z):
 
 
 def kaal(q):
-    """0 in de kale kruin, 1 erbuiten."""
-    d = np.sqrt((q[:, 0] / 0.044) ** 2 + ((q[:, 1] + 0.006) / 0.040) ** 2 + (np.minimum(q[:, 2] - 1.775, 0) / 0.060) ** 2)
-    return glad((d - 0.80) / 0.40)
+    """0 midden op de dunne kruin, 1 erbuiten; het verloop is breed, zodat er geen rand te zien is."""
+    d = np.sqrt((q[:, 0] / 0.046) ** 2 + ((q[:, 1] - 0.004) / 0.046) ** 2 + (np.minimum(q[:, 2] - 1.770, 0) / 0.060) ** 2)
+    return glad((d - 0.45) / 0.75)
 
 
 def oor(q):
@@ -222,7 +226,8 @@ def dicht_haar(q, n):
     onder = np.interp(y, [-0.05, -0.036, -0.030, 0.002, 0.012, 0.03, 0.05], [1.645, 1.650, 1.700, 1.700, 1.640, 1.622, 1.618])
     laag = glad((z - onder) / 0.022)
     brug = 1 + 1.5 * glad((0.055 - x) / 0.02) * glad((-0.035 - y) / 0.015)  # de smalle strook boven het voorhoofd telt zwaarder
-    return voor * laag * (0.004 + 0.996 * kaal(q)) * brug * ~oor(q)
+    slaap = 1 + 0.9 * glad((x - 0.050) / 0.012) * glad((-0.022 - y) / 0.015)
+    return voor * laag * (0.05 + 0.95 * kaal(q)) * brug * slaap * ~oor(q)
 
 
 def ruis(r, n, K, golven, sterk):
@@ -234,49 +239,76 @@ def ruis(r, n, K, golven, sterk):
     return uit * sterk
 
 
-def loop(r, H, q, n, lang, los):
-    """Laat strengen groeien vanaf de wortels q. los = 0 (deel van een plukje) tot 1 (losse haar)."""
+def loop(r, H, q, n, lang, los, buiten):
+    """Laat strengen groeien vanaf de wortels q. los = 0 (lok) tot 1 (losse haar); buiten = 0 (onderlaag, dicht op het hoofd) tot 1."""
+    from scipy.spatial import cKDTree
+
     K, m = PUNTEN["haar"], len(q)
     x, y, z = q.T
     rad = E(np.c_[x - AS[0], y - AS[1], np.zeros(m)])
-    boven = glad((z - 1.735) / 0.025) * glad((-0.015 - y) / 0.03)  # de brug boven het voorhoofd
+    boven = glad((z - 1.735) / 0.025) * glad((0.010 - y) / 0.03)  # boven het voorhoofd en op de kruin
     achter = glad((y - 0.000) / 0.030)
-    zij = np.sign(x - 0.010) * glad(np.abs(x - 0.010) / 0.026)  # de scheiding ligt iets links van het midden
-    # kamrichting aan de wortel, in het raakvlak
-    kam = boven[:, None] * np.c_[0.70 * zij, np.full(m, 0.80), np.full(m, 0.1)]
-    kam += (1 - boven)[:, None] * ((1 - achter)[:, None] * np.array([0, 0.85, -0.42]) + achter[:, None] * np.array([0, 0.10, -1.0]))
-    # buren krijgen grotendeels dezelfde golf en richting: zo ontstaan lokken in plaats van een warboel
-    from scipy.spatial import cKDTree
-
-    kern = q[r.choice(m, 70, replace=False)]
-    lok = cKDTree(kern).query(q + r.normal(size=q.shape) * 0.004)[1]
-    kam = E(kam + r.normal(size=(70, 3))[lok] * 0.15 + r.normal(size=(m, 3)) * (0.07 + 0.25 * los[:, None]))
+    zij = np.sign(x - 0.008) * glad(np.abs(x - 0.008) / 0.030)  # de scheiding ligt iets links van het midden
+    # kamrichting aan de wortel, in het raakvlak: bovenop naar achteren, opzij schuin naar achteren, achter naar beneden
+    kam = boven[:, None] * np.c_[0.62 * zij, np.full(m, 0.80), np.full(m, 0.25)]
+    kam += (1 - boven)[:, None] * ((1 - achter)[:, None] * np.array([0, 0.90, -0.38]) + achter[:, None] * np.array([0, 0.10, -1.0]))
+    # buren delen een deel van hun richting; de rest is per lok anders, zodat lokken elkaar kruisen en kieren laten
+    kern = q[r.choice(m, min(m, 60), replace=False)]
+    b = cKDTree(kern).query(q + r.normal(size=q.shape) * 0.004)[1]
+    kam = E(kam + r.normal(size=(60, 3))[b] * 0.14 + r.normal(size=(m, 3)) * (0.15 + 0.15 * los[:, None]))
     kam = E(kam - (kam * n).sum(1, keepdims=True) * n)
-    til = np.radians(22 + 10 * boven + 9 * achter * glad((1.70 - z) / 0.03) + r.normal(size=m) * (7 + 7 * los))[:, None]
+    til = np.radians(14 + 22 * buiten + 12 * boven * buiten + 6 * achter + r.normal(size=m) * 7)[:, None]
     d = np.cos(til) * kam + np.sin(til) * n
     # waar het haar verderop heen wil
-    neer = 0.74 + 0.20 * achter + 0.05 * boven + r.normal(size=m) * 0.08 - 0.12 * los
-    terug = 0.62 * (1 - achter) + 0.24 + r.normal(size=m) * 0.08
-    uitw = 0.29 + 0.24 * achter + r.normal(size=70)[lok] * 0.14 + r.normal(size=m) * (0.08 + 0.25 * los) + 0.15 * los
+    neer = 0.72 + 0.22 * achter + r.normal(size=m) * 0.10 - 0.10 * los
+    terug = 0.56 * (1 - achter) + 0.20 + r.normal(size=m) * (0.10 + 0.12 * buiten) + 0.16 * achter * glad((1.71 - z) / 0.04)
+    uitw = 0.16 + 0.42 * buiten + 0.14 * achter + r.normal(size=60)[b] * 0.08 + r.normal(size=m) * (0.13 + 0.06 * buiten + 0.15 * los)
     doel = E(neer[:, None] * OMLAAG + terug[:, None] * ACHTER + uitw[:, None] * rad)
     ds = lang / (K - 1)
-    krom = ruis(r, 70, K, (0.6, 1.3), 1.0)[lok] * 19 * (1 - 0.6 * los)[:, None, None] + ruis(r, m, K, (0.4, 1.1), 1.0) * (7 + 10 * los)[:, None, None]  # kromming in 1/m
-    tip = r.normal(size=m) * 12 + 7 + 5 * los  # de punten krullen vaker naar buiten dan naar binnen
+    krom = ruis(r, m, K, (0.3, 0.9), 1.0) * (8 + 9 * los)[:, None, None]  # kromming in 1/m
+    tip = (r.normal(size=m) * 9 + 11 * buiten + 6 * los) * (1 - 0.8 * boven)  # de punten krullen vaker naar buiten dan naar binnen
     X = np.empty((m, K, 3))
     X[:, 0] = q
     s = np.linspace(0, 1, K)
     # zo hoog mag het boven de huid uitwaaieren voor het terugvalt
-    hoog = 0.009 + 0.008 * (1 - boven) + 0.014 * glad((1.71 - z) / 0.05) + (0.004 + 0.016 * los) * r.random(m)
+    hoog = 0.004 + buiten * (0.022 + 0.010 * (1 - boven) + 0.014 * r.random(m)) + 0.010 * glad((1.70 - z) / 0.05) + 0.016 * los * r.random(m)
     for k in range(1, K):
         h, hn, _ = H.hoogte(X[:, k - 1])
-        d = E(d - (np.clip(ds / 0.012, 0, 1) * glad((h - hoog) / 0.018) * (1 - 0.6 * s[k]))[:, None] * hn)
-        t = np.clip(ds / (0.046 + 0.02 * los), 0, 1)[:, None]
-        d = E(d + t * (doel - d) + ds[:, None] * (krom[:, k] * (0.4 + s[k]) + (tip * glad((s[k] - 0.55) / 0.4))[:, None] * (rad + 0.35 * -OMLAAG)))
+        d = E(d - (np.clip(ds / 0.012, 0, 1) * glad((h - hoog) / 0.016) * (1 - 0.6 * s[k]))[:, None] * hn)
+        t = np.clip(ds / (0.050 + 0.02 * los), 0, 1)[:, None]
+        d = E(d + t * (doel - d) + ds[:, None] * (krom[:, k] * (0.4 + s[k]) + (tip * glad((s[k] - 0.5) / 0.4))[:, None] * (rad + 0.35 * -OMLAAG)))
         X[:, k] = X[:, k - 1] + ds[:, None] * d
-        marge = np.minimum(0.0004 + 0.05 * s[k] * lang, 0.0035)
-        X[:, k] = H.duw(X[:, k], marge)
+        X[:, k] = H.duw(X[:, k], np.minimum(0.0004 + 0.05 * s[k] * lang, 0.0035))
         d = E(X[:, k] - X[:, k - 1])
     return vloei(H, X)
+
+
+def plat(H, X, hoogst):
+    """Drukt bovenop het hoofd alles wat hoger dan `hoogst` boven de huid komt terug: daar liggen de slierten naar achteren."""
+    h, n, _ = H.hoogte(X)
+    te = np.maximum(h - hoogst, 0) * glad((X[..., 2] - 1.750) / 0.025)
+    X = X - 0.85 * te[..., None] * n
+    x = X[..., 0]  # en opzij steekt geen lok verder uit dan in de referentie
+    X[..., 0] = np.where(np.abs(x) > 0.112, np.sign(x) * (0.112 + 0.50 * (np.abs(x) - 0.112)), x)
+    for _ in range(14):
+        X[:, 2:-1] = 0.25 * X[:, 1:-2] + 0.5 * X[:, 2:-1] + 0.25 * X[:, 3:]
+    return X
+
+
+def golf(r, H, X, uitslag):
+    """Een golf van lage frequentie over de hele lok: dwars op de streng, langs het hoofd en (half zo sterk) ervan af."""
+    m, K = X.shape[:2]
+    lang = np.linalg.norm(np.diff(X, axis=1), axis=2).sum(1)[:, None]
+    s = np.linspace(0, 1, K)[None]
+    T = E(np.gradient(X, axis=1))
+    nn = E(E(X - np.array([0, -0.02, 1.68])) + 0.5 * H.hoogte(X)[1])
+    dw = E(np.cross(T, nn))
+    op = np.cross(dw, T)
+    fase, golven = r.random((2, m, 1)) * 2 * np.pi, lang / r.uniform(0.042, 0.085, (2, m, 1))
+    v = np.sin(2 * np.pi * golven * s[None] + fase)
+    v = v - v[..., :1]
+    sterk = uitslag[:, None] * glad(s / 0.45)
+    return X + (sterk * v[0])[..., None] * dw + (0.55 * sterk * v[1])[..., None] * op
 
 
 def vloei(H, X, rondes=9):
@@ -287,34 +319,37 @@ def vloei(H, X, rondes=9):
     return X
 
 
+PALET = ((0.68, 0.470, 0.315), (0.66, 0.490, 0.365), (0.50, 0.275, 0.140), (0.085, 0.048, 0.030))  # blond, grijs, geelbruin, donker
+
+
 def lengte_haar(r, q):
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
-    onder = glad((1.70 - z) / 0.07)
-    lang = 0.128 - 0.042 * onder + 0.012 * glad((y - 0.0) / 0.03) * glad((z - 1.70) / 0.02)
-    lang -= 0.022 * glad((haarlijn(z) + 0.020 - y) / 0.02)  # korter aan de haargrens
-    return lang * np.clip(1 + r.normal(size=len(q)) * 0.17, 0.55, 1.45)
+    lang = 0.128 - 0.036 * glad((1.70 - z) / 0.07) + 0.014 * glad((y - 0.0) / 0.03) * glad((z - 1.70) / 0.02)
+    lang += 0.026 * glad((x - 0.040) / 0.015) * glad((0.035 - y) / 0.02) * glad((z - 1.68) / 0.02)  # opzij langer: tot onder de mond
+    lang -= 0.016 * glad((haarlijn(z) + 0.020 - y) / 0.02)  # korter aan de haargrens
+    return lang * np.clip(1 + r.normal(size=len(q)) * 0.20, 0.50, 1.45)
 
 
-def kinderen(r, H, q, n, X, g, straf, fris, lengte):
-    """Strengen rond hun geleidestreng. straf = hoe ver ze naar elkaar trekken, fris = eigen kroes in meter."""
-    K = X.shape[1]
+def kinderen(r, H, q, G, g, eind, lengte, pluis):
+    """Strengen van een lok: aan de wortel op hun eigen plek, naar de punt toe samen in een paar sprieten. eind = wat er van de
+    afstand tot de hartlijn overblijft, lengte = deel van de lok, pluis = eigen kroes in meter."""
+    K, m = G.shape[1], len(q)
     s = np.linspace(0, 1, K)
-    o = q - X[g, 0]
-    # verderop een stuk korter: elke streng stopt op een eigen plek langs de geleidestreng
-    u = s[None] * lengte[:, None]
+    o = q - G[g, 0]
+    u = s[None] * lengte[:, None]  # elke streng stopt op een eigen plek langs de lok: zo loopt de lok spits toe
     i = np.minimum((u * (K - 1)).astype(int), K - 2)
     w = (u * (K - 1) - i)[..., None]
-    G = X[g]
-    a = np.arange(len(q))[:, None]
-    P = G[a, i] * (1 - w) + G[a, i + 1] * w
-    dicht = 1 - (1 - straf)[:, None] * glad(s / 0.55)[None]
-    tip = 1 + 0.5 * glad((s - 0.6) / 0.4)[None]
-    eigen = r.normal(size=(len(q), 3)) * 0.0005
-    P = P + o[:, None] * (dicht * tip)[..., None] + eigen[:, None] * glad(s / 0.4)[None, :, None]
-    k = ruis(r, len(q), K, (0.7, 2.2), 1.0)
-    P = P + (k - k[:, :1]) * (fris[:, None] * s[None] ** 0.8)[..., None]
+    a = np.arange(m)[:, None]
+    P = G[g][a, i] * (1 - w) + G[g][a, i + 1] * w
+    spriet = r.integers(0, 4, m)
+    vork = r.normal(size=(len(G), 4, 3)) * np.array([0.001, 0.0034, 0.0046, 0.0060])[None, :, None]  # een lok splitst naar de punt toe in sprieten
+    samen = 1 - (1 - eind)[:, None] * glad(u / 0.50)
+    P = P + o[:, None] * samen[..., None] + vork[g, spriet][:, None] * glad((u - 0.25) / 0.75)[..., None]
+    P = P + r.normal(size=(m, 1, 3)) * 0.00028 * glad(s / 0.4)[None, :, None]
+    k = ruis(r, m, K, (0.7, 1.8), 1.0)
+    P = P + (k - k[:, :1]) * (pluis[:, None] * s[None] ** 0.9)[..., None]
     P[:, 0] = q
-    marge = np.minimum(0.0003 + 0.05 * s[None] * np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1)[:, None], 0.0022)
+    marge = np.minimum(0.0003 + 0.05 * s[None] * np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1)[:, None], 0.0020)
     marge[:, 0] = -1
     return H.duw(P, marge, 3)
 
@@ -323,37 +358,54 @@ def groei_haar(p, H):
     from scipy.spatial import cKDTree
 
     r = np.random.default_rng(ZAAD + 1)
-    ng = 540
-    q, n, k, w = kies(r, H, dicht_haar, N_HAAR + N_LOS)
-    # geleidestrengen: plekken die elkaar op afstand houden
-    ver = np.full(len(q), 9.0)
+    ng, m = LOKKEN, N_HAAR
+    q, n, k, w = kies(r, H, dicht_haar, m + N_ONDER + N_LOS)
+    onder, losse = np.s_[m : m + N_ONDER], np.s_[m + N_ONDER :]
+    # plaats van de lokken: wortels die elkaar op afstand houden, maar niet overal even ver
+    ver = np.full(m, 9.0)
     gi = [0]
     for _ in range(ng - 1):
-        ver = np.minimum(ver, np.linalg.norm(q - q[gi[-1]], axis=1) * (0.75 + 0.5 * r.random()))
+        ver = np.minimum(ver, np.linalg.norm(q[:m] - q[gi[-1]], axis=1) * (0.6 + 0.8 * r.random()))
         gi.append(int(ver.argmax()))
     gi = np.array(gi)
-    G = loop(r, H, q[gi], n[gi], lengte_haar(r, q[gi]) * 1.08, np.clip(r.normal(size=ng) * 0.18 + 0.12, 0, 0.6))
-    m = N_HAAR
+    buiten = np.where(r.random(ng) < 0.36, 0.10 + 0.15 * r.random(ng), 0.45 + 0.55 * r.random(ng))
+    G = loop(r, H, q[gi], n[gi], lengte_haar(r, q[gi]) * (0.86 + 0.22 * buiten), np.zeros(ng), buiten)
+    G = golf(r, H, plat(H, G, 0.027), (0.0014 + 0.0040 * r.random(ng)) * (0.6 + 0.5 * buiten))
+    G[:, 1:] = H.duw(G[:, 1:], 0.0008, 3)
     af, i = cKDTree(q[gi]).query(q[:m], 3)
-    keus = (af * (1 + 0.35 * r.random(af.shape))).argmin(1)
+    keus = (af * (1 + 0.5 * r.random(af.shape))).argmin(1)
     g = i[np.arange(m), keus]
-    straf = np.clip(r.normal(size=ng) * 0.12 + 0.85, 0.50, 0.97)
-    X = kinderen(r, H, q[:m], n[:m], G, g, straf[g], (0.0004 + 0.0008 * r.random(ng))[g] * (0.4 + 1.2 * r.random(m) ** 2), 1 - 0.55 * r.random(m) ** 2.2)
-    Y = loop(r, H, q[m:], n[m:], lengte_haar(r, q[m:]) * (0.75 + 0.55 * r.random(N_LOS)), np.clip(0.35 + 0.65 * r.random(N_LOS), 0, 1))
-    X = np.concatenate([X, Y])
-    plukje = np.r_[g, np.full(N_LOS, -1)]
-    # losse haren die voor het gezicht hangen, vallen af
-    hou = ~((X[..., 1] < haarlijn(X[..., 2]) - 0.022) & (X[..., 2] < 1.757)).any(1)
+    los = r.random(m) < 0.07  # enkele haren per lok laten los
+    eind = np.where(los, 0.55 + 0.5 * r.random(m), (0.06 + 0.16 * r.random(ng))[g])
+    X = kinderen(r, H, q[:m], G, g, eind, 1 - 0.42 * r.random(m) ** 2.0, np.where(los, 0.0022, 0.00022 + 0.00035 * r.random(m)))
+    # onderlaag: korte haren die dicht op het hoofd de loop van de lokken volgen; ze maken het donker tussen de lokken
+    Z = loop(r, H, q[onder], n[onder], 0.030 + 0.030 * r.random(N_ONDER), 0.3 * r.random(N_ONDER), np.zeros(N_ONDER))
+    los1 = 0.4 + 0.6 * r.random(N_LOS)
+    Y = loop(r, H, q[losse], n[losse], lengte_haar(r, q[losse]) * (0.9 + 0.55 * r.random(N_LOS)), los1, 0.4 + 0.6 * r.random(N_LOS))
+    Y = golf(r, H, plat(H, Y, 0.034), 0.002 + 0.004 * r.random(N_LOS))
+    Y[:, 1:] = H.duw(Y[:, 1:], 0.0008, 3)
+    X = np.concatenate([X, Z, Y])
+    plukje = np.r_[g, np.full(N_ONDER, -2), np.full(N_LOS, -1)]
+    # haren die voor het gezicht hangen, vallen af, en ook haren met een knik van botsen
+    t = E(np.diff(X, axis=1))
+    knik = np.degrees(np.arccos(np.clip((t[:, 1:] * t[:, :-1]).sum(2), -1, 1))).max(1)
+    vlag = (np.abs(X[..., 0]).max(1) > 0.118) & (X[:, -1, 2] > X[:, 0, 2] - 0.045)
+    vlag |= (q[:, 1] > 0) & (np.abs(X[:, -1, 0] - X[:, 0, 0]) > 0.045) & (np.abs(X[:, -1, 0]) < np.abs(X[:, 0, 0]) + 0.03)  # recht opzij, of dwars over het achterhoofd
+    hou = (knik < 30) & ~vlag & ~((X[..., 1] < haarlijn(X[..., 2]) - 0.026) & (X[..., 2] < 1.752)).any(1)
     X, plukje, q, k, w = (a[hou] for a in (X, plukje, q, k, w))
-    # kleur: grijswit, met vuilgele en donkergrijze haren ertussen; per plukje een eigen toon; donkerder onderin en in de nek
-    toon = r.normal(size=ng)[np.maximum(plukje, 0)] * 0.30 + r.normal(size=len(q)) * 0.28
-    wit, geel, donker = np.array([0.26, 0.212, 0.158]), np.array([0.25, 0.165, 0.082]), np.array([0.042, 0.031, 0.022])
-    soort = r.random(len(q)) + r.normal(size=ng)[np.maximum(plukje, 0)] * 0.10
-    c = np.where((soort < 0.18)[:, None], geel, wit)
-    nek = glad((1.73 - q[:, 2]) / 0.07) * glad((q[:, 1] + 0.01) / 0.03)
-    c = np.where((soort > 0.70 - 0.22 * nek)[:, None], donker, c)
-    c = np.clip(c * np.exp(toon)[:, None], 0.012, 0.75)
-    return dict(X=X, tri=k, bary=w, kleur=c, plukje=plukje, straal=0.000064 * (0.75 + 0.5 * r.random(len(q))), wortel_donker=0.30 + 0.35 * r.random(len(q)))
+    # kleur: vuil grijsblond; elke lok een eigen toon tussen grijs, blond en geelbruin, de onderlaag en de nek donker
+    z = np.maximum(plukje, 0)
+    palet = np.array(PALET)
+    nek = glad((1.72 - q[:, 2]) / 0.07) * glad((q[:, 1] + 0.01) / 0.03)
+    laag = np.where(plukje >= 0, buiten[z], np.where(plukje == -2, 0.0, 0.8))
+    soort = r.random(ng)[z] * 0.8 + r.random(len(q)) * 0.2
+    slaap = glad((-0.025 - q[:, 1]) / 0.02)  # aan de slapen en het voorhoofd is het haar lichter, anders verdwijnt het tegen de huid
+    c = palet[np.searchsorted([0.42, 0.74, 0.90], np.where(r.random(len(q)) < 0.7 * slaap, 0.6, soort))]
+    donker = r.random(len(q)) < (0.10 + 0.40 * (laag < 0.3) + 0.22 * nek) * (1 - 0.6 * slaap)
+    c = np.where(donker[:, None], palet[3], c)
+    toon = r.normal(size=ng)[z] * 0.34 + r.normal(size=len(q)) * 0.16 - 0.45 * (laag < 0.3) * (1 - slaap) - 0.25 * nek + 0.32 * slaap
+    c = top(np.maximum(c * np.exp(toon.clip(-1.2, 0.35))[:, None], 0.010), 0.78)
+    return dict(X=X, tri=k, bary=w, kleur=c, plukje=plukje, straal=0.000068 * (0.75 + 0.5 * r.random(len(q))), wortel_donker=0.22 + 0.25 * r.random(len(q)) + 0.55 * glad((-0.022 - q[:, 1]) / 0.02), buiten=laag)
 
 
 # ================================================================ baard en wenkbrauwen
@@ -367,7 +419,7 @@ def zones_baard(q):
     snor = voor * glad((z - np.interp(x, [0, 0.030, 0.036, 0.044], [1.611, 1.606, 1.588, 1.580])) / 0.003) * glad((np.interp(x, [0, 0.008, 0.020, 0.034, 0.044], [1.6300, 1.6310, 1.6285, 1.615, 1.599]) - z) / 0.003)
     snor = snor * (1 - 0.72 * glad((1.603 - z) / 0.008)) * glad((0.043 - x) / 0.007) * (1 - lip) * glad((0.0 - (y + 0.080)) / 0.004)
     sik = glad((0.036 - x) / 0.010) * glad((1.5955 - z) / 0.004) * glad((-0.070 - y) / 0.012) * glad((z - 1.553) / 0.006)
-    sik = sik * (0.35 + 0.65 * glad((1.588 - z) / 0.008) + 0.5 * glad((0.007 - x) / 0.004) * (z > 1.585)).clip(0, 1)
+    sik = sik * (0.30 + 0.70 * glad((1.592 - z) / 0.006)) * (1 - 0.93 * glad((y + 0.097) / 0.012) * glad((1.575 - z) / 0.006))  # onder de kaak dun
     # wanggrens: van het oorlelletje schuin naar de mondhoek
     grens = np.interp(y, [-0.115, -0.095, -0.075, -0.055, -0.035], [1.606, 1.613, 1.622, 1.638, 1.664])
     kaaklijn = np.interp(y, [-0.11, -0.08, -0.05, -0.02], [1.560, 1.566, 1.578, 1.600])
@@ -383,55 +435,71 @@ def groei_baard(p, H):
     def dicht(q, n):
         s, k, j, w, lip = zones_baard(q)
         z = q[:, 2]
-        return np.maximum.reduce([1.0 * s, (0.45 + 1.0 * glad((z - 1.568) / 0.006)) * k, 0.60 * j, 0.44 * w]) * (q[:, 2] < 1.67)
+        pluk = glad((0.010 - np.abs(q[:, 0])) / 0.004) * glad((z - 1.584) / 0.003) * glad((1.5975 - z) / 0.002) * (q[:, 1] < -0.09)
+        return np.maximum.reduce([0.95 * s, 1.0 * pluk, (0.55 + 0.45 * glad((z - 1.572) / 0.008)) * k, 0.50 * j, 0.34 * w]) * (q[:, 2] < 1.67)
 
     q, n, k, w = kies(r, H, dicht, N_BAARD, 900000)
     snor, sik, kaak, wang, _ = zones_baard(q)
     x, y, z = q.T
     m, K = len(q), PUNTEN["baard"]
-    zij = np.sign(x) * glad(np.abs(x) / 0.006)
+    ax, zij = np.abs(x), np.sign(x) * glad(np.abs(x) / 0.005)
     is_snor = snor > np.maximum(sik, 0.3 * wang)
-    is_sik = ~is_snor & (sik > 0.25)
-    lang = np.where(is_snor, 0.0135 + 0.002 * glad((np.abs(x) - 0.015) / 0.02) - 0.004 * glad((1.603 - z) / 0.01), np.where(is_sik, 0.010 + 0.020 * glad((1.584 - z) / 0.016) * (0.45 + 0.55 * glad((0.028 - np.abs(x)) / 0.02)), 0.0030 + 0.0040 * wang + 0.0095 * kaak**1.2))
-    lang = lang * np.exp(r.normal(size=m) * 0.36).clip(0.40, 1.9)
-    vlok = r.normal(size=520)  # elk plukje van de sik een eigen lengte: geen rechte onderkant
-    rad = E(np.c_[x, y + 0.05, np.zeros(m)])
-    richt = np.where(is_snor[:, None], np.c_[0.50 * zij * glad((0.040 - np.abs(x)) / 0.02), np.full(m, -0.03), np.full(m, -0.85)], np.where(is_sik[:, None], np.c_[-0.16 * zij * np.minimum(np.abs(x) / 0.02, 1), np.full(m, -0.16), np.full(m, -1.0)], np.c_[0.0 * x, 0.35 + 0 * x, np.full(m, -0.85)]))
-    # plukjes: buren delen een richting
+    is_pluk = ~is_snor & (ax < 0.011) & (z > 1.583) & (z < 1.598) & (y < -0.09)  # het plukje onder de onderlip
+    is_sik = ~is_snor & ~is_pluk & (sik > 0.25)
+    lg = is_snor | is_pluk | is_sik
+    punt = glad((0.030 - ax) / 0.028) * glad((-0.078 - y) / 0.018)  # 1 midden onder de kin: daar is de sik het langst
+    lang = np.where(is_snor, 0.0125 + 0.0095 * glad((ax - 0.014) / 0.018), np.where(is_pluk, 0.0145, np.where(is_sik, 0.0100 + 0.030 * punt**1.5 * glad((1.582 - z) / 0.014), 0.0022 + 0.0022 * wang + 0.0050 * kaak**1.5)))
+    lang = lang * np.exp(r.normal(size=m) * np.where(lg, 0.24, 0.34)).clip(0.45, 1.8)
+    onderlaag = r.random(m) < np.where(lg, 0.25, 0.40)  # donkere haren; in de baard zijn dat korte haren onder de lange
+    lang = np.where(onderlaag & lg, 0.55 * lang.clip(0, 0.014), lang)
+    # plukjes: buren delen een richting, een krul en (in de sik) een lengte
     from scipy.spatial import cKDTree
 
-    kern = q[r.choice(m, 520, replace=False)]
-    _, g = cKDTree(kern).query(q + r.normal(size=q.shape) * 0.0006)
-    schuin = r.normal(size=(520, 3))[g] * 0.17
-    lang = lang * np.where(is_sik, np.exp(0.30 * vlok[g]).clip(0.5, 1.7), 1)
-    richt = E(E(richt) + schuin + r.normal(size=(m, 3)) * np.where(is_snor | is_sik, 0.27, 0.34)[:, None])
+    ng = 420
+    kern = q[r.choice(m, ng, replace=False)]
+    _, g = cKDTree(kern).query(q + r.normal(size=q.shape) * 0.0008)
+    lang = lang * np.where(is_sik, np.exp(0.24 * r.normal(size=ng)[g]).clip(0.6, 1.5), 1)
+    # de sik wijst naar een punt recht onder de kin; de snor hangt naar buiten over de mondhoeken; de stoppels liggen naar beneden
+    doel_sik = np.c_[(0.25 + 1.15 * glad((z - 1.572) / 0.012)) * x, np.full(m, SIK_PUNT[1]) + 0.25 * (y - SIK_PUNT[1]), np.full(m, SIK_PUNT[2])] - q
+    r_snor = np.c_[(0.25 + 0.50 * glad((ax - 0.004) / 0.016) * glad((0.036 - ax) / 0.010)) * zij, np.full(m, -0.10), np.full(m, -0.85)]
+    r_pluk = np.c_[1.0 * x / 0.011, np.full(m, -0.20), np.full(m, -1.0)]
+    r_rest = np.c_[0.10 * zij, np.full(m, 0.22), np.full(m, -0.90)]
+    richt = np.where(is_snor[:, None], E(r_snor), np.where(is_pluk[:, None], E(r_pluk), np.where(is_sik[:, None], E(doel_sik), E(r_rest))))
+    richt = E(richt + r.normal(size=(ng, 3))[g] * np.where(lg, 0.26, 0.25)[:, None] + r.normal(size=(m, 3)) * np.where(lg, 0.28, 0.40)[:, None])
     t = E(richt - (richt * n).sum(1, keepdims=True) * n)
-    til = np.radians(np.where(is_snor, 30, np.where(is_sik, 38, 32)) + r.normal(size=m) * 9)[:, None]
+    til = np.radians(np.where(is_snor, 20, np.where(is_pluk, 24, np.where(is_sik, 24, 28))) + r.normal(size=m) * 8)[:, None]
     d = np.cos(til) * t + np.sin(til) * n
     ds = lang / (K - 1)
-    krom = ruis(r, m, K, (0.4, 1.1), 1.0) * np.where(is_snor | is_sik, 62, 48)[:, None, None] + r.normal(size=(520, 1, 3))[g] * 22
+    krom = ruis(r, m, K, (0.5, 1.4), 1.0) * np.where(lg, 150 * (0.013 / np.maximum(lang, 0.013)) ** 1.1, 60)[:, None, None] + r.normal(size=(ng, 1, 3))[g] * 28
     X = np.empty((m, K, 3))
     X[:, 0] = q
-    for i in range(1, K):
-        d = E(d + np.clip(ds / 0.011, 0, 1)[:, None] * (richt - d) + ds[:, None] * krom[:, i])
+    lange_sik, wijk = is_sik & (lang > 0.018), r.normal(size=(ng, 3))[g] * 0.0045 + r.normal(size=(m, 3)) * 0.0025
+    for i in range(1, K):  # de lange haren van de sik blijven onderweg naar de punt wijzen
+        naar = E(np.array(SIK_PUNT) + wijk - X[:, i - 1] + 0.012 * OMLAAG)
+        richt = np.where((lange_sik & (X[:, i - 1, 2] > SIK_PUNT[2] + 0.004))[:, None], naar, richt)
+        d = E(d + np.clip(ds / 0.009, 0, 1)[:, None] * (richt - d) + ds[:, None] * krom[:, i])
         X[:, i] = H.duw(X[:, i - 1] + ds[:, None] * d, np.minimum(0.0002 + 0.10 * i * ds, 0.0010))
         d = E(X[:, i] - X[:, i - 1])
     # plukjes trekken naar elkaar toe aan de punt
     s = np.linspace(0, 1, K)[None, :, None]
-    lg = lang > 0.007
-    tel = np.maximum(np.bincount(g[lg], minlength=520), 1)
-    midden = np.stack([np.bincount(g[lg], X[lg, -1, a], 520) / tel for a in range(3)], 1)
-    trek = np.where(lg, 0.45, 0)[:, None, None] * s**1.6
+    tel = np.maximum(np.bincount(g[lg], minlength=ng), 1)
+    midden = np.stack([np.bincount(g[lg], X[lg, -1, a], ng) / tel for a in range(3)], 1)
+    trek = np.where(lg, 0.42, 0)[:, None, None] * s**1.4
     X = X + trek * (midden[g] - X[:, -1])[:, None]
     X[:, 1:] = H.duw(X[:, 1:], np.minimum(0.0002 + 0.08 * (s[:, 1:, 0] * lang[:, None]), 0.0008), 3)
-    wit, geel, donker = np.array([0.50, 0.375, 0.225]), np.array([0.42, 0.25, 0.10]), np.array([0.05, 0.030, 0.018])
-    soort = r.random(m)
-    c = np.where((soort < 0.30)[:, None], geel, wit)
-    c = np.where((soort > np.where(lg, 0.84, 0.66))[:, None], donker, c) * np.exp(r.normal(size=m) * 0.13)[:, None]
-    straal = np.where(lg, 0.000076, 0.000062) * (0.75 + 0.5 * r.random(m))
-    return dict(X=X, tri=k, bary=w, kleur=c.clip(0.02, 0.85), plukje=np.where(lg, g, -1), straal=straal, wortel_donker=np.where(lg, 0.35, 0.7), soort=np.where(is_snor, 0, np.where(is_sik, 1, np.where(lg, 2, 3))))
+    # kleur: vuil grijsblond, geelbruin rond de mond, met donkere haren ertussen (meer in de stoppels en onder in de sik)
+    mond = np.exp(-((ax / 0.026) ** 2) - ((z - 1.606) / 0.013) ** 2)
+    soort = r.random(m) * 0.75 + r.random(ng)[g] * 0.25
+    palet = np.array(PALET_BAARD)
+    c = np.where((soort < 0.28 + 0.45 * mond)[:, None], palet[1], palet[0])
+    c = np.where(onderlaag[:, None], palet[2], c)
+    c = c * np.exp(r.normal(size=m) * 0.20 + r.normal(size=ng)[g] * 0.14)[:, None]
+    straal = np.where(lg, 0.000094, 0.000070) * (0.75 + 0.5 * r.random(m))
+    return dict(X=X, tri=k, bary=w, kleur=top(np.maximum(c, 0.012), 0.80), plukje=np.where(lg, g, -1), straal=straal, wortel_donker=np.where(lg, 0.40, 0.7), soort=np.where(is_snor, 0, np.where(is_sik | is_pluk, 1, 2)))
 
 
+SIK_PUNT = (0.0, -0.114, 1.520)  # hier wijzen de haren van de sik naartoe
+PALET_BAARD = ((0.68, 0.490, 0.325), (0.66, 0.405, 0.200), (0.050, 0.027, 0.016))  # vuil blond, geelbruin, donker
 BROUW = np.array([[0.010, 1.6840], [0.018, 1.6870], [0.030, 1.6910], [0.042, 1.6930], [0.052, 1.6905], [0.060, 1.6845]])  # hartlijn: |x|, z
 
 
@@ -441,9 +509,9 @@ def groei_brouwen(p, H):
     def dicht(kant):
         def f(q, n):
             x = q[:, 0] * kant
-            half = np.interp(x, [0.010, 0.020, 0.040, 0.060], [0.0042, 0.0052, 0.0046, 0.0022])
+            half = np.interp(x, [0.010, 0.020, 0.040, 0.060], [0.0040, 0.0047, 0.0042, 0.0022])
             d = np.abs(q[:, 2] - np.interp(x, *BROUW.T)) / half
-            return glad((1.15 - d) / 0.7) * glad((x - 0.009) / 0.006) * glad((0.062 - x) / 0.008) * (q[:, 1] < -0.06) * (n[:, 1] < 0.2)
+            return glad((1.15 - d) / 0.7) * glad((x - 0.009) / 0.006) * glad((0.057 - x) / 0.008) * (q[:, 1] < -0.06) * (n[:, 1] < 0.2)
 
         return f
 
@@ -452,25 +520,25 @@ def groei_brouwen(p, H):
     m, K = len(q), PUNTEN["wenkbrauwen"]
     kant, x = np.sign(q[:, 0]), np.abs(q[:, 0])
     boven = (q[:, 2] - np.interp(x, *BROUW.T)) / 0.005
-    a = np.interp(x, [0.010, 0.020, 0.035, 0.050, 0.060], [62, 32, 12, -14, -32]) - 16 * boven + r.normal(size=m) * 15
+    a = np.interp(x, [0.010, 0.020, 0.035, 0.050, 0.060], [60, 36, 18, 0, -20]) + 5 * boven + r.normal(size=m) * 17
     a = np.radians(a)
     richt = np.c_[kant * np.cos(a), np.zeros(m), np.sin(a)]
     t = E(richt - (richt * n).sum(1, keepdims=True) * n)
-    til = np.radians(24 + r.normal(size=m) * 9)[:, None]
+    til = np.radians(26 + r.normal(size=m) * 11)[:, None]
     d = np.cos(til) * t + np.sin(til) * n
-    lang = np.interp(x, [0.010, 0.025, 0.050, 0.060], [0.0085, 0.0130, 0.0145, 0.010]) * np.exp(r.normal(size=m) * 0.24)
+    lang = np.interp(x, [0.010, 0.025, 0.050, 0.060], [0.0095, 0.0125, 0.0125, 0.0085]) * np.exp(r.normal(size=m) * 0.24)
     ds = lang / (K - 1)
-    krom = ruis(r, m, K, (0.4, 1.0), 1.0) * 46
+    krom = ruis(r, m, K, (0.4, 1.2), 1.0) * 62
     X = np.empty((m, K, 3))
     X[:, 0] = q
     for i in range(1, K):
-        d = E(d + (ds / 0.010)[:, None] * (0.8 * t + 0.25 * OMLAAG - d * 0.8) + ds[:, None] * krom[:, i])
+        d = E(d + (ds / 0.010)[:, None] * (0.7 * t + 0.12 * OMLAAG - d * 0.7) + ds[:, None] * krom[:, i])
         X[:, i] = H.duw(X[:, i - 1] + ds[:, None] * d, np.minimum(0.0002 + 0.10 * i * ds, 0.0010))
         d = E(X[:, i] - X[:, i - 1])
     soort = r.random(m)
-    c = np.where((soort < 0.25)[:, None], np.array([0.50, 0.34, 0.17]), np.array([0.58, 0.47, 0.33]))
-    c = np.where((soort > 0.86)[:, None], np.array([0.05, 0.032, 0.021]), c) * np.exp(r.normal(size=m) * 0.13)[:, None]
-    return dict(X=X, tri=k, bary=w, kleur=c.clip(0.02, 0.85), plukje=np.full(m, -1), straal=0.000074 * (0.75 + 0.5 * r.random(m)), wortel_donker=np.full(m, 0.4))
+    c = np.where((soort < 0.25)[:, None], np.array([0.42, 0.24, 0.11]), np.array([0.70, 0.510, 0.335]))
+    c = np.where((soort > 0.72)[:, None], np.array([0.030, 0.012, 0.007]), c) * np.exp(r.normal(size=m) * 0.13)[:, None]
+    return dict(X=X, tri=k, bary=w, kleur=top(np.maximum(c, 0.012), 0.80), plukje=np.full(m, -1), straal=0.000105 * (0.75 + 0.5 * r.random(m)), wortel_donker=np.full(m, 0.55))
 
 
 def diepte_toon(h, laagst):
@@ -479,16 +547,24 @@ def diepte_toon(h, laagst):
 
 def stap_groei(p):
     H = Huid(p)
+    rust = Diep(p)
+    rust.stand(None)
     for naam, f in (("haar", groei_haar), ("baard", groei_baard), ("wenkbrauwen", groei_brouwen)):
         d = f(p, H)
         X = d["X"]
+        diep = rust.meet(X.reshape(-1, 3))[0].reshape(X.shape[:2]).max(1)
+        vrij = diep < 0.0005  # een haar die in de huid, de kleren of de arm prikt, valt af
+        d = {k: v[vrij] for k, v in d.items()}
+        X = d["X"]
+        print("   afgevallen in huid, kleren of arm:", int((~vrij).sum()), flush=True)
         K = X.shape[1]
         s = np.linspace(0, 1, K)[None]
         d["straal_punt"] = (d["straal"][:, None] * (1 - 0.72 * s**1.7)).astype(np.float32)
         donker = d["wortel_donker"][:, None]
         d["kleur_punt"] = (d["kleur"][:, None] * (donker + (1 - donker) * glad(s / 0.45))[..., None]).astype(np.float32)
         if naam == "haar":  # onderin een lok is het donkerder: dat geeft diepte tussen de lokken
-            d["kleur_punt"] *= diepte_toon(H.hoogte(X)[0], 0.38)[..., None].astype(np.float32)
+            laagst = 0.38 + 0.45 * glad((-0.022 - X[:, :1, 1]) / 0.02)  # aan de haargrens voor en aan de slapen blijft het licht
+            d["kleur_punt"] *= diepte_toon(H.hoogte(X)[0], laagst)[..., None].astype(np.float32)
         d["uv"] = (H.uv[d["tri"]] * d["bary"][:, :, None]).sum(1).astype(np.float32)
         d["pluk"] = verdeel(d["X"]) if naam == "haar" else np.full(len(X), -1)
         lang = np.linalg.norm(np.diff(X, axis=1), axis=2).sum(1) * 1e3
@@ -515,11 +591,13 @@ def verdeel(X):
 ATLAS = 2048
 # vakken in de atlas: x, y (van boven), breedte, hoogte
 VAK = {**{("haar", i): (128 * i, 0, 128, 1024) for i in range(16)}, "stoppels": (0, 1024, 768, 640), "kapje": (768, 1024, 768, 640), **{("los", i): (1536 + 256 * i, 1024, 256, 640) for i in range(2)},
-       **{("baard", i): (128 * i, 1664, 128, 384) for i in range(8)}, **{("brouw", i): (1024 + 512 * (i % 2), 1664 + 192 * (i // 2), 512, 192) for i in range(4)}}  # fmt: skip
-KAARTEN = {"haar": 240, "los": 24, "baard": 68}
-VAKJES = {"haar": 7, "los": 10, "baard": 4}  # stukken in de lengte
-KAPJE, STOPPELS = 640, 880  # driehoeken
-KLEURWINST, GRIJZER = 3.2, 0.35  # de haarshader oogt lichter en grijzer dan een gewone shader met dezelfde kleur
+       **{("baard", i): (128 * i, 1664, 128, 384) for i in range(10)}, **{("brouw", i): (1280 + 128 * i, 1664, 128, 384) for i in range(6)}}  # fmt: skip
+KAARTEN = {"los": 18, "baard": 118, "brouw": 32}  # hoofdhaar: een kaart per lok; brouw: per kant
+VAKJES = {"haar": 6, "los": 11, "baard": 4, "brouw": 3}  # stukken in de lengte
+KAPJE, STOPPELS = 560, 500  # driehoeken
+# De haarshader van de strengen en de gewone shader van de kaarten geven met dezelfde kleur een ander beeld. Per deel een
+# factor op rood, groen en blauw, bepaald met de meting `kleur` (gemiddelde kleur in de render, strengen tegenover kaarten).
+IJK = {"haar": (1.55, 1.64, 1.77), "baard": (2.18, 2.34, 2.62), "wenkbrauwen": (1.05, 1.11, 1.18)}
 MIDDEN = np.array([0.0, -0.020, 1.690])
 
 
@@ -584,6 +662,11 @@ class Atlas:
         naar8 = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8)
         Image.fromarray(naar8(np.dstack([srgb, self.alfa])), "RGBA").save(os.path.join(p.uit, "haar_kleur.png"))
         Image.fromarray(naar8(self.data), "RGB").save(os.path.join(p.uit, "haar_data.png"))
+
+
+def top(c, hoogst):
+    """Begrenst de helderheid zonder de tint te veranderen: gewoon afkappen maakt warme lichte haren blauwig."""
+    return c * np.minimum(1, hoogst / np.maximum(c.max(-1, keepdims=True), 1e-6))
 
 
 def groepeer(F, n, tel=None, minst=0, rondes=25):
@@ -657,7 +740,7 @@ def bak_lint(at, vak, k, d, wie, breder=1.0, rafel=0.05):
     diep = np.clip(0.5 + diep / 0.012, 0.02, 0.98)
     s = np.tile(np.linspace(0, 1, m), (len(wie), 1))
     schaduw = 0.72 + 0.28 * diep
-    straal = np.maximum(d["straal_punt"][wie][:, j], 0.6 * d["straal_punt"][wie][:, :1]) * 1.3 * breder / (2 * k["half"] / 0.97 / VAK[vak][2])
+    straal = np.maximum(d["straal_punt"][wie][:, j], 0.6 * d["straal_punt"][wie][:, :1]) * 1.15 * breder / (2 * k["half"] / 0.97 / VAK[vak][2])
     at.teken(vak, np.stack([x, y * 0.995], 2), straal, d["kleur_punt"][wie][:, j] * schaduw[..., None], s, diep, (wie * 0.6180339) % 1.0)
 
 
@@ -671,9 +754,9 @@ def lijn_punten(k, m):
 
 class Mesh:
     def __init__(self):
-        self.v, self.f, self.uv, self.n, self.tint, self.pluk, self.g, self.nv = [], [], [], [], [], [], [], 0
+        self.v, self.f, self.uv, self.n, self.tint, self.pluk, self.g, self.k, self.huid, self.nv, self.nk = [], [], [], [], [], [], [], [], [], 0, 0
 
-    def voeg(self, v, f, uv, n, tint, pluk, g):
+    def voeg(self, v, f, uv, n, tint, pluk, g, huid=False):
         """uv per hoek (nf, 3, 2) in 0..1 met v omhoog. De voorkant van elk vlak kijkt mee met de normaal n, dus van het hoofd af."""
         f = np.asarray(f)
         om = (L.vlaknormaal(v, f) * n[f].sum(1)).sum(1) < 0
@@ -686,10 +769,13 @@ class Mesh:
         self.tint.append(np.broadcast_to(tint, (len(v), 3)))
         self.pluk.append(np.full(len(v), pluk))
         self.g.append(g)
+        self.k.append(np.full(len(v), self.nk))  # nummer van de kaart; huid = een schil die plat op de huid ligt
+        self.huid.append(np.full(len(v), huid))
         self.nv += len(v)
+        self.nk += 1
 
     def klaar(self):
-        return dict(v=np.concatenate(self.v), f=np.concatenate(self.f), uv=np.concatenate(self.uv), n=np.concatenate(self.n), tint=np.concatenate(self.tint), pluk=np.concatenate(self.pluk), g=np.concatenate(self.g))
+        return dict(v=np.concatenate(self.v), f=np.concatenate(self.f), uv=np.concatenate(self.uv), n=np.concatenate(self.n), tint=np.concatenate(self.tint), pluk=np.concatenate(self.pluk), g=np.concatenate(self.g), kaart=np.concatenate(self.k), huid=np.concatenate(self.huid))
 
 
 def uv_vak(vak, xy):
@@ -773,42 +859,33 @@ def stap_kaarten(p):
     r = np.random.default_rng(ZAAD + 9)
     at = Atlas()
     uit = {}
-    tint_van = lambda wie, d, basis: np.clip(d["kleur"][wie].mean(0) / basis, 0.55, 1.6)
 
-    # ---- hoofdhaar
+    def lokkaarten(me, d, wie_, vak, aantal, m, stukken, maat, marge, draai, pluk=None, diepte=1.0, **bak):
+        """Een kaart per groep strengen in wie_, met `aantal` voorbeelden in de atlas en de kleur van elke groep als tint."""
+        k_ = [lint(d["X"][w], H, m, draai=float(r.normal() * draai)) for w in wie_]
+        eig = np.array([[k["half"] / maat[0], k["eind"] / maat[1], len(w) / (k["half"] * 2e3) / maat[2]] for k, w in zip(k_, wie_)])
+        soort = groepeer(eig, aantal, np.ones(len(eig)), 3)
+        toon = []
+        for t in range(soort.max() + 1):
+            leden = np.flatnonzero(soort == t)
+            v = leden[np.linalg.norm(eig[leden] - eig[leden].mean(0), axis=1).argmin()]
+            toon.append(d["kleur"][wie_[v]].mean(0))
+            bak_lint(at, (vak, t), k_[v], d, wie_[v], **bak)
+        for i, (k, w) in enumerate(zip(k_, wie_)):
+            tint = np.clip(d["kleur"][w].mean(0) / toon[soort[i]], 0.5, 1.8)
+            voeg_lint(me, H, k, stukken, (vak, soort[i]), r.random() < 0.5, tint, 0 if pluk is None else np.bincount(pluk[w]).argmax(), marge, diepte)
+        print("   kaarten", vak, len(k_), "vakken", soort.max() + 1, "strengen per kaart", np.percentile([len(w) for w in wie_], [0, 50, 100]), "breedte mm", np.percentile([k["half"] * 2e3 for k in k_], [0, 50, 100]).round(1), flush=True)
+
+    # ---- hoofdhaar: een kaart per lok
     d = p.lees("strengen_haar")
     X, g, pl = d["X"], d["plukje"], d["pluk"]
-    d["kleur_punt"] = 0.5 * d["kleur_punt"] + 0.45 * d["kleur"][:, None]  # kaarten krijgen in de renderer al schaduw genoeg
-    lok = np.flatnonzero(g >= 0)
-    ng = g.max() + 1
-    gem = np.stack([X[g == i].mean(0) if (g == i).any() else np.full(X.shape[1:], 9.0) for i in range(ng)])
-    echt = np.flatnonzero(gem[:, 0, 0] < 5)
-    F = np.concatenate([gem[echt][:, a] * w for a, w in ((0, 0.8), (9, 0.8), (18, 1.0), (27, 1.0))], 1)
-    groep = np.full(ng, -1)
-    groep[echt] = groepeer(F, KAARTEN["haar"] + 60, np.bincount(g[lok], minlength=ng)[echt], 10)
-    kg = np.where(g >= 0, groep[np.maximum(g, 0)], -1)
-    k_, wie_ = [], []
-    for i in range(kg.max() + 1):
-        w = np.flatnonzero(kg == i)
-        k_.append(lint(X[w], H, 25, draai=float(r.normal() * 0.25)))
-        wie_.append(w)
-    # veertien voorbeelden voor de atlas: gespreid over breedte, lengte en dichtheid
-    eig = np.array([[k["half"] / 0.004, k["eind"] / 0.03, len(w) / (k["half"] * 2e3) / 2.0] for k, w in zip(k_, wie_)])
-    soort = groepeer(eig, 16, np.ones(len(eig)), 4)
-    basis = d["kleur"][lok].mean(0)
+    d["kleur_punt"] = 0.55 * d["kleur_punt"] + 0.40 * d["kleur"][:, None]  # kaarten krijgen in de renderer al schaduw
     me = Mesh()
-    toon = []
-    for t in range(soort.max() + 1):
-        leden = np.flatnonzero(soort == t)
-        v = leden[np.linalg.norm(eig[leden] - eig[leden].mean(0), axis=1).argmin()]
-        toon.append(d["kleur"][wie_[v]].mean(0))
-        bak_lint(at, ("haar", t), k_[v], d, wie_[v])
-    for i, (k, w) in enumerate(zip(k_, wie_)):
-        pk = np.bincount(pl[w]).argmax()
-        voeg_lint(me, H, k, VAKJES["haar"], ("haar", soort[i]), r.random() < 0.5, np.clip(d["kleur"][w].mean(0) / toon[soort[i]], 0.6, 1.6), pk, 0.0016, 0.75)
+    wie_ = [w for w in (np.flatnonzero(g == i) for i in range(LOKKEN)) if len(w) >= 3]
+    lokkaarten(me, d, wie_, "haar", 16, 25, VAKJES["haar"], (0.004, 0.03, 2.0), 0.0016, 0.55, pl, 0.75)
     # losse haren: brede, dunne kaarten met een paar haren erin
-    l_ = np.flatnonzero(g < 0)
-    lg = groepeer(np.concatenate([X[l_][:, a] * w for a, w in ((0, 1.0), (14, 0.9), (27, 0.8))], 1), KAARTEN["los"] + 10, np.ones(len(l_)), 12)
+    l_ = np.flatnonzero(g == -1)
+    lg = groepeer(np.concatenate([X[l_][:, a] * w for a, w in ((0, 1.0), (14, 0.9), (27, 0.8))], 1), KAARTEN["los"] + 8, np.ones(len(l_)), 4)
     lk = [lint(X[l_[lg == i]], H, 25, breedst=0.022, soepel=10) for i in range(lg.max() + 1)]
     aantal = np.array([(lg == i).sum() for i in range(len(lk))])
     keus = np.argsort(np.abs(aantal - np.median(aantal)), kind="stable")[:2]
@@ -817,103 +894,59 @@ def stap_kaarten(p):
     for i, k in enumerate(lk):
         w = l_[lg == i]
         voeg_lint(me, H, k, VAKJES["los"], ("los", i % 2), r.random() < 0.5, np.ones(3), np.bincount(pl[w]).argmax(), 0.0025)
-    # kapje: het eerste stuk van elke haar, plat op de huid, zodat er tussen de kaarten geen kale huid blijft
-    links = np.flatnonzero((X[:, 0, 0] > 0) & (g >= 0))
+    # kapje: de onderlaag en het eerste stuk van elke haar, plat op de huid, zodat er tussen de kaarten geen kale huid blijft
+    links = np.flatnonzero(X[:, 0, 0] > 0)
     m = 9
     xy = schijf(X[links][:, :m], 1)
     px = 2 * math.radians(108) * 0.080 / VAK["kapje"][2]
     s = np.tile(np.linspace(0, 1, m), (len(links), 1))
-    at.teken("kapje", xy, d["straal_punt"][links][:, :m] * 1.1 / px * (1 - 0.7 * s**2), d["kleur_punt"][links][:, :m] * 1.15, s * 0.3, 0.2 + 0.5 * r.random((len(links), 1)) + 0 * s, (links * 0.618034) % 1.0)
-    v, f = schil(H, lambda q, n: dicht_haar(q, n), KAPJE, 0.0006, 0.30)
+    at.teken("kapje", xy, d["straal_punt"][links][:, :m] * 1.1 / px * (1 - 0.7 * s**2), d["kleur_punt"][links][:, :m], s * 0.3, 0.2 + 0.5 * r.random((len(links), 1)) + 0 * s, (links * 0.618034) % 1.0)
+    v, f = schil(H, lambda q, n: dicht_haar(q, n), KAPJE, 0.0006, 0.03)
     kant = np.where(v[f][:, :, 0].mean(1) >= 0, 1.0, -1.0)
-    me.voeg(v, f, uv_vak("kapje", schijf(v[f], kant[:, None])), E(v - MIDDEN), np.ones(3), 0, np.zeros(len(v)))
-    print("   kaarten hoofdhaar", len(k_), "losse", len(lk), "vakken", soort.max() + 1, "strengen per kaart", np.percentile([len(w) for w in wie_], [0, 50, 100]), "breedte mm", np.percentile([k["half"] * 2e3 for k in k_], [0, 50, 100]).round(1), flush=True)
+    me.voeg(v, f, uv_vak("kapje", schijf(v[f], kant[:, None])), E(v - MIDDEN), np.ones(3), 0, np.zeros(len(v)), huid=True)
     uit["haar"] = me.klaar()
 
-    # ---- baard
+    # ---- baard: kaarten voor snor, plukje en sik (ook onder de kin; de stap `gewicht` hangt ze daar aan de hals)
     d = p.lees("strengen_baard")
     X, g, so = d["X"], d["plukje"], d["soort"]
     me = Mesh()
-    # Onder de kin hangt de huid voor meer dan de helft aan de hals. Kaarten die star aan head hangen, zouden daar bij elke
-    # draai van het hoofd in de hals verdwijnen of loskomen; die plek krijgt er dus geen. De strengen staan er wel.
-    vast = (H.kop[H.f[d["tri"]]] * d["bary"]).sum(1) > 0.5
-    g = np.where(vast, g, -1)
     lg = np.flatnonzero(g >= 0)
-    gem = np.stack([X[g == i].mean(0) if (g == i).any() else np.full(X.shape[1:], 9.0) for i in range(g.max() + 1)])
-    echt = np.flatnonzero(gem[:, 0, 0] < 5)
-    groep = np.full(len(gem), -1)
-    groep[echt] = groepeer(np.concatenate([gem[echt][:, 0], gem[echt][:, -1]], 1), KAARTEN["baard"] + 4, np.bincount(g[lg], minlength=len(gem))[echt], 14)
-    k_, wie_ = [], []
-    for i in range(groep.max() + 1):
-        w = lg[groep[g[lg]] == i]
-        k_.append(lint(X[w], H, 13, draai=float(r.normal() * 0.15)))
-        wie_.append(w)
-    eig = np.array([[k["half"] / 0.003, k["eind"] / 0.008, so[w].mean() * 0.7] for k, w in zip(k_, wie_)])
-    soort = groepeer(eig, 8, np.ones(len(eig)), 3)
-    toon = []
-    for t in range(soort.max() + 1):
-        leden = np.flatnonzero(soort == t)
-        v = leden[np.linalg.norm(eig[leden] - eig[leden].mean(0), axis=1).argmin()]
-        toon.append(d["kleur"][wie_[v]].mean(0))
-        bak_lint(at, ("baard", t), k_[v], d, wie_[v], rafel=0.42)
-    for i, (k, w) in enumerate(zip(k_, wie_)):
-        voeg_lint(me, H, k, VAKJES["baard"], ("baard", soort[i]), r.random() < 0.5, np.clip(d["kleur"][w].mean(0) / toon[soort[i]], 0.7, 1.4), 0, 0.0010)
+    i_, n_ = np.unique(g[lg], return_inverse=True)
+    gem = np.stack([X[lg[n_ == i]].mean(0) for i in range(len(i_))])
+    groep = groepeer(np.concatenate([gem[:, 0], 0.7 * gem[:, -1]], 1), KAARTEN["baard"] + 14, np.bincount(n_), 8)
+    lokkaarten(me, d, [lg[groep[n_] == i] for i in range(groep.max() + 1)], "baard", 10, 13, VAKJES["baard"], (0.003, 0.008, 3.0), 0.0010, 0.15, rafel=0.30)
     # stoppels, en de wortels van de rest van de baard, op een schil over de kaak
     links = np.flatnonzero(X[:, 0, 0] > -0.0005)
     m = X.shape[1]
-    kort = np.minimum(1, 0.009 / np.linalg.norm(np.diff(X[links], axis=1), axis=2).sum(1))
-    Xk = np.stack([op_streng(X[links], kort * f_) for f_ in np.linspace(0, 1, m)], 1)
-    xy = kaakvlak(Xk, 1)
+    kort_ = np.minimum(1, 0.008 / np.linalg.norm(np.diff(X[links], axis=1), axis=2).sum(1))
+    xy = kaakvlak(np.stack([op_streng(X[links], kort_ * f_) for f_ in np.linspace(0, 1, m)], 1), 1)
     px = 0.150 / VAK["stoppels"][3]
     s = np.tile(np.linspace(0, 1, m), (len(links), 1))
-    at.teken("stoppels", xy, d["straal_punt"][links] * 1.05 / px * (1 - 0.6 * s**2), d["kleur_punt"][links] * 0.9, s, 0.2 + 0.6 * r.random((len(links), 1)) + 0 * s, (links * 0.618034) % 1.0)
+    at.teken("stoppels", xy, d["straal_punt"][links] * 0.9 / px * (1 - 0.6 * s**2), d["kleur_punt"][links] * 0.9, s, 0.2 + 0.6 * r.random((len(links), 1)) + 0 * s, (links * 0.618034) % 1.0)
 
     def baardstreek(q, n):
         a, b, c, e, _ = zones_baard(q)
-        return np.maximum.reduce([a, b, c, e]) * (q[:, 2] < 1.67) * glad((H.kop - 0.6) / 0.25)
+        return np.maximum.reduce([a, b, c, e]) * (q[:, 2] < 1.67)
 
     v, f = schil(H, baardstreek, STOPPELS, 0.0006, 0.04)
     kant = np.where(v[f][:, :, 0].mean(1) >= 0, 1.0, -1.0)
-    me.voeg(v, f, uv_vak("stoppels", np.clip(kaakvlak(v[f], kant[:, None]), 0, 1)), H.hoogte(v)[1], np.ones(3), 0, np.zeros(len(v)))
+    me.voeg(v, f, uv_vak("stoppels", np.clip(kaakvlak(v[f], kant[:, None]), 0, 1)), H.hoogte(v)[1], np.ones(3), 0, np.zeros(len(v)), huid=True)
     uit["baard"] = me.klaar()
 
-    # ---- wenkbrauwen: per kant twee schillen, een op de huid en een erboven voor de haren die uitsteken
+    # ---- wenkbrauwen: korte, smalle kaarten die met de haren mee uitsteken
     d = p.lees("strengen_wenkbrauwen")
     X = d["X"]
     me = Mesh()
-    hoog = H.hoogte(X)[0].mean(1)
+    wie_ = []
     for kant in (1, -1):
         w = np.flatnonzero(X[:, 0, 0] * kant > 0)
-        lo, hi = X[w].reshape(-1, 3).min(0) - 0.0008, X[w].reshape(-1, 3).max(0) + 0.0008
-        xy = np.stack([(X[w][..., 0] - lo[0]) / (hi[0] - lo[0]), (hi[2] - X[w][..., 2]) / (hi[2] - lo[2])], 2)
-        px = (hi[0] - lo[0]) / 512
-        m = X.shape[1]
-        s = np.tile(np.linspace(0, 1, m), (len(w), 1))
-        for laag in range(2):
-            i = np.flatnonzero((hoog[w] > np.median(hoog[w])) == (laag == 1))
-            vak = ("brouw", (0 if kant > 0 else 2) + laag)
-            at.teken(vak, xy[i], d["straal_punt"][w[i]] * 0.75 / px, d["kleur_punt"][w[i]] * (0.72 + 0.16 * laag), s[i], 0.2 + 0.6 * r.random((len(i), 1)) + 0 * s[i], (w[i] * 0.618034) % 1.0)
-            nx, nz = 12, 4
-            gx, gz = np.meshgrid(np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1), indexing="ij")
-            # smalle strook langs de wenkbrauw; per kolom de hoogte die de haren daar nodig hebben
-            pt = xy[i].reshape(-1, 2)
-            zmid = np.array([[np.percentile(pt[np.abs(pt[:, 0] - a) < 0.07, 1], q_) if (np.abs(pt[:, 0] - a) < 0.07).any() else 0.5 for q_ in (0, 100)] for a in np.linspace(0, 1, nx + 1)])
-            gz = zmid[:, :1] - 0.02 + (zmid[:, 1:] - zmid[:, :1] + 0.04) * gz
-            o = np.stack([lo[0] + gx * (hi[0] - lo[0]), np.full(gx.shape, -0.30), hi[2] - gz * (hi[2] - lo[2])], -1).reshape(-1, 3)
-            z = H.straal.scene.run(o.astype(np.float32), np.tile(np.float32([0, 1, 0]), (len(o), 1)), output=1)
-            v = o + np.c_[np.zeros(len(o)), np.where(z["primID"] >= 0, z["tfar"], 0.2), np.zeros(len(o))]
-            v = H.duw(v, 0.0005 + 0.0022 * laag, 3)
-            k = lambda a, b: a * (nz + 1) + b
-            f = np.array([t for a in range(nx) for b in range(nz) for t in ((k(a, b), k(a, b + 1), k(a + 1, b)), (k(a + 1, b), k(a, b + 1), k(a + 1, b + 1)))])
-            me.voeg(v, f, uv_vak(vak, np.stack([gx, gz], -1).reshape(-1, 2).clip(0, 1))[f], H.hoogte(v)[1], np.ones(3), 0, np.zeros(len(v)))
+        gr = groepeer(np.concatenate([X[w][:, 0], 0.8 * X[w][:, -1]], 1), KAARTEN["brouw"] + 3, np.ones(len(w)), 4)
+        wie_ += [w[gr == i] for i in range(gr.max() + 1)]
+    lokkaarten(me, d, wie_, "brouw", 6, 9, VAKJES["brouw"], (0.002, 0.004, 3.0), 0.0008, 0.35, rafel=0.25)
     uit["wenkbrauwen"] = me.klaar()
-    at.kleur[1664:, :1024] *= 0.72  # baard: in de strengen staat een lichtere kleur, die in de haarshader donkerder oogt
-    at.kleur[1024:1664, :768] *= 0.66
-    at.kleur[1664:, 1024:] *= 0.44  # wenkbrauwen
-    grijs = at.kleur @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-    mate = np.full((ATLAS, ATLAS, 1), GRIJZER, np.float32)
-    mate[1664:] = mate[1024:1664, :768] = 0.22  # baard en wenkbrauwen blijven warmer
-    at.kleur = np.clip((at.kleur * (1 - mate) + mate * grijs[..., None]) * KLEURWINST, 0, 0.9)
+
+    for naam, z in (("haar", np.s_[:1024]), ("haar", np.s_[1024:1664, 768:]), ("baard", np.s_[1024:1664, :768]), ("baard", np.s_[1664:, :1280]), ("wenkbrauwen", np.s_[1664:, 1280:])):
+        at.kleur[z] = top(at.kleur[z] * np.array(IJK[naam], np.float32), 0.92)
     at.bewaar(p)
     for naam, q in uit.items():
         print("  ", naam, "kaarten:", len(q["f"]), "driehoeken", len(q["v"]), "punten", flush=True)
@@ -928,11 +961,138 @@ def op_streng(X, t):
     return X[a, i] * (1 - (f - i))[:, None] + X[a, i + 1] * (f - i)[:, None]
 
 
+# ================================================================ gewichten van de kaarten
+
+
+def buig_rem(H, X, pluk, koppen):
+    """Aandeel van het plukbot langs elke streng of kaart, (n, K). Een punt dat dicht op de huid ligt en ver van zijn bot, krijgt
+    minder: bij VEER graden naar het hoofd toe zakt het dan nergens verder dan zijn eigen hoogte plus een marge."""
+    n, K = X.shape[:2]
+    b = np.tile(buig(np.linspace(0, 1, K)), (n, 1))
+    arm = np.linalg.norm(X - np.array(koppen)[np.maximum(pluk, 1) - 1][:, None], axis=2)
+    b = np.minimum(b, (np.maximum(H.hoogte(X)[0], 0) + 0.0010) / (math.sin(math.radians(VEER)) * np.maximum(arm, 0.005)))
+    for _ in range(2):  # zonder sprongen langs de streng
+        b[:, 1:-1] = np.minimum(b[:, 1:-1], 0.25 * b[:, :-2] + 0.5 * b[:, 1:-1] + 0.25 * b[:, 2:])
+    b[:, 0] = 0
+    return b
+
+
+VEER = 18
+
+
+def stap_gewicht(p):
+    """Hangt de kaarten aan botten zodat ze in geen enkele stand in de huid, de kleren of de arm zakken.
+
+    Een punt hangt aan head en zijn plukbot, en voor een deel `a` aan de botten van de huid of de kleren eronder. Per punt wordt de
+    kleinste `a` gezocht die in alle standen genoeg is, vloeiend verdeeld over de kaart; wat dan nog raakt, komt iets verder van de huid."""
+    from scipy.spatial import cKDTree
+
+    Kp = p.lees("skelet")
+    namen, D = Kp["namen"].tolist(), Kp["D"]
+    h_ = namen.index("head")
+    H = Huid(p)
+    koppen = [k for _, k, _, _ in pluk_botten(p.lees("strengen_haar"))]
+    standen = []
+    for Ds in D:
+        z = Diep(p)
+        z.stand(Ds)
+        standen.append(z)
+    print("   standen klaar", len(standen), flush=True)
+    huid, lijf = p.lees("huid"), p.lees("lijf")
+    onder = cKDTree(np.concatenate([huid["v"], lijf["v"]]))
+    W = np.zeros((len(huid["v"]) + len(lijf["v"]), len(namen)), np.float32)
+    for q, van in ((huid, 0), (lijf, len(huid["v"]))):
+        i = np.arange(len(q["v"])) + van
+        for k in range(q["bot"].shape[1]):
+            np.add.at(W, (i, q["bot"][:, k].astype(int)), q["gew"][:, k])
+    niveaus = np.linspace(0, 1, 9)
+    for naam in NAMEN:
+        q = p.lees("kaarten_" + naam)
+        v, kaart, vlak = q["v"], q["kaart"], q["huid"]
+        n, marge = len(v), {"haar": 0.0018, "baard": 0.0007, "wenkbrauwen": 0.0005}[naam]
+        b = np.zeros(n)
+        lint_ = np.flatnonzero(~vlak)
+        if naam == "haar":
+            for k in np.unique(kaart[lint_]):
+                i = np.flatnonzero(kaart == k).reshape(-1, 2)  # links en rechts naast elkaar
+                b[i] = buig_rem(H, v[i].mean(1)[None], q["pluk"][i[:1, 0]], koppen)[0][:, None]
+        f, w3 = q["f"][~vlak[q["f"][:, 0]]], np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 0], [0, 1, 1], [1, 0, 1]], float)
+        w3 /= w3.sum(1, keepdims=True)
+        for _ in range(14):  # ook tussen de punten moet een kaart in rust vrij liggen (over het oor bijvoorbeeld)
+            proef = (w3[None, :, :, None] * v[f][:, None]).sum(2)
+            dp = standen[0].meet(proef.reshape(-1, 3))[0].reshape(proef.shape[:2])
+            if dp.max() < 0.0004:
+                break
+            j = dp.argmax(1)
+            m = np.flatnonzero(dp.max(1) >= 0.0004)
+            nn = H.hoogte(proef[m, j[m]])[1] * (0.6 * dp[m, j[m]] + 0.0003)[:, None]
+            som, tel = np.zeros((n, 3)), np.zeros(n)
+            for k in range(3):
+                np.add.at(som, f[m, k], nn)
+                np.add.at(tel, f[m, k], 1)
+            v = v + som / np.maximum(tel, 1)[:, None]
+        print("   ", naam, "tussen de punten in rust, diepst mm", (dp.max() * 1e3).round(1), "plekken", int((dp > 0.0005).sum()), flush=True)
+        volg = np.where(vlak, 1.0, 0.0)
+        aantal = 4 if naam != "haar" else 2
+        for ronde in range(7):
+            # huidgewichten onder elk punt: gemiddelde van de acht dichtste punten, de grootste houden
+            af, i = onder.query(v, 8)
+            w = 1 / (af + 0.002)
+            S = (W[i] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
+            top = np.argsort(-S, 1)[:, : 3 if naam != "haar" else 2]
+            top = np.where(vlak[:, None], np.argsort(-S, 1)[:, : top.shape[1]], top)
+            gt = np.take_along_axis(S, top, 1)
+            gt /= gt.sum(1, keepdims=True)
+
+            def plaats(i, a, Ds):
+                """Punten i in een stand, met deel a aan de huid eronder (het plukbot staat stil ten opzichte van head)."""
+                aan = R.vervorm(v[i], top[i], gt[i], Ds)
+                return a[:, None] * aan + (1 - a)[:, None] * (v[i] @ Ds[h_, :3, :3].T + Ds[h_, :3, 3])
+
+            alle = np.arange(n)
+            diepst = np.max([z.meet(plaats(alle, volg, Ds))[0] for z, Ds in zip(standen, D)], 0)
+            print("   ", naam, "ronde", ronde, "punten dieper dan de marge", int((diepst > marge).sum()), "diepst mm", (diepst.max() * 1e3).round(1), "deel aan de hals", (volg > 0)[~vlak].mean().round(3), flush=True)
+            fout = np.flatnonzero((diepst > marge) & ~vlak)
+            if ronde == 6 or not (diepst > marge).any():
+                break
+            if len(fout):
+                per = np.stack([np.max([z.meet(plaats(fout, np.full(len(fout), a), Ds))[0] for z, Ds in zip(standen, D)], 0) for a in niveaus])
+                goed = per < 0.7 * marge
+                beste = np.where(goed.any(0), goed.argmax(0), per.argmin(0))
+                volg[fout] = niveaus[beste]
+                # vloeiend langs de kaart: elk stuk verder mag het hoogstens een vijfde schelen; links en rechts gelijk
+                for k in np.unique(kaart[fout]):
+                    i = np.flatnonzero(kaart == k).reshape(-1, 2)
+                    a = volg[i].max(1)
+                    stap = np.abs(np.arange(len(a))[:, None] - np.arange(len(a))[None]) * (0.22 if naam == "haar" else 0.34)
+                    volg[i] = np.maximum((a[None] - stap).max(1), 0)[:, None]
+            # wat ook dan nog raakt, iets verder van de huid af in rust
+            rest = np.max([z.meet(plaats(alle, volg, Ds))[0] for z, Ds in zip(standen, D)], 0)
+            raak = np.flatnonzero(rest > 0.6 * marge)
+            if len(raak) and ronde > 0:
+                nn = H.hoogte(v[raak])[1]
+                v[raak] += np.minimum(rest[raak] + 0.0003, 0.004)[:, None] * nn
+        # samenvoegen tot hoogstens vier botten
+        kol = [np.full(n, h_)] + ([len(namen) + np.maximum(q["pluk"], 1) - 1] if naam == "haar" else []) + list(top.T)
+        g = [(1 - volg) * (1 - b)] + ([(1 - volg) * b] if naam == "haar" else []) + list((volg[:, None] * gt).T)
+        G = np.zeros((n, len(namen) + len(koppen)), np.float32)
+        for k, w in zip(kol, g):
+            np.add.at(G, (np.arange(n), k), w)
+        bot = np.argsort(-G, 1)[:, :4]
+        g = np.take_along_axis(G, bot, 1)
+        q.update(v=v, bot4=bot, gew4=g / g.sum(1, keepdims=True), volg=volg, buig=b)
+        np.savez(p.w("kaarten_" + naam + ".npz"), **q)
+
+
 # ================================================================ in Blender
 
 
+DEKKEND = 0.6
+
+
 def haarmateriaal(naam="LV01_haarstreng"):
-    """Principled Hair met de kleur per punt uit het attribuut `kleur`."""
+    """Principled Hair met de kleur per punt uit het attribuut `kleur`, voor DEKKEND deel gemengd met een gewone shader: vuil, vettig
+    haar laat minder licht door, en licht haar op een lichte huid zou anders de kleur van de huid overnemen."""
     import bpy
 
     m = bpy.data.materials.new(naam)
@@ -942,12 +1102,16 @@ def haarmateriaal(naam="LV01_haarstreng"):
     uit, h, a = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeBsdfHairPrincipled"), nt.nodes.new("ShaderNodeAttribute")
     a.attribute_name = "kleur"
     h.model, h.parametrization = "CHIANG", "COLOR"
-    for k, v in (("Roughness", 0.34), ("Radial Roughness", 0.42), ("Coat", 0.0), ("IOR", 1.55), ("Random Roughness", 0.25)):
+    for k, v in (("Roughness", 0.34), ("Radial Roughness", 0.42), ("Coat", 0.0), ("IOR", 1.38), ("Random Roughness", 0.25)):
         h.inputs[k].default_value = v
     i = nt.nodes.new("ShaderNodeHairInfo")
     nt.links.new(i.outputs["Random"], h.inputs["Random"])
     nt.links.new(a.outputs["Color"], h.inputs["Color"])
-    nt.links.new(h.outputs[0], uit.inputs["Surface"])
+    b, mix = nt.nodes.new("ShaderNodeBsdfPrincipled"), nt.nodes.new("ShaderNodeMixShader")
+    b.inputs["Roughness"].default_value, b.inputs["Specular IOR Level"].default_value, mix.inputs[0].default_value = 0.5, 0.35, DEKKEND
+    nt.links.new(a.outputs["Color"], b.inputs["Base Color"])
+    for x, y in ((h.outputs[0], mix.inputs[1]), (b.outputs[0], mix.inputs[2]), (mix.outputs[0], uit.inputs["Surface"])):
+        nt.links.new(x, y)
     return m
 
 
@@ -1136,15 +1300,15 @@ def maak_kaarten(naam, q, mat, sk, coll, botten):
     me.validate()
     o = bpy.data.objects.new(me.name, me)
     coll.objects.link(o)
-    g = np.round(q["g"] * 4096) / 4096 * (naam == "haar")  # baard en wenkbrauwen hangen star aan head
-    groep = {"head": o.vertex_groups.new(name="head")}
-    for i, (n, *_) in enumerate(botten if naam == "haar" else []):
-        groep[i + 1] = o.vertex_groups.new(name=n)
+    alle = [b.name for b in sk.data.bones if b.name.split("LV01_haar_")[0]] + [n for n, *_ in botten]
+    g = np.round(q["gew4"].astype(float) * 4096) / 4096
+    g[np.arange(len(g)), g.argmax(1)] += 1 - g.sum(1)  # samen precies 1
+    for k in np.unique(q["bot4"][g > 0]):
+        o.vertex_groups.new(name=alle[k])
     for i in range(len(g)):
-        if g[i] < 1:
-            groep["head"].add([i], 1 - g[i], "REPLACE")
-        if g[i] > 0:
-            groep[int(q["pluk"][i])].add([i], g[i], "REPLACE")
+        for k, w in zip(q["bot4"][i], g[i]):
+            if w > 0:
+                o.vertex_groups[alle[k]].add([i], w, "REPLACE")
     o.parent = sk
     mo = o.modifiers.new("Armature", "ARMATURE")
     mo.object = sk
@@ -1170,7 +1334,7 @@ def stap_bouw(p):
         o = maak_strengen(n, d[n], mat, streng)
         m, K = d[n]["X"].shape[:2]
         if n == "haar":
-            o.data.attributes.new("buig", "FLOAT", "POINT").data.foreach_set("value", np.tile(buig(np.linspace(0, 1, K)), m).astype(np.float32))
+            o.data.attributes.new("buig", "FLOAT", "POINT").data.foreach_set("value", buig_rem(Huid(p), d[n]["X"], d[n]["pluk"], [k for _, k, _, _ in botten]).astype(np.float32).ravel())
         o.parent = sk
         o.modifiers.new("Volg", "NODES").node_group = buigt if n == "haar" else vaste
     km = kaartmateriaal(p)
@@ -1184,7 +1348,7 @@ def stap_bouw(p):
     oud.hide_render = oud.hide_viewport = True
     sk.animation_data.action = actie
     bpy.context.view_layer.update()
-    tijdelijk = p.w("personage_haar_v1.blend")
+    tijdelijk = p.werkblend
     bpy.ops.wm.save_as_mainfile(filepath=tijdelijk, compress=True)
     p.cijfers(botten={**c, "plukbotten": {n: {"streek": s, "kop": k.round(4).tolist(), "staart": t.round(4).tolist(), "strengen": int((d["haar"]["pluk"] == i + 1).sum())} for i, (n, k, t, s) in enumerate(botten)}})
 
@@ -1202,16 +1366,26 @@ def zichtbaar(wat):
 KANTEN = (("voren", 0), ("driekwart", -42), ("opzij", -90), ("achter", 180))
 
 
-def stap_kijk2(p, wat=("kaarten",)):
-    """Alleen om te proberen: strengen naast kaarten uit de gemaakte blend."""
+def stap_kijk2(p, wat=("strengen", "kaarten")):
+    """Alleen om te proberen: strengen naast kaarten uit de gemaakte blend, met de referentie eronder."""
     from samen_arm import paneel
 
-    sc, neem, sk = opstelling(p, p.w("personage_haar_v1.blend"))
+    n = int(os.environ.get("HAAR_N", 480))
+    sc, neem, sk = opstelling(p, p.werkblend)
+    sc.cycles.samples = int(os.environ.get("HAAR_SPP", 16))
+    if "gezicht" in wat:
+        rijen = []
+        for w in ("strengen", "kaarten"):
+            zichtbaar(w)
+            rijen.append([neem((0, -0.1, z), h, 0, 0, True, int(n * 1.27), n) for z, h in ((1.592, 0.052), (1.690, 0.070))] + [neem((0, -0.07, 1.63), 0.095, -90, 0, True, int(n * 1.27), n)])
+        paneel(rijen, [[w] * 3 for w in ("strengen", "kaarten")], p.w("kijk2_gezicht.jpg"))
+        return
     rijen = []
     for w in wat:
         zichtbaar(w)
-        rijen.append([neem((0, -0.02, 1.67), 0.165, a, 0, True, 560, 560) for _, a in KANTEN])
-    paneel(rijen, [[w + ", " + n for n, _ in KANTEN] for w in wat], p.w("kijk_kaarten.jpg"))
+        rijen.append([neem((0, -0.02, 1.67), 0.165, a, 0, True, n, n) for _, a in KANTEN])
+    rijen.append([refhoofd(k, n, 0.165) for k, _ in KANTEN])
+    paneel(rijen, [[w + ", " + n for n, _ in KANTEN] for w in (*wat, "referentie")], p.w("kijk2.jpg"))
 
 
 def stap_kijk(p, wat=("rondom",)):
@@ -1219,20 +1393,20 @@ def stap_kijk(p, wat=("rondom",)):
     import bpy
     from samen_arm import paneel
 
+    n = int(os.environ.get("HAAR_N", 480))
     sc, neem, sk = opstelling(p, p.bron)
+    sc.cycles.samples = int(os.environ.get("HAAR_SPP", 16))
     bpy.data.objects["LV01_T_haar_voorlopig"].hide_render = True
     mat = haarmateriaal()
     for naam in NAMEN:
         maak_strengen(naam, p.lees("strengen_" + naam), mat, sc.collection)
     if "rondom" in wat:
-        paneel([[neem((0, -0.02, 1.67), 0.165, a, 0, True, 560, 560) for _, a in KANTEN[:2]], [neem((0, -0.02, 1.67), 0.165, a, 0, True, 560, 560) for _, a in KANTEN[2:]]], [["voren", "driekwart"], ["opzij", "achter"]], p.w("kijk_rondom.jpg"))
-    if "dicht" in wat:
-        sc.cycles.samples = 48
-        paneel([[neem((-0.02, 0.0, 1.69), 0.125, a, 5, True, 900, 900) for a in (-75, 15)]], [["zij", "voor"]], p.w("kijk_dicht.jpg"))
-    if "boven" in wat:
-        paneel([[neem((0, -0.02, 1.70), 0.15, a, e, True, 700, 700) for a, e in ((0, 88), (90, 0))]], [["boven", "links"]], p.w("kijk_boven.jpg"))
+        st = [neem((0, -0.02, 1.67), 0.165, a, 0, True, n, n) for _, a in KANTEN]
+        paneel([st, [refhoofd(k, n, 0.165) for k, _ in KANTEN]], [[k for k, _ in KANTEN]] * 2, p.w("kijk_rondom.jpg"))
     if "gezicht" in wat:
-        paneel([[neem((0, -0.1, 1.635), 0.09, a, 0, True, 700, 700) for a in (0, -50)]], [["voren", "schuin"]], p.w("kijk_gezicht.jpg"))
+        vakken = ((0.0, 1.592, 0.052), (0.0, 1.690, 0.070))
+        zij = [neem((0, -0.09, z), h, -90, 0, True, int(n * 1.27), n) for z, h in ((1.585, 0.060), (1.690, 0.045))]
+        paneel([[neem((x, -0.1, z), h, 0, 0, True, int(n * 1.27), n) for x, z, h in vakken] + zij[:1], [refgezicht(x, z, h, int(n * 1.27), n) for x, z, h in vakken] + zij[1:]], [["voren", "brouw", "opzij"], ["ref", "ref", "brouw opzij"]], p.w("kijk_gezicht.jpg"))
 
 
 # ================================================================ stappen
@@ -1326,10 +1500,11 @@ class Diep:
             nr = L.vlaknormaal(x, f)
             self.nu[naam] = (cKDTree((x[f[k]] * w[:, :, None]).sum(1)), E(nr[k]), L.Straal(x, f), nr)
 
-    def meet(self, q):
-        """Diepte per punt (0 = erbuiten) en waarin."""
+    def meet(self, q, alleen=("huid", "lijf", "arm")):
+        """Diepte per punt (0 = erbuiten) en waarin; lijf = lichaam met kleren."""
         diep, waar = np.zeros(len(q)), np.full(len(q), "", dtype="U5")
-        for naam, (kd, n, st, nr) in self.nu.items():
+        for naam in alleen:
+            kd, n, st, nr = self.nu[naam]
             a, i = kd.query(q, workers=-1)
             h = ((q - kd.data[i]) * n[i]).sum(1)
             m = np.flatnonzero((h < -0.0003) & (a < 0.06))
@@ -1343,7 +1518,7 @@ class Diep:
 
 def kort(diep, waar, grens):
     m = diep > grens
-    return {"punten": int(m.sum()), "diepst_mm": round(float(diep.max() * 1e3), 1), **({"in": {w: int((waar[m] == w).sum()) for w in np.unique(waar[m])}} if m.any() else {})}
+    return {"punten": int(m.sum()), "diepst_mm": round(float(diep.max() * 1e3), 1), **({"in": {str(w): int((waar[m] == w).sum()) for w in np.unique(waar[m])}} if m.any() else {})}
 
 
 def pluk_draai(K, naam, as_, graden):
@@ -1371,6 +1546,42 @@ def breedtes(im, wit, mid, oog, schaal, half=0.19):
     return uit
 
 
+def stap_kleur(p):
+    """Gemiddelde kleur van haar, baard en wenkbrauwen in de render: strengen tegenover kaarten, zelfde camera en licht.
+
+    Elk deel wordt apart getoond. Wat verschilt van het kale hoofd is het masker; de kleur wordt gemiddeld over de beeldpunten waar
+    zowel de strengen als de kaarten te zien zijn, en ook over het eigen masker van elk. Kleur in sRGB, 0 tot 255."""
+    import bpy
+
+    sc, neem, sk = opstelling(p, p.werkblend)
+    sc.cycles.samples = 24
+    lin = lambda a: np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    uit = {"uitleg": "gemiddelde sRGB (0-255) voren en opzij; samen = waar strengen en kaarten allebei te zien zijn; factor = lineair strengen / kaarten"}
+    kijk = {"haar": ((0, -0.02, 1.67), 0.165, 300, 300), "baard": ((0, -0.06, 1.59), 0.075, 300, 300), "wenkbrauwen": ((0, -0.08, 1.69), 0.070, 420, 200)}
+    for n, (mid, half, b_, h_) in kijk.items():
+        som = {k: [] for k in ("strengen", "kaarten", "strengen_eigen", "kaarten_eigen")}
+        dek = []
+        for az in (0, -90):
+            im = {}
+            for wat in ("kaal", "strengen", "kaarten"):
+                zichtbaar("niets")
+                if wat != "kaal":
+                    bpy.data.objects[NAMEN[n] + ("_kaarten" if wat == "kaarten" else "")].hide_render = False
+                im[wat] = neem(mid, half, az, 0, True, b_, h_)
+            m = {w: np.abs(im[w] - im["kaal"]).max(2) > 0.07 for w in ("strengen", "kaarten")}
+            samen = m["strengen"] & m["kaarten"]
+            for w in m:
+                som[w].append(im[w][samen])
+                som[w + "_eigen"].append(im[w][m[w]])
+            dek.append([int(m["strengen"].sum()), int(m["kaarten"].sum()), int(samen.sum())])
+        g = {k: np.concatenate(v).mean(0) for k, v in som.items()}
+        f = np.concatenate([lin(v) for v in som["strengen"]]).mean(0) / np.concatenate([lin(v) for v in som["kaarten"]]).mean(0)
+        uit[n] = {**{k: (v * 255).round(1).tolist() for k, v in g.items()}, "verschil": ((g["kaarten"] - g["strengen"]) * 255).round(1).tolist(), "verschil_eigen_masker": ((g["kaarten_eigen"] - g["strengen_eigen"]) * 255).round(1).tolist(),
+                  "factor": f.round(3).tolist(), "beeldpunten_strengen_kaarten_samen_voren_opzij": dek}  # fmt: skip
+        print("  ", n, uit[n], flush=True)
+    p.cijfers(kleur_strengen_tegen_kaarten=uit)
+
+
 def stap_meten(p):
     import bpy
     from PIL import Image
@@ -1378,7 +1589,7 @@ def stap_meten(p):
     uit = {}
     bpy.ops.wm.open_mainfile(filepath=p.bron)
     oud, botten0 = afdruk()
-    bpy.ops.wm.open_mainfile(filepath=p.w("personage_haar_v1.blend"))
+    bpy.ops.wm.open_mainfile(filepath=p.werkblend)
     nieuw, botten1 = afdruk()
     anders = {n: [k for k in h if nieuw.get(n, {}).get(k) != h[k]] for n, h in oud.items()}
     ver = max(float(np.abs(botten1[n][0] - m).max()) for n, (m, _) in botten0.items())
@@ -1407,13 +1618,14 @@ def stap_meten(p):
         lang = np.linalg.norm(np.diff(X, axis=1), axis=2).sum(1) * 1e3
         a = dichtst(X[:, 0])[2] * 1e3
         d, w = diep.meet(X.reshape(-1, 3))
-        uit["strengen"][naam] = {"strengen": len(X), "punten": int(X.shape[0] * K), "lengte_mm_1_50_99": np.percentile(lang, [1, 50, 99]).round(1).tolist(), "wortel_tot_huid_grootste_mm": round(float(a.max()), 4), "dieper_dan_0.5_mm": kort(d, w, 0.0005)}
+        uit["strengen"][naam] = {"strengen": len(X), "punten": int(X.shape[0] * K), "lengte_mm_1_50_99": np.percentile(lang, [1, 50, 99]).round(1).tolist(), "wortel_tot_huid_grootste_mm": round(float(a.max()), 4), "dieper_dan_0.5_mm": kort(d, w, 0.0005),
+                                 "per_deel_dieper_dan_0.5_mm": {k: kort(*diep.meet(X.reshape(-1, 3), (k,)), 0.0005) for k in ("huid", "lijf", "arm")}}  # fmt: skip
         print("  ", naam, uit["strengen"][naam], flush=True)
     c = bpy.data.objects[NAMEN["haar"]].data
     uit["strengen"][NAMEN["haar"]]["strengen_per_pluk"] = np.bincount(L._haal(c.attributes["pluk"].data, "value", 1, np.int32), minlength=13)[1:].tolist()
 
     # ---- kaarten
-    kaart, alle = {}, namen + [n for n in botten1 if n not in botten0]
+    kaart, tussen, alle = {}, {}, namen + [n for n in botten1 if n not in botten0]
     uit["kaarten"] = {}
     from samen_arm import gewichten_van
 
@@ -1422,6 +1634,7 @@ def stap_meten(p):
         q = L._haal(o.data.vertices, "co", 3, np.float32).astype(float)
         b, g = gewichten_van(o, alle)
         kaart[n] = (q, b, g)
+        tussen[n] = L._haal(o.data.loops, "vertex_index", 1, np.int32).reshape(-1, 3)
         d, w = diep.meet(q)
         f = L._haal(o.data.loops, "vertex_index", 1, np.int32).reshape(-1, 3)
         w4 = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 0], [0, 1, 1], [1, 0, 1]], float)
@@ -1448,6 +1661,24 @@ def stap_meten(p):
                 uit["pluk_15_graden"].setdefault(n, {})[f"{as_}{graden:+d}"] = kort(d[m], w[m], 0.001)
     print("   pluk 15 graden", {n: [v["punten"] for v in k.values()] for n, k in uit["pluk_15_graden"].items()}, flush=True)
 
+    # hoe ver mag elk plukbot draaien voor een kaartpunt meer dan 2 mm in de huid, het lijf of de arm zakt? In stappen van 1 graad.
+    uit["grenzen_graden"] = {"uitleg": "grootste hoek (0-25) om de eigen x- of z-as van het bot, hoofd in rust, waarbij geen kaartpunt van die pluk meer dan 2 mm in huid, lijf of arm zakt; 25 = grens van de meting", **{n: {} for n in plukbot}}
+    hoort = {n: ((b == i) & (g > 0)).any(1) for n, i in zip(plukbot, van)}
+    for as_ in "xz":
+        for teken in (1, -1):
+            vrij = {n: 25 for n in plukbot}
+            for graden in range(1, 26):
+                Dp = np.tile(np.eye(4), (len(alle), 1, 1))
+                for n in plukbot:
+                    Dp[alle.index(n)] = pluk_draai(botten1, n, as_, teken * graden)
+                d = diep.meet(R.vervorm(q, b, g, Dp))[0]
+                for n in plukbot:
+                    if vrij[n] == 25 and d[hoort[n]].max() > 0.002:
+                        vrij[n] = graden - 1
+            for n in plukbot:
+                uit["grenzen_graden"][n][as_ + ("+" if teken > 0 else "-")] = vrij[n]
+    print("   grenzen", {n: list(k.values()) for n, k in uit["grenzen_graden"].items() if n != "uitleg"}, flush=True)
+
     # standen: de plukbotten bewegen star mee met head
     uit["standen"] = {}
     h = namen.index("head")
@@ -1459,8 +1690,13 @@ def stap_meten(p):
             q, b, g = kaart[n]
             d, w = diep.meet(R.vervorm(q, b, g, Da))
             uit["standen"][naam][n] = kort(d, w, 0.001)
+            dv = diep.meet(R.vervorm(q, b, g, Da)[tussen[n]].mean(1))[0]  # en het midden van elke driehoek
+            uit["standen"][naam][n]["midden_van_vlakken"] = {"dieper_dan_3_mm": int((dv > 0.003).sum()), "diepst_mm": round(float(dv.max() * 1e3), 1)}
             uit["standen"][naam]["van"][n] = len(q)
         print("   stand", naam, {n: uit["standen"][naam][n] for n in NAMEN}, flush=True)
+    doel = {"haar": 3.0, "baard": 1.5}
+    uit["doel_standen"] = {n: {"grens_mm": m, "standen_niet_gehaald": {s: k[n]["diepst_mm"] for s, k in uit["standen"].items() if k[n]["diepst_mm"] > m}} for n, m in doel.items()}
+    print("   doel", uit["doel_standen"], flush=True)
     # volgt wat er in de blend staat die rekensom? Een stand en een gedraaide pluk door Blender zelf laten uitrekenen.
     sk = bpy.data.objects["Armature"]
     for k_ in NAMEN.values():
@@ -1488,7 +1724,7 @@ def stap_meten(p):
     print("  ", uit["volgt_in_blend"], flush=True)
 
     # ---- omtrek tegen de referentie op wit, op dezelfde schaal (mm per beeldpunt van de referentie)
-    sc, neem, sk = opstelling(p, p.w("personage_haar_v1.blend"), donker=(1, 1, 1))
+    sc, neem, sk = opstelling(p, p.werkblend, donker=(1, 1, 1))
     uit["omtrek"] = {}
     for naam, bestand, mid, oog, az in (("voren", "Front.png", 512, 111, 0), ("opzij", "Right.png", None, 107, -90)):
         a = np.asarray(Image.open(os.path.join(REFS, "referenties-zonder-schort", bestand)).convert("RGB")) / 255.0
@@ -1529,24 +1765,50 @@ def refgezicht(x, z, half, b, h):
     return np.asarray(im.crop((int(px - r), int(py - r * h / b), int(px + r), int(py + r * h / b))).resize((b, h), Image.LANCZOS)) / 255.0
 
 
-def stap_beelden(p, wat=("haar", "baard", "kaarten", "plukken", "oud", "heel")):
+def zet_stand(p, sk, naam):
+    """Zet het skelet in een van de gemeten standen; geeft de matrix van head ten opzichte van rust."""
+    import bpy
+    from mathutils import Matrix
+
+    Kp = p.lees("skelet")
+    namen, D = Kp["namen"].tolist(), Kp["D"][Kp["standen"].tolist().index(naam)]
+    for i, n in enumerate(namen):
+        M0 = np.array(sk.data.bones[n].matrix_local)
+        o = Kp["ouder"][i]
+        sk.pose.bones[n].matrix_basis = Matrix(np.linalg.inv((D[o] if o >= 0 else np.eye(4)) @ M0) @ D[i] @ M0)
+    bpy.context.view_layer.update()
+    return D[namen.index("head")]
+
+
+def stap_beelden(p, wat=("haar", "baard", "kaarten", "plukken", "oud", "heel", "v1")):
     import bpy
     from samen_arm import paneel
 
-    blend = p.w("personage_haar_v1.blend")
+    blend = p.werkblend
     bewaar = lambda rijen, titels, naam: paneel(rijen, titels, os.path.join(p.beelden, naam + ".jpg"))
     M, H_ = (0, -0.02, 1.67), 0.165
     sc, neem, sk = opstelling(p, blend)
     n = 700
     rond = lambda: [neem(M, H_, a, 0, True, n, n) for _, a in KANTEN]
-    if {"haar", "kaarten"} & set(wat):
+    if {"haar", "kaarten", "v1"} & set(wat):
         sc.cycles.samples = int(os.environ.get("HAAR_SPP", 48))
         zichtbaar("strengen")
         st = rond()
-        bewaar([st, [refhoofd(k, n, H_) for k, _ in KANTEN]], [["strengen, " + k for k, _ in KANTEN], ["referentie " + k for k, _ in KANTEN]], "haar_naast_referentie")
-        if "kaarten" in wat:
+        refs = [refhoofd(k, n, H_) for k, _ in KANTEN]
+        if "haar" in wat:
+            bewaar([st, refs], [["strengen, " + k for k, _ in KANTEN], ["referentie " + k for k, _ in KANTEN]], "haar_naast_referentie")
+        if {"kaarten", "v1"} & set(wat):
             zichtbaar("kaarten")
-            bewaar([st, rond()], [["strengen, " + k for k, _ in KANTEN], ["kaarten, " + k for k, _ in KANTEN]], "kaarten_naast_strengen")
+            ka = rond()
+            bewaar([st, ka], [["strengen, " + k for k, _ in KANTEN], ["kaarten, " + k for k, _ in KANTEN]], "kaarten_naast_strengen")
+        if "v1" in wat:  # ronde 1 uit het blad van toen: zelfde camera, zelfde licht, zelfde grootte
+            from PIL import Image
+
+            blad = np.asarray(Image.open(V1 + "beelden/kaarten_naast_strengen.jpg").convert("RGB")) / 255.0
+            assert blad.shape[:2] == (2 * (n + 26), 4 * (n + 4)), blad.shape
+            for r_, (w, nu) in enumerate((("strengen", st), ("kaarten", ka))):
+                v1 = [blad[r_ * (n + 26) + 22 :][:n, k * (n + 4) :][:, :n] for k in range(4)]
+                bewaar([v1, nu, refs], [[f"{w}, {x}, {k}" for k, _ in KANTEN] for x in ("ronde 1", "ronde 2")] + [["referentie, " + k for k, _ in KANTEN]], w + "_v1_v2_referentie")
     if "baard" in wat:
         sc.cycles.samples = int(os.environ.get("HAAR_SPP", 40))
         kijk = (("sik en snor", 0.0, 1.592, 0.052), ("wenkbrauwen", 0.0, 1.690, 0.070), ("stoppels op de kaak", -0.050, 1.605, 0.040))
@@ -1589,6 +1851,11 @@ def stap_beelden(p, wat=("haar", "baard", "kaarten", "plukken", "oud", "heel")):
             zwaai.append([neem(M, H_, a, 0, True, 620, 620) for a in (-42, 180)])
         for b in bot:
             sk.pose.bones[b].rotation_euler = (0, 0, 0)
+        stand_rij = []
+        for s_ in ("ST_hurkzit", "hoofd_achterover_20"):
+            mid = zet_stand(p, sk, s_) @ np.array([*M, 1.0])
+            stand_rij += [neem(mid[:3], H_, a, 0, True, 620, 620) for a in (180, 90)]
+        zet_stand(p, sk, "rust")
         o = bpy.data.objects["LV01_haar"]
         pl = L._haal(o.data.attributes["pluk"].data, "value", 1, np.int32)
         K = len(o.data.points) // len(pl)
@@ -1615,8 +1882,8 @@ def stap_beelden(p, wat=("haar", "baard", "kaarten", "plukken", "oud", "heel")):
             sc.collection.objects.link(bpy.data.objects.new("staaf_" + b, me))
         zichtbaar("strengen")
         vals = [neem(M, H_, a, e, True, 620, 620) for a, e in ((0, 0), (-90, 0), (180, 0), (180, 60))]
-        bewaar([vals, [z[0] for z in zwaai], [z[1] for z in zwaai]],
-               [["plukken met hun bot, voren", "opzij", "achter", "achter van boven"]] + [[f"kaarten, {k}, {w}" for w in ("rust", "alle plukken +15 om x", "-15 om x", "+15 om z")] for k in ("driekwart", "achter")], "plukken")  # fmt: skip
+        bewaar([vals, [z[0] for z in zwaai], [z[1] for z in zwaai], stand_rij],
+               [["plukken met hun bot, voren", "opzij", "achter", "achter van boven"]] + [[f"kaarten, {k}, {w}" for w in ("rust", "alle plukken +15 om x", "-15 om x", "+15 om z")] for k in ("driekwart", "achter")] + [[f"kaarten, {s_}, {k}" for s_ in ("ST_hurkzit", "hoofd_achterover_20") for k in ("achter", "opzij (links)")]], "plukken")  # fmt: skip
     if "heel" in wat:
         sc, neem, sk = opstelling(p, blend, donker=None)
         sc.cycles.samples = int(os.environ.get("HAAR_SPP", 40))
@@ -1628,18 +1895,27 @@ def stap_beelden(p, wat=("haar", "baard", "kaarten", "plukken", "oud", "heel")):
 
 
 def stap_bewaar(p):
-    """Zet de blend in de uitvoermap en leest de resultaten na tien seconden terug."""
+    """Zet de blend in de uitvoermap; met --kopie gaat alles ook naar die (netwerk)map. Na tien seconden teruggelezen op controlesom."""
     import hashlib
     import shutil
     import time
 
-    shutil.copyfile(p.w("personage_haar_v1.blend"), p.blend)
-    time.sleep(10)
     som = lambda f: hashlib.sha1(open(f, "rb").read()).hexdigest()
-    print("  blend teruggelezen, gelijk:", som(p.w("personage_haar_v1.blend")) == som(p.blend), flush=True)
+    shutil.copyfile(p.werkblend, p.blend)
+    paren = [(p.werkblend, p.blend)]
+    if p.kopie:
+        os.makedirs(os.path.join(p.kopie, "beelden"), exist_ok=True)
+        namen = [os.path.basename(p.blend), "cijfers.json", "haar_kleur.png", "haar_data.png", "haar_strengen.abc"] + ["beelden/" + f for f in sorted(os.listdir(p.beelden))]
+        for f in namen:
+            shutil.copyfile(os.path.join(p.uit, f), os.path.join(p.kopie, f))
+            if not f.endswith((".png", ".jpg")):  # beelden krijgen op de netwerkmap metadata bij
+                paren.append((os.path.join(p.uit, f), os.path.join(p.kopie, f)))
+    time.sleep(10)
+    for a, b in paren:
+        print("  teruggelezen", b, "gelijk:", som(a) == som(b), som(b), flush=True)
 
 
-STAPPEN = {"haal": stap_haal, "groei": stap_groei, "kaarten": stap_kaarten, "bouw": stap_bouw, "abc": stap_abc, "meten": stap_meten, "beelden": stap_beelden, "bewaar": stap_bewaar, "kijk": stap_kijk, "kijk2": stap_kijk2}
+STAPPEN = {"haal": stap_haal, "groei": stap_groei, "kaarten": stap_kaarten, "gewicht": stap_gewicht, "bouw": stap_bouw, "abc": stap_abc, "meten": stap_meten, "kleur": stap_kleur, "beelden": stap_beelden, "bewaar": stap_bewaar, "kijk": stap_kijk, "kijk2": stap_kijk2}
 
 
 def main(argv):
@@ -1650,13 +1926,24 @@ def main(argv):
         i = argv.index("--werk")
         werk = argv[i + 1]
         del argv[i : i + 2]
-    p = Paden(*argv[:2], werk)
+    naam = "personage_haar_v2"
+    if "--naam" in argv:
+        i = argv.index("--naam")
+        naam = argv[i + 1]
+        del argv[i : i + 2]
+    kopie = None
+    if "--kopie" in argv:
+        i = argv.index("--kopie")
+        kopie = argv[i + 1]
+        del argv[i : i + 2]
+    p = Paden(*argv[:2], werk, naam)
+    p.kopie = kopie
     for stap in argv[2:] or [k for k in STAPPEN if not k.startswith("kijk")]:
         print("==", stap, flush=True)
         stap, _, wat = stap.partition(":")
         t = time.time()
         STAPPEN[stap](p, *([wat.split(",")] if wat else []))
-        if not stap.startswith("kijk"):
+        if not stap.startswith(("kijk", "bewaar")):  # na bewaar verandert cijfers.json niet meer
             f = os.path.join(p.uit, "cijfers.json")
             oud = json.load(open(f)).get("duur_s", {}) if os.path.exists(f) else {}
             p.cijfers(duur_s={**oud, stap + (":" + wat if wat else ""): round(time.time() - t)})
