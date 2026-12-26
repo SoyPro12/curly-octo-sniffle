@@ -1,19 +1,20 @@
-"""LV01: de linkerhand op Manny's vingerbotten, en een hulpbot voor de batterij aan de riem.
+"""LV01: de linkerhand op Manny's vingerbotten, een vorm die de vuist sluit, en twee hulpbotten voor de batterij aan de riem.
 
 Eén run vanuit een lege werkmap maakt alles (bpy 5.x, alleen Cycles op de CPU):
 
-    python hand_batterij.py <personage_schort_v3.blend> <uitmap> [--werk <map>] [--naam personage_hand_v2] [--kopie <map>] [--vorige <map>] [stappen]
+    python hand_batterij.py <personage_schort_v3.blend> <uitmap> [--werk <map>] [--naam personage_hand_v3] [--kopie <map>] [--vorige <map>] [stappen]
 
 De bron wordt alleen gelezen. Zonder stappen draaien ze allemaal, in deze volgorde:
 
     haal       leest wat nodig is uit de blend naar de werkmap, met een afdruk van alle objecten, botten en acties
     hand       vervormt de linkerhand en maakt haar gewichten
+    vorm       rekent de correctievorm uit die de vuist dichtmaakt
     kleur      haalt de ingebakken schaduw tussen de vingers uit een kopie van de kleurkaart
-    bouw       zet punten, gewichten, kleurkaart, het bot, de regel en de vier nieuwe acties in een nieuwe blend
+    bouw       zet punten, gewichten, correctievorm, kleurkaart, de twee botten, de regels en de vier nieuwe acties in een nieuwe blend
     meten      leest die blend terug: wat is er veranderd, liggen de gewrichten op de botten, hoe vervormt de hand
     kast       de batterij, haar lussen, de slang en de rok van de schort in elke stand, zonder en met het hulpbot
     vergelijk  dikte, sluiting van de vuist, vliezen en lussen; met --vorige (map met blend en cijfers.json van een eerdere ronde) naast die ronde
-    beelden    de bladen; één blad kan met beelden:naast, botten, standen, vuist, stoot of batterij
+    beelden    de bladen; één blad kan met beelden:vuist, stoot, slang, standen, naast of botten (de laatste twee draaien alleen op verzoek)
     bewaar     de blend in de uitmap, en met --kopie alles naar die map, teruggelezen op controlesom (beelden op hun beeldpunten)
 
 DE HAND. In MODEL staat waar de gewrichten van het model liggen, afgelezen uit de plooien. Per vinger legt een rij matrices elk
@@ -23,26 +24,40 @@ MEEST botten per punt. In het vlies loopt de ene vinger over STRIJK_VLIES in de 
 Nieuwe acties: ST_vuist_l, ST_hand_open_l, ST_greep_l (steel van 3 cm, zie STEEL) en ST_stoot_links_vuist. Bij een gebogen knokkel
 doet spreiden bijna niets; de vingers liggen in de vuist naast elkaar door het eerste kootje te rollen.
 
+DE VUIST DICHT. ST_vuist_l buigt verder dan de huid toelaat; de vorm (shape key) LV01_K_vuist_l op LV01_T_lichaam lost dat op: huid die in
+ander weefsel steekt wijkt, kieren vullen zich, en het volume per kootje blijft op peil. Ze raakt alleen punten van de linkerhand en
+hoort bij de acties met deze vuist. De driver, volledig:
+
+    buiging(bot) = 2 * atan2(q.z, q.w) in graden, q = lokale draaiing van het bot tegenover zijn ruststand, met w >= 0
+    gemiddelde   = (buiging(index_01_l) + buiging(middle_01_l) + buiging(ring_01_l) + buiging(pinky_01_l)) / 4
+    waarde       = clamp((gemiddelde - 45) / 19, 0, 1)
+
+De vuist staat op 64,5 graden (waarde 1), de greep op 36,4 (waarde 0), de open hand op -22 en alle oudere acties op 0. In Unreal wordt de vorm
+een morph target: zet de waarde op een curve met dezelfde naam. Zonder die waarde steken de vingers in ST_vuist_l tot 13 mm in de palm.
+
 DE KLEURKAART. In de kaart van het model zit schaduw tussen de vingers gebakken. De stap kleur haalt ze op naar de huidkleur eromheen,
 alleen in de UV-eilanden van de linkerhand (plus een rand van twee beeldpunten), in een nieuwe kaart Color_hand_l in hetzelfde materiaal.
 De oude kaart blijft in de blend.
 
 DE BATTERIJ. Nieuw bladbot LV01_batterij onder pelvis, kop op (-0.1170, -0.0825, 1.1160) m: midden tussen de twee lussen, waar ze over de
 riem vouwen. De kast scharniert daar en schuift niet. De lussen dragen boven de gewichten van de riem eronder en onder die van het bot, en
-buigen in de 34 mm ertussen. De slang volgt het bot alleen over haar eerste centimeter; daarna houdt ze haar oude gewichten.
-Het bot heeft in de blend een driver, geen keyframes. De regel, volledig:
+buigen in de 34 mm ertussen.
+Een tweede bladbot onder pelvis, LV01_batterij_slang, kop op (-0.1837, -0.0086, 1.0603) m, draagt de slang boven de aansluiting. Het gebruikt
+dezelfde f. De slang loopt vanaf de kast van het eerste bot over op het tweede en daarna in haar oude gewichten. De regels, volledig:
 
     buiging = 2 * atan2(q.z, q.w) in graden, q = lokale draaiing van thigh_r tegenover zijn ruststand, met w >= 0
     f       = clamp((buiging - 50) / 70, 0, 1)
-    hoek    = f * 78 graden om de x-as van het bot; geen verschuiving, geen andere assen
+    LV01_batterij:        hoek = f * 78 graden om de x-as van het bot
+    LV01_batterij_slang:  hoek = f * 32 graden om de x-as van het bot (0,410 keer die van LV01_batterij)
 
-Dat is één recht stuk: tot 50 graden buiging beweegt er niets, vanaf 120 graden staat de kast stil. De x-as van het bot is in rust
-(-0.6571, 0.5917, -0.4672) in de assen van het personage (x = zijn links, y = naar achteren, z = omhoog) en draait mee met pelvis.
+Geen verschuiving en geen andere assen. Tot 50 graden buiging beweegt er niets, vanaf 120 graden staat alles stil. In rust is de x-as van
+LV01_batterij (-0.6571, 0.5916, -0.4672) en die van LV01_batterij_slang (-0.9317, 0.3567, 0.0692), in de assen van het personage (x = zijn
+links, y = naar achteren, z = omhoog); beide draaien mee met pelvis.
 
 In Unreal hoort de driver niet bij de export: maak de regel daar na (Control Rig of een Transform Bone in de AnimGraph na de rest van de
 houding). q is de lokale draaiing van thigh_r maal de omgekeerde van die in de referentiehouding, met de referentie links:
 inverse(referentie) * nu. Blender en Unreal hebben een andere draairichting; controleer het teken van buiging en hoek met een hurkzit.
-De getallen staan ook in cijfers.json onder "batterijbot".
+De getallen staan ook in cijfers.json onder "batterijbot", "slangbot" en "vuistvorm".
 """
 import json
 import math
@@ -63,7 +78,7 @@ LIJF = "LV01_T_lichaam"
 
 
 class Paden:
-    def __init__(self, bron, uit, werk=None, naam="personage_hand_v2"):
+    def __init__(self, bron, uit, werk=None, naam="personage_hand_v3"):
         self.bron, self.uit = os.path.abspath(bron), os.path.abspath(uit)
         self.werk, self.beelden = os.path.abspath(werk or os.path.join(self.uit, "werk")), os.path.join(self.uit, "beelden")
         for m in (self.werk, self.beelden):
@@ -168,7 +183,7 @@ def stap_haal(p):
     for a in sorted(a.name for a in bpy.data.actions if a.name.startswith("SCHORT_")):
         rokstand.append("ST_" + a[7:])
         rokD.append(lees_stand(sk, a, namen, M0, laatste=True)[0])
-    np.savez(p.w("skelet.npz"), namen=namen, M0=M0, standen=acties, D=np.array(D), basis=np.array(basis), rokstanden=rokstand, rokD=np.array(rokD))
+    np.savez(p.w("skelet.npz"), ouder=[namen.index(q.parent.name) if q.parent else -1 for q in sk.data.bones], namen=namen, M0=M0, standen=acties, D=np.array(D), basis=np.array(basis), rokstanden=rokstand, rokD=np.array(rokD))
     json.dump(afdruk(), open(p.w("voor.json"), "w"))
     print("  ", len(v), "punten; standen", acties, flush=True)
 
@@ -613,12 +628,12 @@ def stap_kleur(p):
 
 # Graden per bot, bovenop de ruststand van Manny: (buigen, spreiden naar de duimkant, rollen). De eerste rij van een vinger is de middenhand.
 HANDSTANDEN = {
-    "vuist_l": {  # bij een gebogen knokkel zet rollen de vingers naast elkaar, niet spreiden
-        "thumb": ((10.1, 38.2, 36.7), (6.8, 0, 0), (31.4, 0, 0)),
-        "index": ((0, 0, 0), (42.3, 0, -6), (77.1, 0, 0), (52.9, 0, 0)),
-        "middle": ((0, 0, 0), (53.4, 0, -2), (85.9, 0, 0), (57.9, 0, 0)),
-        "ring": ((0, 0, 0), (57.6, 0, 1), (85.6, 0, 0), (56.6, 0, 0)),
-        "pinky": ((0, 0, 0), (64, 0, 10), (89.1, 0, 0), (71.5, 0, 0)),
+    "vuist_l": {  # bij een gebogen knokkel zet rollen de vingers naast elkaar, niet spreiden; de correctievorm (stap vorm) maakt hem dicht
+        "thumb": ((11.9, 34, 36), (6.3, 0, 0), (35.2, 0, 0)),
+        "index": ((0, 0, 0), (58, 0, -9), (90, 0, 0), (60, 0, 0)),
+        "middle": ((0, 0, 0), (64, 0, -3), (95, 0, 0), (62, 0, 0)),
+        "ring": ((0, 0, 0), (66, 0, 2), (96, 0, 0), (62, 0, 0)),
+        "pinky": ((0, 0, 0), (70, 0, 10), (95, 0, 0), (68, 0, 0)),
     },
     "hand_open_l": {
         "thumb": ((-10, -4, 0), (-9, 0, 0), (-6, 0, 0)),
@@ -722,6 +737,113 @@ def handdiepte(x, f, vinger, kootje):
     return uit
 
 
+# ================================================================ stap vorm: de vuist dichtmaken
+
+VORM = "LV01_K_vuist_l"
+VORM_VAN, VORM_OVER = 45.0, 19.0  # graden: gemiddelde buiging van de vier eerste kootjes waar de vorm begint, en over hoeveel ze vol wordt
+
+
+def vormwaarde(stand):
+    """Waarde van de correctievorm bij een handstand (graden per bot zoals in HANDSTANDEN)."""
+    return min(max((sum(stand[v][1][0] for v in VINGERS[1:]) / 4 - VORM_VAN) / VORM_OVER, 0.0), 1.0)
+
+
+class Sluiter:
+    """Maakt een gebogen hand dicht: huid die in ander weefsel steekt wijkt, kieren tussen vingers en palm vullen zich."""
+
+    def __init__(self, h, z, ref):
+        from scipy.sparse import diags, identity
+        from scipy.sparse.linalg import splu
+
+        self.h, self.f, vi, ko = h, h.f, z["vinger"], z["kootje"]
+        h.strijk(np.zeros((len(h.v), 1)), 0.001)  # maakt h.A en h.r2
+        n = len(h.v)
+        Lp = identity(n) - diags(1 / np.maximum(np.asarray(h.A.sum(1)).ravel(), 1)) @ h.A
+        self.zacht = splu((identity(n) + diags(0.004**2 * 4 / np.maximum(h.r2, 1e-8)) @ Lp).tocsc()).solve
+        deel = [(vi == i) & (ko >= 2) for i in range(5)]
+        stuk = lambda m: self.f[m[self.f].all(1)]
+        # wie wordt tegen wat gemeten: vinger tegen de rest, de rest tegen de vinger, en vingertop tegen het eigen eerste kootje
+        self.paren = [(np.flatnonzero(m), self.f[~m[self.f].any(1)], None) for m in deel] + [(np.flatnonzero((h.t > 0) & ~m), stuk(m), np.flatnonzero(m)) for m in deel]
+        for i in range(1, 5):
+            a, b = (vi == i) & (ko == 2), (vi == i) & (ko == 4)
+            self.paren += [(np.flatnonzero(b), stuk(a), None), (np.flatnonzero(a), stuk(b), None)]
+        self.nr = np.zeros(n, int)  # 0 = palm en handrug, anders tiental = vinger, eenheid = kootje
+        for i, m in enumerate(deel):
+            self.nr[m] = 10 * (i + 1) + ko[m]
+        self.kootjes = [((vi == i) & (ko == j), stuk((vi == i) & (ko == j))) for i in range(5) for j in range(2, 4 if i == 0 else 5)]
+        self.inhoud = [kootjevolume(ref, g) for _, g in self.kootjes]
+
+    def diepten(self, x):
+        d = np.zeros(len(x))
+        for k, g, bij in self.paren:
+            if bij is not None:
+                k = k[np.linalg.norm(x[k] - x[bij].mean(0), axis=1) < 0.05]
+            d[k] = np.maximum(d[k], diepte(x[k], *dicht(x, g), 0.03))
+        return d
+
+    def normaal(self, x):
+        return E(self.zacht(L.puntnormaal(x, self.f)))
+
+    def kieren(self, x, tot):
+        """Afstand langs de huidnormaal tot een vlak van een ander deel dat ertegenover ligt; oneindig waar er geen is."""
+        st, n, nf = L.Straal(x, self.f), L.puntnormaal(x, self.f), L.vlaknormaal(x, self.f)
+        k = np.flatnonzero(self.h.t > 0.03)
+        o = st.scene.run((x[k] + n[k] * 3e-4).astype(np.float32), n[k].astype(np.float32), output=1)
+        F, t = o["primID"].astype(int), o["tfar"]
+        r = (F >= 0) & (t < tot) & ((E(nf[F]) * n[k]).sum(1) < -0.3) & (self.nr[k] != self.nr[self.f[F, 0]])
+        uit = np.full(len(x), np.inf)
+        uit[k[r]] = t[r] + 3e-4
+        return uit
+
+    def begrensd(self, u):
+        return u * np.minimum(1, 0.0012 / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9))
+
+    def duw(self, x):
+        """Eén stap uit elkaar: de palm wijkt het meest, en een kootje dat volume verliest zet uit waar het vrij ligt."""
+        d = self.diepten(x)
+        a = np.maximum(d - 0.0003, 0) * 2.2 * np.where(self.nr == 0, 0.8, np.where(self.nr < 20, 0.4, 0.2))
+        vrij = 1 - np.clip(self.zacht((d > 0).astype(float)[:, None])[:, 0] * 1.5, 0, 1)
+        F = x[self.f]
+        op = np.linalg.norm(np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]), axis=1) / 2
+        op = sum(np.bincount(self.f[:, k], op, len(x)) for k in range(3)) / 3
+        for (m, g), v0 in zip(self.kootjes, self.inhoud):
+            t = (0.95 * v0 - kootjevolume(x, g)) / max((op * vrij * m).sum(), 1e-9)
+            a = a - min(max(t, 0), 0.0004) * 0.7 * m * vrij
+        return x + self.begrensd(self.zacht(-a[:, None] * self.normaal(x))), d
+
+    def sluit(self, x):
+        for it in range(24):
+            x, d = self.duw(x)
+            if it % 6 == 0:
+                print("   uit elkaar", it, "diepst", round(d.max() * 1e3, 2), "mm", flush=True)
+        los = x.copy()
+        for it in range(6):
+            k = self.kieren(x, 0.008)
+            w = np.where(self.nr > 0, 0.3, 0.7) * (1 - np.clip(self.zacht((self.diepten(x) > 0.0009).astype(float)[:, None])[:, 0] * 4, 0, 1))
+            x = x + self.begrensd(self.zacht(np.where(np.isfinite(k), w * np.where(np.isfinite(k), k, 0), 0)[:, None] * self.normaal(x)))
+            x = self.duw(self.duw(x)[0])[0]
+        for _ in range(8):  # waar het dichtmaken te diep ging: terug naar de stand ervoor
+            d = self.diepten(x)
+            if d.max() < 0.0013:
+                break
+            x = x + np.clip(self.zacht((d > 0.0011).astype(float)[:, None]) * 6, 0, 1) * (los - x)
+        print("   dicht, diepst", round(self.diepten(x).max() * 1e3, 2), "mm", flush=True)
+        return x
+
+
+def stap_vorm(p):
+    """De correctievorm voor ST_vuist_l: rekent haar uit in de gebogen stand en legt haar terug in de ruststand."""
+    h, z, s = Hand(p), p.lees("hand_vorm"), p.lees("skelet")
+    namen = s["namen"].tolist()
+    D = handmatrices(handbasis(HANDSTANDEN["vuist_l"], namen), namen, s["M0"], s["ouder"])
+    x = R.vervorm(z["v1"], z["bot"], z["gew"], D)
+    y = Sluiter(h, z, z["v1"]).sluit(x)
+    M = np.einsum("ij,ijab->iab", z["gew"], D[z["bot"].astype(int)][:, :, :3, :3])
+    u = np.linalg.solve(M, (y - x)[..., None])[..., 0] * glad(h.t / 0.01)[:, None]
+    u[np.linalg.norm(u, axis=1) < 1e-6] = 0
+    np.savez(p.w("vuist_vorm.npz"), u=u)
+
+
 # ================================================================ de batterij
 
 BOT = "LV01_batterij"
@@ -731,7 +853,14 @@ EIND_DRAAI = 78.0 * E(np.array([-0.6568, 0.5914, -0.4670]))  # draaivector in gr
 DREMPEL, VOL = 50.0, 120.0  # graden buiging van de dij waar de beweging begint en klaar is
 LUS = (1.080, 1.114)  # hoogte (m) in rust waartussen het gewicht van een lus van dit bot (onder) naar dat van de riem (boven) overgaat
 LUSTOP = 1.113  # vanaf deze hoogte is het de bovenkant van de lus, die op de riem ligt
-SLANG_MEE = (0.010, 0.020)  # m langs de slang: tot hier volgt hij het bot helemaal, en zoveel verder niet meer
+# Het tweede bot draagt het stuk slang boven de aansluiting: zelfde f, eigen as door een eigen punt, kleinere hoek. Kop en as zijn gezocht op een
+# ruime, ronde bocht zonder doordringing (hurkzit, de weg ernaartoe en dijbuiging tot 120 graden).
+BOT2 = "LV01_batterij_slang"
+KOP2 = np.array([-0.1837, -0.0086, 1.0603])
+EIND_DRAAI2 = 32.0 * E(np.array([-0.9317, 0.3567, 0.0691]))  # draaivector in graden, in de ruimte van het bekken
+# m langs de slang vanaf de kast: het aandeel van een bot is glad(1 - (s - eerste) / tweede), dus het loopt vanaf het eerste getal over het tweede uit
+SLANG_MEE = (0.0040, 0.0480)  # het bot van de kast; de slang komt rond 12 mm uit de aansluiting, waar het tweede bot vrijwel gelijk meebeweegt
+SLANG_MEE2 = (0.0660, 0.0558)  # het tweede bot, over wat het eerste laat; daarna houdt de slang haar oude gewichten
 RIEMLABEL = L.RIEM
 
 
@@ -749,54 +878,57 @@ def regel(graden):
     return min(max((graden - DREMPEL) / (VOL - DREMPEL), 0.0), 1.0)
 
 
-def botstand(f):
-    """Vervorming van het bot bij aandeel f, in de ruimte van het bekken in rust."""
-    hoek = np.linalg.norm(EIND_DRAAI)
+def botstand(f, kop=KOP, eind=EIND_DRAAI):
+    """Vervorming van een van de twee botten bij aandeel f, in de ruimte van het bekken in rust."""
+    hoek = np.linalg.norm(eind)
     T = np.eye(4)
-    if hoek > 0:
-        T[:3, :3] = R.rot(EIND_DRAAI / hoek, hoek * f)
-    T[:3, 3] = KOP - T[:3, :3] @ KOP
+    T[:3, :3] = R.rot(eind / hoek, hoek * f)
+    T[:3, 3] = kop - T[:3, :3] @ kop
     return T
 
 
-def maak_bot(sk):
-    """Het bladbot onder pelvis: zijn x-as is de draaias. Alleen dit bot komt erbij."""
+def botstand2(f):
+    return botstand(f, KOP2, EIND_DRAAI2)
+
+
+def maak_bot(sk, naam, kop, eind):
+    """Een bladbot onder pelvis: zijn x-as is de draaias."""
     import bpy
     from mathutils import Matrix, Vector
 
-    as_ = E(EIND_DRAAI)
+    as_ = E(eind)
     langs = E(np.array([0, 0, -1.0]) - (np.array([0, 0, -1.0]) @ as_) * as_)  # het bot wijst zoveel mogelijk omlaag
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     sk.hide_set(False)
     bpy.context.view_layer.objects.active = sk
     bpy.ops.object.mode_set(mode="EDIT")
-    e = sk.data.edit_bones.new(BOT)
-    e.head, e.tail = Vector(KOP), Vector(KOP + langs * 0.08)
+    e = sk.data.edit_bones.new(naam)
+    e.head, e.tail = Vector(kop), Vector(kop + langs * 0.08)
     e.parent, e.use_connect = sk.data.edit_bones["pelvis"], False
     z = np.cross(as_, langs)
     e.align_roll(Vector(z))
     bpy.ops.object.mode_set(mode="OBJECT")
-    b = sk.data.bones[BOT]
+    b = sk.data.bones[naam]
     b.use_deform = True
     M = np.array(b.matrix_local)[:3, :3]
     assert abs(M[:, 0] @ as_ - 1) < 1e-5, M[:, 0] @ as_
-    pb = sk.pose.bones[BOT]
+    pb = sk.pose.bones[naam]
     pb.rotation_mode = "XYZ"
-    hoek = float(np.linalg.norm(EIND_DRAAI))
+    hoek = float(np.linalg.norm(eind))
     aandeel = f"min(max((degrees(2*atan2(z,w))-{DREMPEL:g})/{VOL - DREMPEL:g},0),1)"
     d = pb.driver_add("rotation_euler", 0).driver
     d.type = "SCRIPTED"
-    for naam, kanaal in (("w", "ROT_W"), ("z", "ROT_Z")):
+    for var, kanaal in (("w", "ROT_W"), ("z", "ROT_Z")):
         v = d.variables.new()
-        v.name, v.type = naam, "TRANSFORMS"
+        v.name, v.type = var, "TRANSFORMS"
         t = v.targets[0]
         t.id, t.bone_target, t.transform_type, t.transform_space, t.rotation_mode = sk, "thigh_r", kanaal, "LOCAL_SPACE", "QUATERNION"
     d.expression = f"{math.radians(hoek):.6f}*{aandeel}"
-    return {"bot": BOT, "ouder": "pelvis", "plek_m": KOP.tolist(), "draaias_in_het_bekken": np.round(as_, 5).tolist(), "draaias_in_het_bot": "x", "hoek_eindstand_graden": round(hoek, 2), "schuif_mm": 0,
+    return {"bot": naam, "ouder": "pelvis", "plek_m": np.round(kop, 5).tolist(), "draaias_in_het_bekken": np.round(as_, 5).tolist(), "draaias_in_het_bot": "x", "hoek_eindstand_graden": round(hoek, 2), "schuif_mm": 0,
             "regel": "f = clamp((buiging - %g) / %g, 0, 1); hoek = f * %g graden om de x-as van het bot; geen verschuiving" % (DREMPEL, VOL - DREMPEL, round(hoek, 2)),
             "buiging": "2 * atan2(q.z, q.w) in graden, met q = de lokale draaiing van thigh_r ten opzichte van zijn ruststand (w niet negatief)",
-            "lussen": "boven %.0f mm hoogte de gewichten van de riem eronder, onder %.0f mm op %s, ertussen vloeiend" % (LUS[1] * 1e3, LUS[0] * 1e3, BOT), "drijver": d.expression}
+            "drijver": d.expression}
 
 
 def slanglijn(v):
@@ -806,7 +938,7 @@ def slanglijn(v):
 
 
 def batterijgewichten(p, namen):
-    """Aandeel van het nieuwe bot per punt van elk deel; de rest van het gewicht van pelvis blijft bij pelvis."""
+    """Aandeel van de twee nieuwe botten per punt van elk deel; de rest van het gewicht van pelvis blijft bij pelvis."""
     from scipy.spatial import cKDTree
 
     d = p.lees("batterij")
@@ -818,17 +950,18 @@ def batterijgewichten(p, namen):
     for i, n in enumerate(dn):
         m = wie == i
         if "_lussen" in n:  # boven vast op de riem (zie riemgewichten), onder mee met de kast
-            uit[n] = bekken[m] * glad((LUS[1] - d["v"][m, 2]) / (LUS[1] - LUS[0]))
+            uit[n] = np.c_[bekken[m] * glad((LUS[1] - d["v"][m, 2]) / (LUS[1] - LUS[0])), np.zeros(m.sum())]
             continue
         if bekken[m].min() > 0.999 and not any(k in n for k in ("_slang", "_tape")):
-            uit[n] = np.ones(m.sum())
+            uit[n] = np.c_[np.ones(m.sum()), np.zeros(m.sum())]
             continue
         if bekken[m].max() == 0:
             continue
         s = lang[boom.query(d["v"][m])[1]]
         if "slangklem" in n:
             s[:] = np.median(s)  # metaal blijft star
-        uit[n] = bekken[m] * glad(1 - (s - SLANG_MEE[0]) / SLANG_MEE[1])
+        w1, w2 = (glad(1 - (s - q[0]) / q[1]) for q in (SLANG_MEE, SLANG_MEE2))
+        uit[n] = bekken[m][:, None] * np.c_[w1, (1 - w1) * w2]
     return uit
 
 
@@ -882,6 +1015,30 @@ def stap_bouw(p):
     beeld.pack()
     beeld.filepath_raw = "//" + KLEUR_NAAM + ".png"
     knoop.image, oud_beeld.use_fake_user = beeld, True
+    # correctievorm voor de vuist, met een driver op de eerste kootjes
+    al = [k.name for k in me.shape_keys.key_blocks] if me.shape_keys else []
+    if not al:
+        o.shape_key_add(name="Basis", from_mix=False)
+    vorm = o.shape_key_add(name=VORM, from_mix=False)
+    u = p.lees("vuist_vorm")["u"][h.nr]
+    cv = co.copy()
+    cv[h.pt] = (z["v1"][h.nr] + u).astype(np.float32)
+    cv[h.pt[(u == 0).all(1)]] = co[h.pt[(u == 0).all(1)]]
+    vorm.data.foreach_set("co", cv.ravel())
+    vorm.slider_min, vorm.slider_max, vorm.value = 0, 1, 0
+    d = vorm.driver_add("value").driver
+    d.type = "SCRIPTED"
+    for i, vinger in enumerate(VINGERS[1:]):
+        for var, kanaal in (("w", "ROT_W"), ("z", "ROT_Z")):
+            q = d.variables.new()
+            q.name, q.type = f"{var}{i}", "TRANSFORMS"
+            t = q.targets[0]
+            t.id, t.bone_target, t.transform_type, t.transform_space, t.rotation_mode = sk, vinger + "_01_l", kanaal, "LOCAL_SPACE", "QUATERNION"
+    d.expression = "min(max((degrees(2*(" + "+".join(f"atan2(z{i},w{i})" for i in range(4)) + f"))/4-{VORM_VAN:g})/{VORM_OVER:g},0),1)"
+    lengte = np.linalg.norm(cv - co, axis=1)
+    vuist = {"naam": VORM, "vormen_die_er_al_waren": al, "punten": int((lengte > 0).sum()), "punten_buiten_de_hand": int((lengte > 0).sum() - (lengte[h.pt] > 0).sum()), "grootste_verschuiving_mm": lengte.max() * 1e3,
+             "regel": "waarde = clamp((gemiddelde - %g) / %g, 0, 1); gemiddelde = gemiddelde buiging in graden van index_01_l, middle_01_l, ring_01_l en pinky_01_l" % (VORM_VAN, VORM_OVER),
+             "buiging": "2 * atan2(q.z, q.w) in graden, met q = de lokale draaiing van het bot ten opzichte van zijn ruststand (w niet negatief)", "drijver": d.expression}
     # nieuwe acties
     sk.animation_data.action = None
     for naam, stand in HANDSTANDEN.items():
@@ -903,13 +1060,17 @@ def stap_bouw(p):
                     continue
                 b.keyframe_insert("rotation_quaternion", frame=1), b.keyframe_insert("location", frame=1)
     # batterij
-    maat = maak_bot(sk)
+    maat, maat2 = maak_bot(sk, BOT, KOP, EIND_DRAAI), maak_bot(sk, BOT2, KOP2, EIND_DRAAI2)
+    maat["lussen"] = "boven %.0f mm hoogte de gewichten van de riem eronder, onder %.0f mm op %s, ertussen vloeiend" % (LUS[1] * 1e3, LUS[0] * 1e3, BOT)
+    maat2 |= {"hoek_tegenover_die_van_" + BOT: float(np.linalg.norm(EIND_DRAAI2) / np.linalg.norm(EIND_DRAAI)), "f": "dezelfde f als " + BOT,
+              "slang": "s = afstand langs de slang vanaf de kast in m; g(t) = vloeiend van 0 naar 1; w1 = g(1 - (s - %g) / %g) op %s, w2 = (1 - w1) * g(1 - (s - %g) / %g) op %s, elk maal het oude gewicht van pelvis; de rest blijft zoals het was" % (*SLANG_MEE, BOT, *SLANG_MEE2, BOT2)}
     deel = batterijgewichten(p, namen)
     for n, w in deel.items():
         ob = bpy.data.objects[n]
         if "_lussen" in n:
             d = p.lees("batterij")
             b_, g_ = riemgewichten(p, d["v"][d["wie"] == d["namen"].tolist().index(n)])
+            w = w[:, 0]
             k = np.round(np.c_[w, g_ * (1 - w[:, None])] * R.STAPJES).astype(int)
             k[np.arange(len(k)), k.argmax(1)] += R.STAPJES - k.sum(1)
             ob.vertex_groups.clear()
@@ -920,17 +1081,20 @@ def stap_bouw(p):
                     gr.add(np.flatnonzero(som == a).tolist(), a / R.STAPJES, "REPLACE")
             continue
         gb, gp = ob.vertex_groups.new(name=BOT), ob.vertex_groups["pelvis"]
-        if w.min() == 1:
+        if w[:, 0].min() == 1:
             alle = list(range(len(w)))
             gb.add(alle, 1.0, "REPLACE")
             ob.vertex_groups.remove(gp)
             ob["bone"] = BOT
             continue
         bek = np.array([next((g.weight for g in v.groups if g.group == gp.index), 0.0) for v in ob.data.vertices])
-        k = np.round(np.minimum(w, bek) * R.STAPJES).astype(int)
         b0 = np.round(bek * R.STAPJES).astype(int)
-        for a in np.unique(k[k > 0]):
-            gb.add(np.flatnonzero(k == a).tolist(), a / R.STAPJES, "REPLACE")
+        k1 = np.minimum(np.round(w[:, 0] * R.STAPJES).astype(int), b0)
+        k2 = np.minimum(np.round(w[:, 1] * R.STAPJES).astype(int), b0 - k1)
+        for g_, k in ((gb, k1), (ob.vertex_groups.new(name=BOT2), k2)):
+            for a in np.unique(k[k > 0]):
+                g_.add(np.flatnonzero(k == a).tolist(), a / R.STAPJES, "REPLACE")
+        k = k1 + k2
         for a in np.unique((b0 - k)[k > 0]):
             m = np.flatnonzero((k > 0) & (b0 - k == a)).tolist()
             gp.add(m, a / R.STAPJES, "REPLACE") if a else gp.remove(m)
@@ -940,7 +1104,7 @@ def stap_bouw(p):
     sc.frame_set(1)
     bpy.context.view_layer.update()
     bpy.ops.wm.save_as_mainfile(filepath=p.werkblend, compress=True)
-    p.cijfers(batterijbot=maat)
+    p.cijfers(batterijbot=netjes(maat), slangbot=netjes(maat2), vuistvorm=netjes(vuist))
 
 
 # ================================================================ stap meten
@@ -1063,7 +1227,7 @@ def stap_meten(p):
         "objecten_vergeleken": len(oud["objecten"]), "vergeleken_op": "punten, vlakken, UV, gewichten, materialen, modifiers; plaats, zichtbaarheid en collectie waar vingerafdruk() ze geeft",
         "objecten_anders": anders, "objecten_anders_buiten_lichaam_en_batterij": [n for n in anders if n != LIJF and not n.startswith("LV01_K_batterij")], "objecten_erbij": sorted(set(na_afdruk["objecten"]) - set(oud["objecten"])),
         "botten_vergeleken": len(oud["botten"]), "botten_ouder_gelijk": all(bn[b[0]][1] == b[1] for b in oud["botten"]),
-        "botten_volgorde_gelijk": [b[0] for b in na_afdruk["botten"] if b[0] != BOT] == [b[0] for b in oud["botten"]], "nieuw_bot_op_plaats": [b[0] for b in na_afdruk["botten"]].index(BOT),
+        "botten_volgorde_gelijk": [b[0] for b in na_afdruk["botten"] if b[0] not in (BOT, BOT2)] == [b[0] for b in oud["botten"]], "nieuwe_botten_op_plaats": {n: [b[0] for b in na_afdruk["botten"]].index(n) for n in (BOT, BOT2)},
         "botten_rustmatrix_grootste_verschil": max(float(np.abs(np.array(bn[b[0]][2]) - np.array(b[2])).max()) for b in oud["botten"]),
         "botten_erbij": sorted(set(bn) - {b[0] for b in oud["botten"]}), "acties_vergeleken": len(oud["acties"]),
         "acties_van_vroeger_weg_of_anders": [n for n, q in oud["acties"].items() if na_afdruk["acties"].get(n) != q], "acties_erbij": sorted(set(na_afdruk["acties"]) - set(oud["acties"])),
@@ -1131,6 +1295,14 @@ def stap_meten(p):
     goed = l0 > 1e-5
     vf = (l1 / np.maximum(l0, 1e-9))[goed]
     c["vorm"]["ribben_rust_na_tegenover_voor"] = {"kleinste": vf.min(), "1_%": np.percentile(vf, 1), "mediaan": np.median(vf), "99_%": np.percentile(vf, 99), "grootste": vf.max()}
+    # ---- de correctievorm
+    blok = o.data.shape_keys.key_blocks
+    co = {k: np.empty(len(rust) * 3, np.float32) for k in ("Basis", VORM)}
+    for k in co:
+        blok[k].data.foreach_get("co", co[k])
+    anders_ = (co["Basis"] != co[VORM]).reshape(-1, 3).any(1)
+    waarde = lambda: float(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[VORM].value) if o.data.shape_keys else 0.0
+    c["vorm_teruggelezen"] = {"vormen": [k.name for k in blok], "basis_gelijk_aan_het_lichaam": bool((co["Basis"].reshape(-1, 3) == rust).all()), "punten": int(anders_.sum()), "punten_buiten_de_linkerhand": int((anders_ & ~(inhand & (t > 0))).sum()), "waarde_per_stand": {}}
     # ---- de standen
     lijf = {}
     kern = z["vinger"], z["kootje"]
@@ -1140,6 +1312,7 @@ def stap_meten(p):
     for a in alle_standen(sk):
         zet_actie(sk, a)
         x = vervormd(o)
+        c["vorm_teruggelezen"]["waarde_per_stand"][a] = waarde()
         if a in voor:
             lijf[a[3:]] = float(np.abs(x[~handzone] - voor[a][~handzone]).max() * 1e3)
             continue
@@ -1211,7 +1384,7 @@ def stap_kast(p):
     d, bat, arm, rok, s = p.lees("lijf"), p.lees("batterij"), p.lees("arm"), p.lees("rok"), p.lees("skelet")
     namen0 = s["namen"].tolist()
     naar = np.array([namen.index(n) for n in namen0])
-    pel, bb = namen.index("pelvis"), namen.index(BOT)
+    pel, bb, bb2 = (namen.index(n) for n in ("pelvis", BOT, BOT2))
     dn = bat["namen"].tolist()
     nb, ng = np.zeros((len(bat["v"]), 8), int), np.zeros((len(bat["v"]), 8), np.float32)
     for i, n in enumerate(dn):
@@ -1259,7 +1432,7 @@ def stap_kast(p):
         for j, b in enumerate(sk.data.bones):
             if b.name == "thigh_r" or any(q.name == "thigh_r" for q in b.parent_recursive):
                 E_[j] = X
-        E_[bb] = botstand(regel(g))
+        E_[bb], E_[bb2] = botstand(regel(g)), botstand2(regel(g))
         extra[f"proef_dij_{g}"] = E_
         buig[f"proef_dij_{g}"] = float(g)
     # en de weg naar de hurkzit
@@ -1277,10 +1450,26 @@ def stap_kast(p):
                 if n == "thigh_r":
                     bu = buiging(T)
             E_[j] = (E_[ouder[j]] if ouder[j] >= 0 else np.eye(4)) @ M0[j] @ T @ np.linalg.inv(M0[j])
-        E_[bb] = E_[pel] @ botstand(regel(bu))
+        E_[bb], E_[bb2] = E_[pel] @ botstand(regel(bu)), E_[pel] @ botstand2(regel(bu))
         extra[f"onderweg_hurkzit_{int(g * 100)}%"], buig[f"onderweg_hurkzit_{int(g * 100)}%"] = E_, bu
+    slangdeel = np.flatnonzero(np.isin(bat["wie"], [i for i, n in enumerate(dn) if "_slang" in n or "_tape" in n]))
     lijnrust = slanglijn(bat["v"][slang])
+    langs = np.r_[0, np.cumsum(np.linalg.norm(np.diff(lijnrust, axis=0), axis=1))]
+    s_ = langs[cKDTree(lijnrust).query(bat["v"][slangdeel])[1]]
+    slangrust = diepte(bat["v"][slangdeel], bat["v"], bat["f"][kast[bat["f"]].all(1)], 0.02)
+    aansluiting = s_ < 0.0115
     onder = np.r_[0, np.cumsum(np.linalg.norm(np.diff(lijnrust, axis=0), axis=1))] < 0.17  # het stuk dat het nieuwe bot (deels) volgt
+
+    def dikte(q):
+        """Kleinste middellijn van elke ring dwars op de hartlijn, tegenover rust: 1 = rond, klein = platgeknepen."""
+        def maat(x):
+            r = x[: len(x) // 24 * 24].reshape(-1, 24, 3)
+            li = r.mean(1)
+            t = E(np.gradient(li, axis=0))
+            d = r - li[:, None]
+            return np.linalg.svd(d - (d @ t[..., None]) * t[:, None], compute_uv=False)[:, 1]
+
+        return (maat(q) / maat(bat["v"][slang]))[6:-6]
 
     def bochtstraal(q):
         q = q[::12]
@@ -1292,7 +1481,7 @@ def stap_kast(p):
     for naam, Dn in {**D, **extra}.items():
         P = np.linalg.inv(Dn[pel])
         if naam in D and naam != "rust":  # het bot in de blend tegenover de regel in dit script
-            fout = float(np.abs(P @ Dn[bb] - botstand(regel(buig[naam]))).max())
+            fout = max(float(np.abs(P @ Dn[i] - T(regel(buig[naam]))).max()) for i, T in ((bb, botstand), (bb2, botstand2)))
         else:
             fout = 0.0
         x = R.vervorm(x0, xb, xg, P @ Dn)
@@ -1328,12 +1517,20 @@ def stap_kast(p):
             st = np.linalg.norm(np.diff(li, axis=0), axis=1)
             kern_ = li[(np.r_[0, np.cumsum(st)] > 0.02) & (np.r_[0, np.cumsum(st)] < st.sum() - 0.02)]
             w = diepte(q, x, ff, st=st_lijf)
-            return li, st, {"lengte_mm": st.sum() * 1e3, "kleinste_bochtstraal_mm": bochtstraal(li) * 1e3, "kleinste_bochtstraal_onderste_17_cm_mm": bochtstraal(li[onder]) * 1e3, "diepst_in_het_lijf_mm": w.max() * 1e3, "ruimte_tot_robotarm_mm": ka.query(kern_)[0].min() * 1e3 - 4.5}
+            return li, st, {"lengte_mm": st.sum() * 1e3, "kleinste_bochtstraal_mm": bochtstraal(li) * 1e3, "kleinste_bochtstraal_onderste_17_cm_mm": bochtstraal(li[onder]) * 1e3, "diepst_in_het_lijf_mm": w.max() * 1e3, "ruimte_tot_robotarm_mm": ka.query(kern_)[0].min() * 1e3 - 4.5, "smalste_doorsnede": dikte(q).min()}
 
         for wanneer, b, g in (("slang_zonder_bot", naar[bat["bot"].astype(int)], bat["gew"]), ("slang_met_bot", nb, ng)):
             li, st, w = slangmaat(b, g)
             if naam == "rust":
                 r0 = st
+            if wanneer == "slang_met_bot":  # tegenover de kast: alles terug in de stand van de kast in rust
+                Ti = np.linalg.inv(botstand(regel(buig[naam])))
+                q = R.vervorm(bat["v"][slangdeel], nb[slangdeel], ng[slangdeel], P @ Dn)
+                w["alles_van_de_slang_diepst_in_het_lijf_mm"] = diepte(q, x, ff, st=st_lijf).max() * 1e3
+                q = q @ Ti[:3, :3].T + Ti[:3, 3]
+                dk = diepte(q, bat["v"], bat["f"][kast[bat["f"]].all(1)], 0.02)
+                w |= {"diepst_in_de_kast_voorbij_de_aansluiting_mm": dk[slangrust == 0].max() * 1e3, "aansluiting_verschoven_tegenover_de_kast_mm": np.linalg.norm(q - bat["v"][slangdeel], axis=1)[aansluiting].max() * 1e3,
+                      "aansluiting_dieper_in_de_kast_dan_in_rust_mm": (dk - slangrust)[slangrust > 0].max() * 1e3}
             k = st.reshape(-1)[: len(st) // 6 * 6].reshape(-1, 6).sum(1) / r0[: len(r0) // 6 * 6].reshape(-1, 6).sum(1) - 1
             w |= {"rek_lengte_%": (st.sum() / r0.sum() - 1) * 100, "grootste_rek_plaatselijk_%": k.max() * 100, "grootste_krimp_plaatselijk_%": -k.min() * 100}
             r[wanneer] = w
@@ -1345,7 +1542,8 @@ def stap_kast(p):
     p.cijfers(batterij_samengevat=netjes({
         "kast_diepst_mm": {n: {w: kort(ks, w, "diepst_mm") for w in ("zonder_bot", "met_bot")} for n, ks in (("alle_standen", st), ("onderweg_naar_de_hurkzit", ow), ("dijbuiging_55_tot_120", dij))},
         "lusbovenkant_grootste_verplaatsing_tegenover_de_riem_mm": kort(uit, "lussen", "bovenkant_verplaatst_tegenover_de_riem_mm"), "robotarm_kleinste_ruimte_mm": {w: kort(uit, w, "ruimte_tot_robotarm_mm", min) for w in ("zonder_bot", "met_bot")},
-        "slang_kleinste_bochtstraal_onderste_17_cm_mm": {w: kort(uit, w, "kleinste_bochtstraal_onderste_17_cm_mm", min) for w in ("slang_zonder_bot", "slang_met_bot")}, "slang_grootste_rek_%": {w: kort(uit, w, "grootste_rek_plaatselijk_%") for w in ("slang_zonder_bot", "slang_met_bot")}}))
+        "slang_kleinste_bochtstraal_onderste_17_cm_mm": {w: kort(uit, w, "kleinste_bochtstraal_onderste_17_cm_mm", min) for w in ("slang_zonder_bot", "slang_met_bot")}, "slang_met_bot_grootste_mm": {n: kort(uit, "slang_met_bot", n) for n in ("alles_van_de_slang_diepst_in_het_lijf_mm", "diepst_in_de_kast_voorbij_de_aansluiting_mm", "aansluiting_verschoven_tegenover_de_kast_mm", "aansluiting_dieper_in_de_kast_dan_in_rust_mm")},
+        "slang_kleinste_bochtstraal_onderste_17_cm_waar_de_botten_draaien_mm": min(q["slang_met_bot"]["kleinste_bochtstraal_onderste_17_cm_mm"] for q in uit.values() if q["aandeel_f"] > 0), "slang_smalste_doorsnede_tegenover_rust": min(q["slang_met_bot"]["smalste_doorsnede"] for q in uit.values() if q["aandeel_f"] > 0), "slang_grootste_krimp_%": kort(uit, "slang_met_bot", "grootste_krimp_plaatselijk_%"), "slang_grootste_rek_%": {w: kort(uit, w, "grootste_rek_plaatselijk_%") for w in ("slang_zonder_bot", "slang_met_bot")}}))
     # de schort: hoe diep zit het rokdeel in de kast, alleen gemeld
     rk = {}
     for a, Dr in zip(s["rokstanden"].tolist(), s["rokD"]):
@@ -1429,6 +1627,7 @@ def extra_maten(p, blend):
         return x[h.pt][eerste], (x[riem] @ P[:3, :3].T + P[:3, 3], vervormd(lus).astype(float) @ (P @ W)[:3, :3].T + (P @ W)[:3, 3])
 
     rust, (r0, l0) = toon(None)
+    sluiter = Sluiter(h, z, rust)
     top = l0[:, 2] > LUSTOP
     bij = cKDTree(r0).query(l0[top])[1]
     uit = {"kootje_dikte": kootjedikte(h, z, rust), "lusbovenkant_verplaatst_tegenover_de_riem_mm": {}}
@@ -1437,6 +1636,9 @@ def extra_maten(p, blend):
         uit["lusbovenkant_verplaatst_tegenover_de_riem_mm"][a] = np.linalg.norm(l_[top] - l0[top] - (r[bij] - r0[bij]), axis=1).max() * 1e3
         if a in ("ST_vuist_l", "ST_stoot_links_vuist"):
             uit[a] = sluitmaten(h, z, rust, x)
+            k = sluiter.kieren(x, 0.02)
+            k = k[np.isfinite(k)] * 1e3
+            uit[a]["kier_tot_het_deel_ertegenover_mm"] = {"mediaan": np.median(k), "90_%": np.percentile(k, 90), "aandeel_binnen_1_mm": (k < 1).mean(), "punten": len(k)}
         if a == "ST_hand_open_l":
             uit["vliesrek_ST_hand_open_l"] = vliesrek(h, z, rust, x)
         if a == "ST_greep_l" and blend == p.werkblend:
@@ -1469,6 +1671,8 @@ def stap_vergelijk(p):
     zet("gewricht_verst_van_het_bot_mm", "hoogstens 3", lambda c_, e: c_["gewrichten"]["grootste_na_mm"])
     for a in ("ST_vuist_l", "ST_stoot_links_vuist"):
         zet(a + "_vingertop_tot_palm_grootste_mm", "hoogstens 3", lambda c_, e: max(e[a]["vingertop_tot_palm_mm"].values()))
+        zet(a + "_kier_mediaan_mm", "zo klein mogelijk", lambda c_, e: e[a]["kier_tot_het_deel_ertegenover_mm"]["mediaan"])
+        zet(a + "_kier_90_%_mm", "zo klein mogelijk", lambda c_, e: e[a]["kier_tot_het_deel_ertegenover_mm"]["90_%"])
         zet(a + "_duimkussen_tot_kootjes_grootste_mm", "hoogstens 3", lambda c_, e: max(e[a]["duimkussen_tot_middelste_kootje_mm"].values()))
     for a in ("ST_vuist_l", "ST_hand_open_l", "ST_greep_l"):
         zet(a + "_diepste_punt_mm", "hoogstens 2", hand(a, "diepst_mm"))
@@ -1480,8 +1684,10 @@ def stap_vergelijk(p):
     zet("kast_diepst_onderweg_naar_de_hurkzit_mm", "hoogstens 2", lambda c_, e: diep(c_, lambda k: k.startswith("onderweg")))
     zet("kast_diepst_dijbuiging_tot_120_graden_mm", "hoogstens 2", lambda c_, e: diep(c_, lambda k: k.startswith("proef")))
     zet("robotarm_kleinste_ruimte_tot_de_kast_mm", "melden", lambda c_, e: min(q["met_bot"]["ruimte_tot_robotarm_mm"] for q in st(c_).values()))
-    zet("slang_kleinste_bochtstraal_onderste_17_cm_mm", "melden", lambda c_, e: min(q["slang_met_bot"]["kleinste_bochtstraal_onderste_17_cm_mm"] for q in st(c_).values()))
-    zet("slang_grootste_plaatselijke_rek_%", "melden", lambda c_, e: max(q["slang_met_bot"]["grootste_rek_plaatselijk_%"] for q in st(c_).values()))
+    zet("slang_kleinste_bochtstraal_hurkzit_mm", "minstens 10", lambda c_, e: st(c_)["hurkzit"]["slang_met_bot"]["kleinste_bochtstraal_onderste_17_cm_mm"])
+    zet("slang_kleinste_bochtstraal_dijbuiging_mm", "minstens 10", lambda c_, e: min(q["slang_met_bot"]["kleinste_bochtstraal_onderste_17_cm_mm"] for k, q in st(c_).items() if k.startswith("proef")))
+    zet("slang_kleinste_bochtstraal_onderste_17_cm_mm", "minstens 10", lambda c_, e: min(q["slang_met_bot"]["kleinste_bochtstraal_onderste_17_cm_mm"] for q in st(c_).values()))
+    zet("slang_grootste_plaatselijke_rek_%", "hoogstens 95", lambda c_, e: max(q["slang_met_bot"]["grootste_rek_plaatselijk_%"] for q in st(c_).values()))
     zet("rok_kleinste_afstand_tot_de_kast_mm", "melden", lambda c_, e: min(q["met_bot"]["kleinste_afstand_mm"] for q in c_["rok_in_de_kast"].values()))
     p.cijfers(vergelijking=netjes(blok))
     print(json.dumps(netjes(blok), indent=1, ensure_ascii=False), flush=True)
@@ -1535,7 +1741,7 @@ def schets(v, f, uv, tex, midden, half, richting, op, b, h, lijnen):
 KLEUR = {"thumb": "#ff5050", "index": "#ffd83a", "middle": "#5cf25c", "ring": "#40d8ff", "pinky": "#ff6cf5"}
 
 
-def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batterij")):
+def stap_beelden(p, wat=("vuist", "stoot", "slang", "standen")):
     import bpy
     import haar
     from PIL import Image
@@ -1574,7 +1780,7 @@ def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batter
     def handmidden(sk):
         return np.mean([np.array(sk.pose.bones[b].head) for b in ("middle_01_l", "ring_01_l", "index_02_l", "thumb_02_l")], 0)
 
-    if set(wat) & {"naast", "batterij"}:
+    if set(wat) & {"naast", "slang", "vuist"}:
         import glob
 
         delen, blends = {}, [("nu", p.werkblend)]
@@ -1598,7 +1804,16 @@ def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batter
                     for n, h_, e in KIJK[:3]:
                         delen[wie, a, n] = neem(M, 0.115 if a in (None, "ST_hand_open_l") else 0.085, h_, e, True, 440, 440)
                 alleen_hand(sc, False)
-            if "batterij" in wat:
+            if "vuist" in wat:
+                alleen_hand(sc, True)
+                sc.cycles.samples = 64
+                zet_actie(sk, "ST_vuist_l")
+                M = handmidden(sk)
+                for n, h_, e in KIJK:
+                    if n != "knokkels":
+                        delen[wie, "vuist", n] = neem(M, 0.072, h_, e, True, 640, 640)
+                alleen_hand(sc, False)
+            if "slang" in wat:
                 sc.cycles.samples = 24
                 for o in bpy.data.objects:
                     if o.name.startswith("LV01_schort_"):
@@ -1612,15 +1827,16 @@ def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batter
                         b.rotation_quaternion = (math.cos(math.radians(60)), 0, 0, math.sin(math.radians(60)))
                         bpy.context.view_layer.update()
                     P = np.array(sk.pose.bones["pelvis"].matrix) @ np.linalg.inv(np.array(sk.data.bones["pelvis"].matrix_local))
-                    M = (P @ np.r_[-0.13, -0.07, 1.06, 1])[:3]
+                    M = (P @ np.r_[-0.14, -0.06, 1.13, 1])[:3]
                     for n, hoek in kant:
                         for o in arm_:  # de robotarm hangt van rechts voor de kast
                             o.hide_render = n == "rechts"
-                        delen[wie, "bat", a, n] = neem(M, 0.24, hoek, 12, True, 480, 480)
+                        delen[wie, "bat", a, n] = neem(M, 0.13, hoek, 12, True, 560, 560)
                     for o in arm_:
                         o.hide_render = False
         wies = [w for w, _ in blends]
-        naam = {"vorige": "v1", "nu": "v2"} if p.vorige else {"nu": "nu"}
+        naam = {w: os.path.splitext(b)[0].rsplit("_", 1)[-1] for w, b in blends}  # het einde van de bestandsnaam: v2, v3
+        samen = "_".join(naam[w] for w in wies)
         if "naast" in wat:
             rijen, titels = [], []
             for paar in (("voren", "links"), ("links_voor", "achter")):
@@ -1629,11 +1845,14 @@ def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batter
             for a in (None, "ST_hand_open_l", "ST_vuist_l", "ST_greep_l"):
                 rijen.append([delen[w, a, n] for n, _, _ in KIJK[:3] for w in wies])
                 titels.append([f"{naam[w]}, {a or 'rust'}, {n}" for n, _, _ in KIJK[:3] for w in wies])
-            paneel(rijen, titels, uitpad("hand_v1_v2_referentie"))
-        if "batterij" in wat:
+            paneel(rijen, titels, uitpad(f"hand_{samen}_referentie"))
+        if "vuist" in wat:
+            kanten = [n for n, _, _ in KIJK if n != "knokkels"]
+            paneel([[delen[w, "vuist", n] for n in kanten] for w in wies], [[f"{naam[w]}, ST_vuist_l, {n}" for n in kanten] for w in wies], uitpad("vuist_" + samen))
+        if "slang" in wat:
             heet = lambda a: "dijbuiging 120 graden" if a == 120 else (a or "rust").replace("ST_", "")
-            paneel([[delen[w, "bat", a, n] for n, _ in kant for w in wies] for a in BAT], [[f"{naam[w]}, {heet(a)}, {n}{' (robotarm verborgen)' if n == 'rechts' else ''}" for n, _ in kant for w in wies] for a in BAT], uitpad("batterij_v1_v2"))
-    if not set(wat) & {"standen", "vuist", "stoot"}:
+            paneel([[delen[w, "bat", a, n] for n, _ in kant for w in wies] for a in BAT], [[f"{naam[w]}, {heet(a)}, {n}{' (robotarm verborgen)' if n == 'rechts' else ''}" for n, _ in kant for w in wies] for a in BAT], uitpad("slang_" + samen))
+    if not set(wat) & {"standen", "stoot"}:
         return
     sc, neem, sk = haar.opstelling(p, p.werkblend, donker=(0.86, 0.86, 0.86))
     sc.cycles.samples = 24
@@ -1643,15 +1862,6 @@ def stap_beelden(p, wat=("naast", "botten", "standen", "vuist", "stoot", "batter
     def stand(a):
         zet_actie(sk, a)
 
-    if "vuist" in wat:
-        alleen_hand(sc, True)
-        sc.cycles.samples = 64
-        stand("ST_vuist_l")
-        M = handmidden(sk)
-        q = [(n, neem(M, 0.075, h_, e, True, 820, 820)) for n, h_, e in KIJK if n != "knokkels"]
-        paneel([[w for _, w in q[:2]], [w for _, w in q[2:]]], [[f"ST_vuist_l, {n}" for n, _ in q[:2]], [f"ST_vuist_l, {n}" for n, _ in q[2:]]], uitpad("vuist_rondom"))
-        sc.cycles.samples = 24
-        alleen_hand(sc, False)
     if "standen" in wat:
         alleen_hand(sc, True)
         sc.cycles.samples = 40
@@ -1722,13 +1932,13 @@ def stap_bewaar(p):
         print("  teruggelezen", b, "gelijk:", som(a) == som(b), flush=True)
 
 
-STAPPEN = {"haal": stap_haal, "hand": stap_hand, "kleur": stap_kleur, "bouw": stap_bouw, "meten": stap_meten, "kast": stap_kast, "vergelijk": stap_vergelijk, "beelden": stap_beelden, "bewaar": stap_bewaar}
+STAPPEN = {"haal": stap_haal, "hand": stap_hand, "vorm": stap_vorm, "kleur": stap_kleur, "bouw": stap_bouw, "meten": stap_meten, "kast": stap_kast, "vergelijk": stap_vergelijk, "beelden": stap_beelden, "bewaar": stap_bewaar}
 
 
 def main(argv):
     import time
 
-    argv, optie = list(argv), {"--werk": None, "--naam": "personage_hand_v2", "--kopie": None, "--vorige": None}
+    argv, optie = list(argv), {"--werk": None, "--naam": "personage_hand_v3", "--kopie": None, "--vorige": None}
     for k in optie:
         if k in argv:
             i = argv.index(k)
