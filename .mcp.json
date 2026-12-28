@@ -1,13 +1,5 @@
 {
   "mcpServers": {
-    "playwright": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "@playwright/mcp@latest"
-      ],
-      "env": {}
-    },
     "unreal-mcp": {
       "type": "http",
       "url": "http://127.0.0.1:8000/mcp"

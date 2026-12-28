@@ -49,3 +49,6 @@ Thumbs.db
 
 # Python-cache van de editorscripts
 __pycache__/
+
+# Playwright CLI: snapshots en logs (kunnen gevoelige gegevens bevatten)
+.playwright-cli/
