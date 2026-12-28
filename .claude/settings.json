@@ -9,7 +9,8 @@
     "planning-with-files@planning-with-files": true,
     "claude-obsidian@agricidaniel-claude-obsidian": true,
     "unreal-engine-skills-for-claude-code@claude-plugins-official": true,
-    "context7@context7-marketplace": true
+    "context7@context7-marketplace": true,
+    "egm@egm": true
   },
   "extraKnownMarketplaces": {
     "addy-agent-skills": {
@@ -52,6 +53,12 @@
       "source": {
         "source": "github",
         "repo": "upstash/context7"
+      }
+    },
+    "egm": {
+      "source": {
+        "source": "github",
+        "repo": "google/elephant-goldfish-model"
       }
     }
   },
