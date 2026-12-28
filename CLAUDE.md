@@ -46,6 +46,7 @@ Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.cl
 - **Hulpmiddelen per fase**: [`docs/hulpmiddelen.md`](docs/hulpmiddelen.md). Niets kopen en geen grote downloads (Paragon) zonder Jonas' ja.
 - **Animaties: eerst GASP** (keuze van Jonas, 18 dec 2026). Epic's Game Animation Sample is de vaste eerste bron voor animaties; daarna de Fab-catalogus en Kimodo. Het sample staat op de desktop in `C:\Users\Gebruiker\Documents\Unreal Projects\GameAnimationSample` (UE 5.9); migreer alleen wat nodig is naar het Game-project.
 - **/ue-build-test**: bouwt het project en draait de Automation Tests. Gebruik het voor je een C++- of gameplaywijziging als klaar meldt.
+- **Checks op pull requests** (`.github/workflows/checks.yml`): clang-format, LFS-pointers en de geldigheid van scripts en JSON. Ze bouwen de game niet en draaien geen Automation Tests, dus een groene PR vervangt `/ue-build-test` niet.
 - **Subagents** (`.claude/agents/`): `ue-cpp-builder` en `ue-blueprint-builder` bouwen, `ue-qa-reviewer` controleert elke bouwronde en elke C++-wijziging, naast de code review uit agent-skills. Hij vervangt `ue-cpp-reviewer`. Zie [Werkwijze](#werkwijze-fable-regisseert-opus-bouwt).
 - **Git LFS**: assets en media gaan via LFS (`.gitattributes`). Draai één keer `git lfs install` op elke machine.
 
