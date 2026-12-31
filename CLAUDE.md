@@ -12,14 +12,14 @@ Antwoord in het Nederlands.
 
 Deze skills en tools liggen vast in `.claude/settings.json`, `.mcp.json` en `.claude/skills/`. Gebruik ze zo:
 
-- **planning-with-files**: gebruik dit bij elke taak van meer dan een paar stappen (een nieuw combat-systeem, een upgrade-boom, een level-pipeline). Hou plan, bevindingen en voortgang bij in `task_plan.md`, `findings.md` en `progress.md`, niet alleen in de chat.
-- **agent-skills**: volg deze skills bij het bouwen. Schrijf eerst een korte spec (bijvoorbeeld voor een combo-systeem of een vijandtype), werk test-driven waar het kan (C++-logica met Unreal Automation Tests of het Functional Testing-framework, gameplaylogica zoals schade, upgrades en wave-spawning eerst als testbare functies) en laat een code review lopen voor je iets als klaar meldt.
+- **planning-with-files**: gebruik dit als werk over meerdere sessies loopt (een nieuw combat-systeem, een upgrade-boom, een level-pipeline). Hou plan, bevindingen en voortgang bij in `task_plan.md`, `findings.md` en `progress.md`, niet alleen in de chat.
+- **agent-skills**: volg deze skills bij het bouwen. Schrijf eerst een korte spec (bijvoorbeeld voor een combo-systeem of een vijandtype), werk test-driven waar het kan (C++-logica met Unreal Automation Tests of het Functional Testing-framework, gameplaylogica zoals schade, upgrades en wave-spawning eerst als testbare functies) en laat een code review lopen voor je iets als klaar meldt. Bij een kleine wijziging, zoals een typfout of één regel, volstaan de tests.
 - **claude-mem / mem-search**: zoek bij de start van een taak in het geheugen naar eerdere beslissingen en werk over dat onderwerp (combat-tuning, upgrade-volgorde, animatiekeuzes). Doe geen werk opnieuw dat al gedaan is.
 - **Playwright**: de game zelf draait niet in een browser, dus Playwright is er voor web-dingen rond het project: documentatie, een wiki of devlog-site, web-tools voor balancing of data. Test elke wijziging aan zo'n pagina in een echte browser en bekijk het resultaat voor je zegt dat het werkt. Voor de game zelf geldt hetzelfde principe: zeg pas dat iets werkt als het gebouwd is en in de editor of een build getest is. Gebruik daarvoor de skill `playwright-cli`. Ontbreekt het commando op dit toestel, installeer het dan met `npm install -g @playwright/cli@latest`.
-- **Humanizer**: haal elke tekst voor mensen (README, documentatie, devlogs, commit- en PR-berichten, UI-teksten en in-game teksten) door Humanizer voor je hem oplevert.
+- **Humanizer**: haal elke tekst voor mensen (README, documentatie, devlogs, commit- en PR-berichten, UI-teksten en in-game teksten) door Humanizer voor je hem oplevert. Voor chatantwoorden aan Jonas hoeft dat niet.
 - **obsidian-skills**: notities voor Jonas' Obsidian-vault schrijf je in Obsidian-flavored Markdown (wikilinks, callouts, properties). Gebruik Bases (bijvoorbeeld een overzicht van upgrades of vijanden) en Canvas (bijvoorbeeld de progressie van mens naar cyborg) waar dat past.
 - **claude-obsidian**: gebruik dit wanneer onderzoek, artikels of beslissingen van dit project in de Obsidian-vault moeten landen, zoals referenties over freeflow combat, UE5-technieken of designbeslissingen. Maak gelinkte notities met bronnen en draai af en toe de health check (dode links, wezen). Schrijf nooit in mappen die gesynchroniseerd of overschreven worden.
-- **archify**: maak een diagram bij de start van het project en bij een grote wijziging (plan of architectuur, bijvoorbeeld de opbouw van combat-, AI- en upgrade-systemen). Gebruik `archify-pr` bij het voorbereiden van een PR met een grote diff.
+- **archify**: maak een diagram bij de start van het project en bij een grote wijziging (plan of architectuur, bijvoorbeeld de opbouw van combat-, AI- en upgrade-systemen). Gebruik `archify-pr` bij een PR die de architectuur, een datastroom of een schema verandert.
 - **find-skills**: als een taak om een vaardigheid vraagt die het project nog niet heeft (bijvoorbeeld iets specifieks voor Unreal, Blueprints of animatie), zoek dan eerst met find-skills (skills.sh en `npx skills find`) naar een bestaande skill. Toon Jonas de beste opties met aantal installaties en GitHub-sterren, en installeer niets zonder zijn ja.
 - **skill-creator**: als een werkwijze in dit project voor de tweede keer terugkomt (bijvoorbeeld een nieuw vijandtype of een nieuwe upgrade toevoegen), stel dan voor er een skill van te maken.
 - **claude-code-setup**: de automation-recommender is één keer gedraaid bij de opzet. Draai hem opnieuw als het project sterk verandert, bijvoorbeeld zodra de UE5-projectbestanden en C++-code in de repo staan. Vraag Jonas dan ook om `/doctor prompt-audit` te draaien, en pas niets aan zonder Jonas' ja.
@@ -88,22 +88,29 @@ Drie vaste regels:
 - Een pack aan het project toevoegen vraagt Jonas' ja. Let op de 4 GB VRAM van de laptop (geen Nanite-zware packs, textures op 2K) en op UE 5.9 (C++-plugins opnieuw compileren).
 - Komen er packs bij of verandert een oordeel, werk dan eerst `docs/fab-catalogus.md` bij en daarna de vault.
 
-## Werkinstructies (Fable 5.2)
+## Werkinstructies
 
 Letterlijk uit `fable-prompt.md` in skills-library. Pas de tekst niet aan; wijzigingen gebeuren daar.
+
+Voor elk model:
+
+```
+-Before you say it's done, run the tests and show me the output. If something is missing or broken, tell me instead of working around it
+-Work through ordinary obstacles such as errors and timeouts. Leave deliberate blocks alone and tell me about them, and still ask before risky or destructive actions
+-In CLAUDE.md and other rule files, propose removing outdated cautions, strict style rules and "think less" lines: show me the diff and wait for my yes before you change them. Keep rules that protect data, secrets or production
+-Before you start, say in a line what you're about to do; brief updates while you work help the user follow along. Close with a short recap that stands on its own (what you found, what you did, and what's next), so a reader who only sees the last message has the full picture
+```
+
+Alleen voor Fable 5.2:
 
 ```
 Instructions for Fable 5.2:
 Fable 5.2
 -Effort lv High
 -Every thread that runs on Fable 5.2 gets effort level high: start each new Fable thread with effort high, and if a Fable thread is running at a lower level, switch it to high before it does any work
--Before you say it's done, run the tests and show me the output. If something is missing or broken, tell me instead of working around it
 -Please avoid stopping while you still owe work the user asked for. Be persistent and do not stop unless needed. While status notes are welcome, as is clarifying with the user on open decisions, carry on with work that does not depend on the user's answer without unnecessary stops
--Work through ordinary obstacles such as errors and timeouts. Leave deliberate blocks alone and tell me about them, and still ask before risky or destructive actions
--In CLAUDE.md and other rule files, remove outdated cautions, strict style rules and "think less" lines. Keep rules that protect data, secrets or production, and show me what you removed
 -This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it. Disregard this for minimal changes
 -I let you decide when to delegate
--Before you start, say in a line what you're about to do; brief updates while you work help the user follow along. Close with a short recap that stands on its own (what you found, what you did, and what's next), so a reader who only sees the last message has the full picture
 ```
 
 ## Obsidian-vault bijhouden
