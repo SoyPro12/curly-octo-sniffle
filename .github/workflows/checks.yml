@@ -1,0 +1,52 @@
+name: Checks
+
+# Unreal Engine staat niet op de runners van GitHub, dus dit bouwt de game niet en draait de Automation Tests niet.
+# Dat blijft /ue-build-test op de laptop of de desktop. Dit vangt wat zonder engine te controleren is.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  zonder-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Opmaak van de C++ (clang-format)
+        run: |
+          pipx install clang-format==23.1.5
+          git ls-files -z 'Source/*.h' 'Source/*.cpp' 'Plugins/*.h' 'Plugins/*.cpp' | xargs -0 clang-format --dry-run --Werror
+      - name: Assets en media staan als LFS-pointer in git
+        if: always()
+        run: git lfs fsck --pointers HEAD
+      - name: Python-scripts zijn geldig
+        if: always()
+        run: git ls-files -z '*.py' ':!.claude/skills' | xargs -0 python3 -m py_compile
+      - name: PowerShell-scripts zijn geldig
+        if: always()
+        shell: pwsh
+        run: |
+          $fout = $false
+          foreach ($pad in git ls-files '*.ps1' ':!.claude/skills') {
+            $fouten = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $pad), [ref]$null, [ref]$fouten)
+            foreach ($f in $fouten) { "${pad}:$($f.Extent.StartLineNumber): $($f.Message)"; $fout = $true }
+          }
+          if ($fout) { exit 1 }
+      - name: Hooks en JSON-bestanden zijn geldig
+        if: always()
+        run: |
+          git ls-files -z '.claude/hooks/*.mjs' | xargs -0 -n1 node --check
+          git ls-files -z '*.json' '*.uproject' '*.uplugin' ':!.claude/skills' | xargs -0 -n1 node -e '
+            const pad = process.argv[1];
+            try { JSON.parse(require("fs").readFileSync(pad, "utf8").replace(/^\uFEFF/, "")); }
+            catch (fout) { console.error(pad + ": " + fout.message); process.exit(1); }'
